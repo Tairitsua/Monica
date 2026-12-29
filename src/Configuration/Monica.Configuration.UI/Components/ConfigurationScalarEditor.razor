@@ -168,7 +168,8 @@
     private bool CanShowRegexPreview => !IsMasked;
     private string EditorClass => $"configuration-scalar-editor {(IsModified ? "is-staged" : null)} {(HasError ? "is-invalid" : null)}";
     private string EditorInstanceKey => $"{Node.RelativePath}:{_editorVersion}";
-    private string? Original => OriginalText ?? ConfigurationDisplayValue.Scalar(PendingChange?.OriginalValue);
+    private string? Original => OriginalText ?? (PendingChange?.OriginalValue == ConfigurationStoredValue.Null
+        ? L["Value:States:Null"].Value : ConfigurationDisplayValue.Scalar(PendingChange?.OriginalValue));
     private bool HasBooleanValue => _lastValue is not null and not "null";
 
     protected override void OnParametersSet()

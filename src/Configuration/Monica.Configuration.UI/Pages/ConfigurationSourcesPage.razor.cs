@@ -1,217 +1,236 @@
-using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.State;
 using Monica.Configuration.UI.Support;
+using Monica.UI.Hosting;
+using static Monica.Configuration.UI.Support.ConfigurationSourceEvidence;
 
 namespace Monica.Configuration.UI.Pages;
 
-/// <summary>Reviews runtime provider contributions and their effective or overridden values.</summary>
-/// <remarks>The page owns inventory reads and file dialogs. Await teardown to drain admitted work; services remain borrowed.</remarks>
+/// <summary>Reviews runtime provider contributions, contested keys and their complete precedence traces.</summary>
+/// <remarks>The page borrows the facades and drains its inventory and definition reads on disposal.</remarks>
 public partial class ConfigurationSourcesPage
 {
-    private static readonly int[] InventoryPageSizes = [10, 25, 50];
-    private readonly OperationLifetime _operations = new();
-    private ConfigurationSourcesPageState? _state;
-    [SupplyParameterFromQuery(Name = "file")] private string? FileKey { get; set; }
-    private ConfigurationScrollInteropSession? _scroll;
-    private int? _scrollToPriority;
-    private IReadOnlyList<ConfigurationSourceInventory> _sourceInventories => _state?.SourceInventories.Value ?? _state?.SourceInventories.StaleValue ?? [];
-    private bool _loading => _state?.Loading ?? true;
-    private bool _hasLoadedSourceInventories => _state?.SourceInventories.HasLoaded == true || _state?.SourceInventories.StaleValue is not null;
-    private string? _sourceInventoryLoadError => _state?.SourceInventories.Error;
-    private DateTimeOffset? _sourceInventoriesObservedAtUtc => _state?.SourceInventories.ObservedAtUtc ?? _state?.SourceInventories.StaleAt;
+    private static readonly (string Id, string Label)[] SourceFilters =
+    [
+        ("all", "SourcesDesign:Filter:All"), ("overrides", "SourcesDesign:Filter:Overrides"),
+        ("shadowed", "SourcesDesign:Filter:Shadowed"), ("managedKeys", "SourcesDesign:Filter:Managed")
+    ];
 
-    protected override async Task OnInitializedAsync()
+    [SupplyParameterFromQuery(Name = "file")] private string? FileKey { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] private string? Search { get; set; }
+    [SupplyParameterFromQuery(Name = "filter")] private string? Filter { get; set; }
+    [SupplyParameterFromQuery(Name = "provider")] private string? ProviderKey { get; set; }
+    [SupplyParameterFromQuery(Name = "view")] private string? View { get; set; }
+    [SupplyParameterFromQuery(Name = "trace")] private string? TracePath { get; set; }
+    [SupplyParameterFromQuery(Name = "shadowed")] private string? Shadowed { get; set; }
+
+    private readonly OperationLifetime _operations = new();
+    private readonly Dictionary<string, ElementReference> _ladder = [];
+    private readonly Dictionary<string, ElementReference> _traceButtons = new(StringComparer.OrdinalIgnoreCase);
+    private ConfigurationSourcesPageState _state = null!;
+    private ConfigurationSourceEvidence? _evidence;
+    private Provider[] _providers = [];
+    private Provider? _active;
+    private KeyEvidence[] _contested = [];
+    private IGrouping<string?, ConfigurationSourceInventoryItem>[] _groups = [];
+    private int _visibleCount;
+    private bool _loading = true;
+    private bool _mobileOpen;
+    private bool _metadataOpen;
+    private long _generation;
+    private ElementReference _traceBack;
+    private bool _focusTrace;
+    private string? _restorePath;
+
+    private bool IsContested => View == "contested";
+    private bool StoreOnly => IsContested && Shadowed == "1";
+    private KeyEvidence? Trace => IsContested ? null : _evidence?.Find(TracePath);
+
+    protected override Task OnInitializedAsync()
     {
         _state = new(Diagnostics, L["Common:Errors:LoadFailed"], _operations);
-        await LoadAsync();
+        return LoadAsync();
     }
 
     private async Task LoadAsync()
     {
-        if (_operations.IsRetired || _state is null) return;
-        try { await _state.LoadAsync(); }
+        var generation = ++_generation;
+        _loading = true;
+        try
+        {
+            await _operations.RunAsync(async token =>
+            {
+                await _state.LoadAsync();
+                if (_operations.IsRetired || generation != _generation) return;
+                if (_state.SourceInventories.Value is { } inventories)
+                {
+                    var evidence = await ConfigurationSourceEvidence.CreateAsync(inventories, Facade, token);
+                    if (_operations.IsRetired || generation != _generation) return;
+                    _evidence = evidence;
+                    ApplyFilters();
+                }
+                _loading = false;
+            });
+        }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
+    }
+
+    /// <summary>Retires the shared lifetime and waits for all admitted reads.</summary>
+    public ValueTask DisposeAsync() => _operations.RetireAsync();
+
+    protected override void OnParametersSet() => ApplyFilters();
+
+    private void ApplyFilters()
+    {
+        if (_evidence is null) return;
+        var query = Search?.Trim() ?? "";
+        bool Matches(string? text) => text?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+        bool KeyMatches(ConfigurationSourceInventoryItem item) => Matches(item.ConfigurationPath)
+            || Matches(item.DefinitionKey) || Matches(item.DefinitionDisplayName) || Matches(item.NodeLabel);
+        bool SourceMatches(ConfigurationSourceDescriptor source) => Matches(source.DisplayName) || Matches(source.SourceKey)
+            || Matches(source.PhysicalPath) || Matches(source.SourcePath) || Matches(source.ProviderType) || Matches(source.Kind.ToString());
+        bool Include(ConfigurationSourceInventoryItem item) => Filter switch
+        {
+            "managedKeys" => item.IsManagedByMonica,
+            "shadowed" => !item.IsEffective,
+            _ => true
+        };
+
+        _contested = _evidence.Contested.Where(key => (!StoreOnly || key.Outcome == Effect.StoreShadowed) && KeyMatches(key.Item)).ToArray();
+        _providers = _evidence.Providers.Where(provider => Filter switch
+            {
+                "managedKeys" => provider.Inventory.ManagedValueCount > 0,
+                "shadowed" => provider.Shadowed > 0,
+                "overrides" => provider.Overrides > 0,
+                _ => true
+            })
+            .Where(provider => SourceMatches(provider.Source) || provider.Inventory.Items.Any(item => Include(item) && KeyMatches(item)))
+            .ToArray();
+
+        var selected = _providers.FirstOrDefault(provider => provider.Source.SourceKey == ProviderKey) ?? _providers.FirstOrDefault();
+        if (_active?.Source.SourceKey != selected?.Source.SourceKey)
+        {
+            _metadataOpen = false;
+            _traceButtons.Clear();
+        }
+        _active = selected;
+        if (_active is null)
+        {
+            _groups = [];
+            return;
+        }
+
+        var matchAll = SourceMatches(_active.Source);
+        _groups = _active.Inventory.Items.Where(item => Include(item) && (matchAll || KeyMatches(item)))
+            .GroupBy(item => item.DefinitionKey, StringComparer.OrdinalIgnoreCase).ToArray();
+        _visibleCount = _groups.Sum(group => group.Count());
     }
 
     private void ShowFile(string? key) =>
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("file", key), replace: true);
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private void ChooseView(bool contested, bool storeOnly = false)
     {
-        if (_scrollToPriority is not { } priority || _operations.IsRetired) return;
-        _scrollToPriority = null;
-        _scroll ??= new(JS);
-        await _scroll.ScrollIntoViewAsync($"cfg-source-dossier-{priority}");
-    }
-
-    /// <summary>Drains inventory reads and retires the page's scrolling interop module.</summary>
-    public async ValueTask DisposeAsync()
-    {
-        await _operations.RetireAsync();
-        if (_scroll is not null) await _scroll.DisposeAsync();
-    }
-
-    private string SourcePath(ConfigurationSourceDescriptor source)
-    {
-        return source.PhysicalPath ?? source.SourcePath ?? source.ProviderType;
-    }
-
-    private string ReloadText(ConfigurationSourceDescriptor source)
-    {
-        return source.ReloadOnChange is null
-            ? L["Sources:Reload:Unknown"]
-            : source.ReloadOnChange.Value ? L["Sources:Reload:Enabled"] : L["Sources:Reload:Disabled"];
-    }
-
-    private IReadOnlyList<SourceInventoryGroup> SourceInventoryGroups(ConfigurationSourceInventory inventory)
-    {
-        return inventory.Items
-            .GroupBy(SourceInventoryGroupKey)
-            .Select(group =>
-            {
-                var items = group
-                    .OrderBy(static item => item.RelativeConfigurationPath, StringComparer.OrdinalIgnoreCase)
-                    .ToArray();
-                return new SourceInventoryGroup(
-                    GroupTitle(items[0]),
-                    GroupSubtitle(items[0]),
-                    items,
-                    items.Count(static item => item.IsEffective),
-                    items.Count(static item => !item.IsManagedByMonica));
-            })
-            .OrderBy(group => group.UnmanagedCount > 0 ? 1 : 0)
-            .ThenBy(group => group.Title, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-    }
-
-    private string SourceInventoryGroupKey(ConfigurationSourceInventoryItem item)
-    {
-        return item.IsManagedByMonica
-            ? item.DefinitionKey ?? item.DefinitionDisplayName ?? item.ConfigurationPath
-            : L["Sources:Inventory:UnmanagedDefinition"].Value;
-    }
-
-    private string GroupTitle(ConfigurationSourceInventoryItem item)
-    {
-        return item.IsManagedByMonica
-            ? item.DefinitionDisplayName ?? L["Sources:Inventory:UnknownDefinition"]
-            : L["Sources:Inventory:UnmanagedDefinition"];
-    }
-
-    private string GroupSubtitle(ConfigurationSourceInventoryItem item)
-    {
-        if (!item.IsManagedByMonica)
+        _mobileOpen = false;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
-            return L["Sources:Inventory:RuntimeKey"];
-        }
-
-        return item.DefinitionKey ?? string.Empty;
+            ["view"] = contested ? "contested" : null,
+            ["shadowed"] = storeOnly ? "1" : null
+        }), replace: true);
     }
 
-    private string FieldLabel(ConfigurationSourceInventoryItem item)
+    private void SelectProvider(string key, string? trace = null)
     {
-        return string.IsNullOrWhiteSpace(item.NodeLabel)
-            ? item.RelativeConfigurationPath
-            : item.NodeLabel!;
-    }
-
-    private ConfigurationSourceDescriptor? OverridingSourceFor(
-        ConfigurationSourceInventoryItem item,
-        ConfigurationSourceDescriptor currentSource)
-    {
-        if (item.IsEffective)
+        _mobileOpen = false;
+        var changes = new Dictionary<string, object?> { ["provider"] = key, ["view"] = null, ["shadowed"] = null };
+        if (trace is not null)
         {
-            return null;
+            changes["trace"] = trace;
+            _focusTrace = true;
+            // A contested winner can belong to a provider with other shadowed rows.
+            if (Filter == "shadowed" || !_providers.Any(provider => provider.Source.SourceKey == key))
+                changes["filter"] = null;
         }
-
-        return item.OverridingSource ?? _sourceInventories
-            .OrderByDescending(static inventory => inventory.Source.PriorityIndex)
-            .FirstOrDefault(inventory =>
-                !string.Equals(inventory.Source.SourceKey, currentSource.SourceKey, StringComparison.Ordinal)
-                && inventory.Items.Any(candidate => candidate.IsEffective && HasSameConfigurationPath(candidate, item)))
-            ?.Source;
+        else if (!_providers.Any(provider => provider.Source.SourceKey == key))
+        {
+            changes["filter"] = null;
+            changes["q"] = null;
+        }
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(changes), replace: true);
     }
 
-    private string OverriddenTooltip(ConfigurationSourceDescriptor? source)
+    private void ToggleTrace(string? path)
     {
-        return source is null
-            ? L["Sources:Inventory:OverriddenUnknownTooltip"]
-            : L["Sources:Inventory:OverriddenTooltip", source.DisplayName, source.PriorityIndex, SourcePath(source)];
+        if (string.Equals(TracePath, path, StringComparison.OrdinalIgnoreCase)) path = null;
+        _mobileOpen = false;
+        _focusTrace = path is not null;
+        _restorePath = path is null ? TracePath : null;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("trace", path), replace: true);
     }
 
-    private static bool HasSameConfigurationPath(
-        ConfigurationSourceInventoryItem left,
-        ConfigurationSourceInventoryItem right)
+    private void OnWorkspaceKeyDown(KeyboardEventArgs args)
     {
-        return string.Equals(left.ConfigurationPath, right.ConfigurationPath, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private sealed record SourceInventoryGroup(
-        string Title,
-        string Subtitle,
-        IReadOnlyList<ConfigurationSourceInventoryItem> Items,
-        int EffectiveCount,
-        int UnmanagedCount);
-
-    [SupplyParameterFromQuery(Name = "q")] private string? Search { get; set; }
-    [SupplyParameterFromQuery(Name = "filter")] private string? Filter { get; set; }
-    [SupplyParameterFromQuery(Name = "provider")] private string? Provider { get; set; }
-    private static readonly (string Id, string Label)[] SourceFilters =
-        [("All", "Console:Sources:FilterAll"), ("Writable", "Console:Sources:FilterWritable"),
-         ("Overridden", "Console:Sources:FilterOverridden"), ("Managed", "Console:Sources:FilterManaged")];
-    private readonly Dictionary<string, ElementReference> _ladder = [];
-    private readonly Dictionary<string, bool> _opened = [];
-    private string? ActiveKey => Provider ?? _sourceInventories.FirstOrDefault()?.Source.SourceKey;
-    private int Effective => _sourceInventories.Sum(i => i.EffectiveValueCount);
-    private int ManagedEffective => _sourceInventories.Sum(i => i.Items.Count(v => v.IsManagedByMonica && v.IsEffective));
-    private int Shadowed => _sourceInventories.Sum(i => i.SuppliedValueCount - i.EffectiveValueCount);
-    private string BarWidth(int count) => FormattableString.Invariant($"width:{100d * count / Math.Max(1, _sourceInventories.Max(i => i.SuppliedValueCount)):0.###}%");
-
-    private bool IsExpanded(string key) => _opened.TryGetValue(key, out var expanded) ? expanded :
-        Provider == key || _sourceInventories.Take(3).Any(i => i.Source.SourceKey == key);
-
-    private void SelectProvider(string key)
-    {
-        _opened[key] = true;
-        _scrollToPriority = _sourceInventories.FirstOrDefault(item => item.Source.SourceKey == key)?.Source.PriorityIndex;
-        var target = FilteredSourceInventories.Any(item => item.Source.SourceKey == key)
-            ? Navigation.GetUriWithQueryParameter("provider", key)
-            : Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["provider"] = key, ["q"] = null, ["filter"] = null });
-        Navigation.NavigateTo(target, replace: true);
+        if (args.Key == "Escape" && Trace is not null) ToggleTrace(null);
     }
 
     private async Task MoveProviderAsync(KeyboardEventArgs args, string key)
     {
-        var keys = _sourceInventories.Select(i => i.Source.SourceKey).ToArray();
-        var index = Array.IndexOf(keys, key);
+        var index = Array.FindIndex(_providers, provider => provider.Source.SourceKey == key);
         if (index < 0) return;
         var target = args.Key switch
         {
-            "ArrowDown" => Math.Min(keys.Length - 1, index + 1),
+            "ArrowDown" => Math.Min(_providers.Length - 1, index + 1),
             "ArrowUp" => Math.Max(0, index - 1),
             "Home" => 0,
-            "End" => keys.Length - 1,
+            "End" => _providers.Length - 1,
             _ => -1
         };
-        if (target < 0) return;
-        var next = keys[target];
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("provider", next), replace: true);
+        if (target < 0 || index == target) return;
+        var next = _providers[target].Source.SourceKey;
         if (_ladder.TryGetValue(next, out var element)) await element.FocusAsync();
+        SelectProvider(next);
     }
 
-    private IEnumerable<ConfigurationSourceInventory> FilteredSourceInventories => _sourceInventories.Where(inventory =>
-        (Filter switch { "Writable" => inventory.Source.IsWritable, "Managed" => inventory.Source.IsManagedByMonica,
-            "Overridden" => inventory.SuppliedValueCount > inventory.EffectiveValueCount, _ => true }) && SourceMatches(inventory));
-
-    private bool SourceMatches(ConfigurationSourceInventory inventory)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (string.IsNullOrWhiteSpace(Search)) return true;
-        bool Matches(string? text) => text?.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase) == true;
-        var source = inventory.Source;
-        return new[] { source.DisplayName, source.SourceKey, source.PhysicalPath, source.SourcePath, source.ProviderType, source.Kind.ToString() }.Any(Matches)
-            || inventory.Items.Any(i => Matches(i.ConfigurationPath) || Matches(i.DefinitionKey) || Matches(i.DefinitionDisplayName) || Matches(i.NodeLabel));
+        if (_focusTrace && Trace is not null && _active is not null)
+        {
+            _focusTrace = false;
+            await _traceBack.FocusAsync(preventScroll: true);
+        }
+        else if (_restorePath is { } path && Trace is null)
+        {
+            _restorePath = null;
+            if (_traceButtons.TryGetValue(path, out var origin)
+                && _groups.Any(group => group.Any(row => string.Equals(row.ConfigurationPath, path, StringComparison.OrdinalIgnoreCase))))
+                await origin.FocusAsync(preventScroll: true);
+            else if (_active is { } active && _ladder.TryGetValue(active.Source.SourceKey, out var element))
+                await element.FocusAsync(preventScroll: true);
+        }
     }
+
+    private string BarWidth(int count) =>
+        FormattableString.Invariant($"width:{100d * count / _evidence!.MaxSupplied:0.###}%");
+
+    private string ReloadText(ConfigurationSourceDescriptor source) => L[source.ReloadOnChange switch
+    {
+        null => "Sources:Reload:Unknown", true => "Sources:Reload:Enabled", false => "Sources:Reload:Disabled"
+    }];
+
+    private string EvidenceText(ConfigurationSourceInventoryItem item) => item.IsSensitive
+        ? ConfigurationDisplayValue.Mask
+        : string.IsNullOrEmpty(item.DisplayValue) ? L["SourcesDesign:EmptyValue"].Value : item.DisplayValue;
+
+    private string Resolution(ConfigurationSourceInventoryItem item)
+    {
+        if (item.IsEffective) return L["Sources:Effective"];
+        if (item.BarrierPath is { } barrier) return L["SourcesDesign:Trace:Blocked", BarrierLabel(barrier)];
+        return item.OverridingSource is { } higher
+            ? L["SourcesDesign:Trace:Shadowed", higher.PriorityIndex]
+            : L["Sources:Inventory:Overridden"];
+    }
+
+    private string BarrierLabel(string path) => path.Length == 0 ? L["SourcesDesign:Trace:Root"].Value : path;
 }

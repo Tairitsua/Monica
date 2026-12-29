@@ -1,227 +1,406 @@
-@inject NavigationManager Navigation
+@using static Monica.Configuration.UI.Support.ConfigurationSourceEvidence
 @attribute [Route(WorkbenchRoutes.ConfigurationSources)]
 @implements IAsyncDisposable
+@inject NavigationManager Navigation
 @inject ConfigurationDiagnosticsFacade Diagnostics
-@inject Microsoft.JSInterop.IJSRuntime JS
+@inject ConfigurationFacade Facade
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <PageTitle>@L["Pages:ConfigurationSources:Title"]</PageTitle>
 <ConfigurationEvidenceLayout Loading="@_loading">
-    <ConfigurationPageHeader Icon="@MoIcons.Workflow" ObservedAt="@_sourceInventoriesObservedAtUtc" Title="@L["Sources:Runtime:Title"]" Subtitle="@L["Sources:Runtime:Subtitle"]"
+    <ConfigurationPageHeader Icon="@MoIcons.Workflow" ObservedAt="@(_state.SourceInventories.ObservedAtUtc ?? _state.SourceInventories.StaleAt)"
+                             Title="@L["Sources:Runtime:Title"]" Subtitle="@L["Sources:Runtime:Subtitle"]"
                              RefreshRequested="LoadAsync" Refreshing="@_loading" />
     <ConfigurationWorkbenchNavigation ActiveRoute="@WorkbenchRoutes.ConfigurationSources" />
-    @if ((_state?.SourceInventories.StaleAt) is { } staleAt) { <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Console:Stale", TimeDisplay.Format(staleAt)]</div></div> }
+    @if (_state.SourceInventories.StaleAt is { } staleAt)
+    {
+        <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" />@L["Console:Stale", TimeDisplay.Format(staleAt)]</div>
+    }
     @if (_loading) { <progress class="mo-progress" data-tone="primary"></progress> }
-    <section class="configuration-source-workspace">
-        <ConfigurationSignature Label="@L["Console:Sources:ScopeLabel"]" Value="@(_hasLoadedSourceInventories ? _sourceInventories.Count.ToString() : "—")" Unit="@L["Console:Sources:PostureUnit"]">
-            <Finding>
-                @if (_sourceInventories.FirstOrDefault() is { } strongest)
-                {
-                    var maskedStore = _sourceInventories.Where(i => i.Source.Kind == ConfigurationSourceKind.MonicaEffectiveStore).Sum(i => i.SuppliedValueCount - i.EffectiveValueCount);
-                    var finding = maskedStore > 0 ? "Console:Sources:FindingWithStore" : "Console:Sources:Finding";
-                    @MoRichFinding.Compose(L[finding], ConfigurationSignature.Mark(L["Console:Sources:FindingProviders", _sourceInventories.Count], MoVisualRole.Neutral),
-                        @<button type="button" class="mo-vl-mark mo-vl-role--info" @onclick="() => SelectProvider(strongest.Source.SourceKey)">@strongest.Source.DisplayName</button>,
-                        ConfigurationSignature.Mark(L["Console:Sources:FindingManaged", ManagedEffective], MoVisualRole.Primary),
-                        ConfigurationSignature.Mark(L["Console:Sources:FindingUnmanaged", Effective - ManagedEffective], MoVisualRole.Info),
-                        ConfigurationSignature.Mark(L["Console:Sources:FindingShadowed", Shadowed], MoVisualRole.Neutral),
-                        ConfigurationSignature.Mark(L["Console:Sources:FindingMaskedStore", maskedStore], MoVisualRole.Warning))
-                }
-            </Finding>
-            <ChildContent>
-                <div class="cfg-ladder" role="region" aria-label="@L["Console:Sources:LadderTitle"]">
-                    <div class="cfg-ladder-head"><span>@L["Console:Sources:LadderTitle"]</span>
-                        <div class="cfg-legend">
-                            <span><i class="cfg-primary"></i>@L["Console:Sources:ManagedEffective"] @ManagedEffective</span>
-                            <span><i class="cfg-info"></i>@L["Console:Sources:UnmanagedEffective"] @(Effective - ManagedEffective)</span>
-                            <span><i class="hatch"></i>@L["Console:Sources:Shadowed"] @Shadowed</span>
-                        </div>
-                    </div>
-                    <div class="cfg-ladder-rows">
-                    @foreach (var inventory in _sourceInventories)
+    @if (_state.SourceInventories.Error is { } error)
+    {
+        <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" />@error</div>
+    }
+    @if (_evidence is { Providers.Count: 0 })
+    {
+        <div class="configuration-storage-empty"><MoIcon Icon="@MoIcons.Workflow" Size="1.5rem" /><p>@L["Sources:Empty"]</p></div>
+    }
+    else if (_evidence is { } evidence)
+    {
+        var firstShadow = evidence.Contested.FirstOrDefault(key => key.Outcome == Effect.StoreShadowed);
+        <section class="cfg-src" aria-label="@L["Console:Sources:ScopeLabel"]" @onkeydown="OnWorkspaceKeyDown">
+            @if (evidence.DetailsUnavailable)
+            {
+                <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" />@L["SourcesDesign:DetailsUnavailable"]</div>
+            }
+            <div class="cfg-src-surface cfg-src-banner @(firstShadow is null ? "is-calm" : "is-alert")">
+                <div class="cfg-src-finding-main">
+                    @if (firstShadow is { Winner: { } winner, Store: { } store })
                     {
-                        var src = inventory.Source;
-                        var managed = inventory.Items.Count(i => i.IsManagedByMonica && i.IsEffective);
-                        var overridden = inventory.SuppliedValueCount - inventory.EffectiveValueCount;
-                        <button type="button" @key="src.SourceKey" @ref="_ladder[src.SourceKey]" class="cfg-ladder-row @(ActiveKey == src.SourceKey ? "is-selected" : null)" aria-pressed="@((ActiveKey == src.SourceKey) ? "true" : "false")" @onclick="() => SelectProvider(src.SourceKey)" @onkeydown="e => MoveProviderAsync(e, src.SourceKey)">
-                            <span class="cfg-prio-tag">P@(src.PriorityIndex)</span>
-                            <span class="cfg-ladder-name">
-                                <span class="cfg-ladder-name-top">
-                                    <b>@src.DisplayName</b>
-                                    @if (src.IsManagedByMonica) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Sources:Managed"]</ConfigurationBadge> }
-                                </span>
-                                <small>@src.Kind
-                                    @if (inventory.ManagedValueCount > 0) { <text> · @L["Sources:Inventory:ManagedCount", inventory.ManagedValueCount]</text> }
-                                    @if (inventory.UnmanagedValueCount > 0 || inventory.ManagedValueCount == 0) { <text> · @L["Sources:Inventory:UnmanagedCount", inventory.UnmanagedValueCount]</text> }
-                                </small>
-                            </span>
-                            <span class="cfg-ladder-track" aria-hidden="true">
-                                @if (managed > 0) { <i class="cfg-ladder-seg cfg-primary" style="@BarWidth(managed)"></i> }
-                                @if (inventory.EffectiveValueCount > managed) { <i class="cfg-ladder-seg cfg-info" style="@BarWidth(inventory.EffectiveValueCount - managed)"></i> }
-                                @if (overridden > 0) { <i class="cfg-ladder-seg hatch" style="@BarWidth(overridden)"></i> }
-                            </span>
-                            <span class="cfg-ladder-counts"><b>@inventory.EffectiveValueCount</b> @if (overridden > 0) { <small>+@overridden</small> } / @inventory.SuppliedValueCount</span>
-                            <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
-                        </button>
+                        <span class="mo-vl-status mo-vl-status--pill mo-vl-role--warning"><i class="mo-vl-status-dot"></i>@L["SourcesDesign:Finding:Shadowed", evidence.StoreShadowed]</span>
+                        <p>@L["SourcesDesign:Finding:Example", winner.Source.DisplayName, firstShadow.Item.ConfigurationPath, EvidenceText(winner.Item), EvidenceText(store.Item)]</p>
                     }
-                    </div>
-                    <p class="cfg-ruler-note">@L["Console:Sources:PostureNote"]</p>
+                    else
+                    {
+                        <span class="mo-vl-status mo-vl-status--pill mo-vl-role--success"><i class="mo-vl-status-dot"></i>@L["SourcesDesign:Finding:Calm"]</span>
+                        <p>@L["SourcesDesign:Finding:Summary", evidence.Providers.Count, evidence.Contested.Count]</p>
+                    }
                 </div>
-            </ChildContent>
-        </ConfigurationSignature>
-        <div class="configuration-source-evidence">
-        <div class="configuration-source-filter">
-            <MoQuerySearch Query="@Search" ClearLabel="@L["Console:ClearSearch"]"
-                                    Label="@L["Storage:Workbench:SearchSources"]" />
-            <div class="cfg-filter-chips" role="group" aria-label="@L["Console:Sources:FilterAll"]">
-                @foreach (var filter in SourceFilters)
+                <div class="cfg-src-metrics">
+                    <div><b>@evidence.Contributions</b><small>@L["SourcesDesign:Metrics:Contributions"]</small></div>
+                    <div><b>@evidence.DistinctKeys</b><small>@L["SourcesDesign:Metrics:Keys"]</small></div>
+                    <div><b>@evidence.Contested.Count</b><small>@L["SourcesDesign:Metrics:Contested"]</small></div>
+                    <div class="@(evidence.StoreShadowed > 0 ? "is-warn" : null)"><b>@evidence.StoreShadowed</b><small>@L["SourcesDesign:Metrics:Shadowed"]</small></div>
+                </div>
+                @if (evidence.Contested.Count > 0 && !IsContested)
                 {
-                    <button type="button" aria-pressed="@((Filter ?? "All") == filter.Id ? "true" : "false")" data-mo-query-key="filter" value="@(filter.Id == "All" ? null : filter.Id)" data-mo-replace>@L[filter.Label]</button>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="() => ChooseView(true)">
+                        @L["SourcesDesign:Finding:Review", evidence.Contested.Count]<MoIcon Icon="@MoIcons.ArrowRight" Size="13px" />
+                    </button>
                 }
             </div>
-            @if (_hasLoadedSourceInventories && (!string.IsNullOrWhiteSpace(Search) || Filter is not null and not "All"))
-            { <p>@L["Storage:Workbench:SourcesShowing", FilteredSourceInventories.Count(), _sourceInventories.Count]</p> }
-        </div>
-        @if (!string.IsNullOrWhiteSpace(_sourceInventoryLoadError))
-        {
-            <div class="configuration-storage-feedback"><div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_sourceInventoryLoadError</div></div></div>
-        }
-        @if (_hasLoadedSourceInventories && _sourceInventories.Count == 0)
-        {
-            <div class="configuration-storage-empty"><MoIcon Icon="@MoIcons.Workflow" Size="1.5rem" /><p>@L["Sources:Empty"]</p></div>
-        }
-        else if (_hasLoadedSourceInventories && !FilteredSourceInventories.Any())
-        {
-            <div class="configuration-storage-empty"><MoIcon Icon="@MoIcons.SearchOff" Size="1.5rem" /><p>@L["Storage:Workbench:NoSourcesMatch"]</p></div>
-        }
-        else if (FilteredSourceInventories.Any())
-        {
-            <div class="configuration-source-panels">
-                @foreach (var inventory in FilteredSourceInventories)
-                {
-                    var source = inventory.Source;
-                    var expanded = IsExpanded(source.SourceKey);
-                    var dossierId = $"cfg-source-dossier-{source.PriorityIndex}";
-                    <article id="@dossierId" @key="source.SourceKey" class="configuration-source-dossier" data-selected="@(source.SourceKey == ActiveKey ? "true" : "false")">
-                        <header class="configuration-source-title">
-                            <span class="cfg-prio-tag">P@(source.PriorityIndex)</span>
-                            <div class="configuration-source-title-main">
-                                <div class="cfg-provider-identity">
-                                    <h2>@source.DisplayName</h2>
-                                    <div class="cfg-provider-badges">
-                                        <span data-role="@(source.IsManagedByMonica ? "primary" : "neutral")">@(source.IsManagedByMonica ? L["Sources:Managed"] : L["Sources:Unmanaged"])</span>
-                                        <span data-role="@(source.IsWritable ? "success" : "neutral")">@(source.IsWritable ? L["Sources:Writable"] : L["Sources:ReadOnly"])</span>
-                                        <span>@ReloadText(source)</span>
-                                        @if (source.Optional is { } option) { <span>@(option ? L["Storage:Workbench:Optional"] : L["Storage:Workbench:Required"])</span> }
+
+            <div class="cfg-src-toolbar">
+                <div class="cfg-src-actions">
+                    <div class="mo-vl-segment" role="group" aria-label="@L["Console:Sources:ScopeLabel"]">
+                        <button type="button" aria-pressed="@(!IsContested ? "true" : "false")" @onclick="() => ChooseView(false)">@L["SourcesDesign:Providers", evidence.Providers.Count]</button>
+                        <button type="button" aria-pressed="@(IsContested ? "true" : "false")" @onclick="() => ChooseView(true)">@L["SourcesDesign:Contested", evidence.Contested.Count]</button>
+                    </div>
+                    @if (evidence.StoreShadowed > 0)
+                    {
+                        <button type="button" class="cfg-src-chip is-warn" aria-pressed="@(StoreOnly ? "true" : "false")" @onclick="() => ChooseView(true, !StoreOnly)">
+                            <i></i>@L["SourcesDesign:StoreOnly", evidence.StoreShadowed]
+                        </button>
+                    }
+                </div>
+                <div class="cfg-src-actions cfg-src-filters">
+                    <MoQuerySearch Query="@Search" ClearLabel="@L["Console:ClearSearch"]" Label="@L["SourcesDesign:Search"]" />
+                    @if (!IsContested)
+                    {
+                        @foreach (var filter in SourceFilters)
+                        {
+                            <button type="button" class="cfg-src-chip" aria-pressed="@((Filter ?? "all") == filter.Id ? "true" : "false")"
+                                    data-mo-query-key="filter" value="@(filter.Id == "all" ? null : filter.Id)" data-mo-replace>@L[filter.Label]</button>
+                        }
+                    }
+                </div>
+            </div>
+
+            @if (IsContested && _contested.Length == 0 || !IsContested && _active is null)
+            {
+                <div class="configuration-storage-empty cfg-src-surface"><MoIcon Icon="@MoIcons.SearchOff" Size="1.5rem" /><p>@L["Storage:Workbench:NoSourcesMatch"]</p></div>
+            }
+            else if (IsContested)
+            {
+                <div class="cfg-src-surface">
+                    <table class="cfg-src-table cfg-contested-table">
+                        <thead><tr>
+                            <th scope="col">@L["SourcesDesign:Column:Key"]</th>
+                            <th scope="col">@L["SourcesDesign:Column:Winner"]</th>
+                            <th scope="col">@L["SourcesDesign:Column:Displaced"]</th>
+                            <th scope="col">@L["SourcesDesign:Column:Impact"]</th>
+                        </tr></thead>
+                        <tbody>
+                        @foreach (var key in _contested)
+                        {
+                            var target = key.Winner ?? key.Layers[0];
+                            <tr @key="key.Item.ConfigurationPath" class="@(key.Outcome == Effect.StoreShadowed ? "is-store-shadow" : null)">
+                                <td data-label="@L["SourcesDesign:Column:Key"]">@KeyCell(key.Item)</td>
+                                <td data-label="@L["SourcesDesign:Column:Winner"]">
+                                    @if (key.Winner is { } winning)
+                                    {
+                                        <div class="cfg-src-win" @key="winning.Source.SourceKey">
+                                            <span class="cfg-prio">P@(winning.Source.PriorityIndex)</span>
+                                            <div>@SuppliedValue(winning.Item)<small>@winning.Source.DisplayName</small></div>
+                                        </div>
+                                    }
+                                    else if (key.Blocked?.BarrierPath is { } barrier)
+                                    {
+                                        <span class="cfg-src-blocked">@L["SourcesDesign:Trace:NoWinner", BarrierLabel(barrier)]</span>
+                                    }
+                                    else { @L["SourcesDesign:Trace:Unknown"] }
+                                </td>
+                                <td data-label="@L["SourcesDesign:Column:Displaced"]">
+                                    <ul class="cfg-displaced-list">
+                                        @foreach (var layer in key.Layers.Where(layer => !layer.Item.IsEffective))
+                                        {
+                                            <li @key="layer.Source.SourceKey"><span class="cfg-prio">P@(layer.Source.PriorityIndex)</span><small>@layer.Source.DisplayName</small>@SuppliedValue(layer.Item)</li>
+                                        }
+                                    </ul>
+                                </td>
+                                <td data-label="@L["SourcesDesign:Column:Impact"]">
+                                    <div class="cfg-src-impact">
+                                        @Impact(key)
+                                        <button type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" @onclick="() => SelectProvider(target.Source.SourceKey, key.Item.ConfigurationPath)">
+                                            <MoIcon Icon="@MoIcons.Workflow" Size="13px" />@L["SourcesDesign:Trace:Action"]
+                                        </button>
                                     </div>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else if (_active is { } active)
+            {
+                var source = active.Source;
+                <div class="cfg-src-surface cfg-src-mobile-bar">
+                    <select class="mo-input" aria-label="@L["SourcesDesign:SelectProvider"]" value="@source.SourceKey" @onchange="args => SelectProvider(args.Value!.ToString()!)">
+                        @foreach (var provider in _providers)
+                        {
+                            <option value="@provider.Source.SourceKey">P@(provider.Source.PriorityIndex) · @provider.Source.DisplayName</option>
+                        }
+                    </select>
+                    @if (Trace is null)
+                    {
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" aria-expanded="@(_mobileOpen ? "true" : "false")"
+                                @onclick="() => _mobileOpen = !_mobileOpen"><MoIcon Icon="@MoIcons.Layers" Size="14px" />@L["SourcesDesign:ShowStack"]</button>
+                    }
+                </div>
+                <div class="cfg-src-surface cfg-src-split">
+                    <aside class="cfg-src-rail @(Trace is not null ? "is-trace" : _mobileOpen ? "is-mobile-open" : null)" aria-label="@L[Trace is null ? "SourcesDesign:Stack" : "SourcesDesign:Trace:Title"]">
+                        @if (Trace is { } trace)
+                        {
+                            <header class="cfg-src-rail-head">
+                                <div class="cfg-src-rail-top">
+                                    <strong>@L["SourcesDesign:Trace:Title"]</strong>
+                                    <button type="button" class="mo-button mo-vl-button" data-size="small" data-variant="text" @ref="_traceBack" @onclick="() => ToggleTrace(null)">
+                                        <MoIcon Icon="@MoIcons.ArrowLeft" Size="12px" />@L["SourcesDesign:Trace:Back"]
+                                    </button>
+                                </div>
+                                <code>@trace.Item.ConfigurationPath</code>
+                            </header>
+                            <ol class="cfg-trace-list">
+                                @foreach (var provider in evidence.Providers)
+                                {
+                                    var src = provider.Source;
+                                    var item = trace.Layers.FirstOrDefault(layer => layer.Source.SourceKey == src.SourceKey)?.Item;
+                                    var blocking = trace.Blocked?.OverridingSource?.SourceKey == src.SourceKey;
+                                    var tone = blocking ? "is-barrier" : item is null ? "is-empty" : item.IsEffective ? "is-winner" :
+                                        src.Kind == ConfigurationSourceKind.MonicaEffectiveStore ? "is-store-shadow" : null;
+                                    <li class="@tone" @key="src.SourceKey">
+                                        <button type="button" class="cfg-trace-row" aria-pressed="@(src.SourceKey == source.SourceKey ? "true" : "false")" @onclick="() => SelectProvider(src.SourceKey)">
+                                            <span class="cfg-src-rail-top"><span class="cfg-prio">P@(src.PriorityIndex)</span><b title="@src.DisplayName">@src.DisplayName</b></span>
+                                            <span class="cfg-trace-result">
+                                                @if (blocking)
+                                                {
+                                                    <span>@L["SourcesDesign:Trace:Barrier", BarrierLabel(trace.Blocked!.BarrierPath!)]</span>
+                                                }
+                                                else if (item is not null)
+                                                {
+                                                    <code>@EvidenceText(item)</code><span>@Resolution(item)</span>
+                                                }
+                                                else { <span>@L["SourcesDesign:Trace:Absent"]</span> }
+                                            </span>
+                                        </button>
+                                    </li>
+                                }
+                            </ol>
+                        }
+                        else
+                        {
+                            <header class="cfg-src-rail-head">
+                                <strong>@L["SourcesDesign:Stack"]</strong>
+                                <div class="cfg-src-legend">
+                                    <span><i class="cfg-seg-primary"></i>@L["Console:Sources:ManagedEffective"]</span>
+                                    <span><i class="cfg-seg-info"></i>@L["Console:Sources:UnmanagedEffective"]</span>
+                                    <span><i class="cfg-seg-hatch"></i>@L["Console:Sources:Shadowed"]</span>
+                                </div>
+                            </header>
+                            <div class="cfg-src-rail-list">
+                                @foreach (var provider in _providers)
+                                {
+                                    var src = provider.Source;
+                                    var inventory = provider.Inventory;
+                                    <button type="button" @key="src.SourceKey" @ref="_ladder[src.SourceKey]" class="cfg-src-rail-item"
+                                            aria-pressed="@(src.SourceKey == source.SourceKey ? "true" : "false")"
+                                            @onclick="() => SelectProvider(src.SourceKey)" @onkeydown="args => MoveProviderAsync(args, src.SourceKey)">
+                                        <span class="cfg-src-rail-top">
+                                            <span class="cfg-prio">P@(src.PriorityIndex)</span>
+                                            <b title="@src.DisplayName">@src.DisplayName</b>
+                                            <span class="cfg-src-count">@inventory.EffectiveValueCount/@inventory.SuppliedValueCount</span>
+                                        </span>
+                                        <span class="cfg-ladder-track" aria-hidden="true">
+                                            <i class="cfg-seg-primary" style="@BarWidth(provider.ManagedEffective)"></i>
+                                            <i class="cfg-seg-info" style="@BarWidth(inventory.EffectiveValueCount - provider.ManagedEffective)"></i>
+                                            <i class="cfg-seg-hatch" style="@BarWidth(provider.Shadowed)"></i>
+                                        </span>
+                                        <span class="cfg-src-sub">
+                                            @src.Kind
+                                            @if (provider.Overrides > 0) { <span title="@L["SourcesDesign:Filter:Overrides"]">↑@provider.Overrides</span> }
+                                            @if (src.Kind == ConfigurationSourceKind.MonicaEffectiveStore && provider.Shadowed > 0)
+                                            { <span class="is-warn" title="@L["SourcesDesign:Metrics:Shadowed"]">↓@provider.Shadowed</span> }
+                                        </span>
+                                    </button>
+                                }
+                            </div>
+                            <footer>@L["SourcesDesign:Trace:Help"]</footer>
+                        }
+                    </aside>
+                    <section class="cfg-src-detail" aria-label="@source.DisplayName">
+                        <header class="cfg-src-detail-head @(source.IsWritable ? "is-writable" : null)">
+                            <div class="cfg-src-detail-id">
+                                <div class="cfg-src-actions">
+                                    <span class="cfg-prio">P@(source.PriorityIndex)</span>
+                                    <h2>@source.DisplayName</h2>
+                                    <ConfigurationBadge Role="@(source.IsManagedByMonica ? MoVisualRole.Primary : MoVisualRole.Neutral)">@L[source.IsManagedByMonica ? "Sources:Managed" : "Sources:Unmanaged"]</ConfigurationBadge>
+                                    <ConfigurationBadge Role="@(source.IsWritable ? MoVisualRole.Success : MoVisualRole.Neutral)">@L[source.IsWritable ? "Sources:Writable" : "Sources:ReadOnly"]</ConfigurationBadge>
                                 </div>
                                 @if (!string.IsNullOrWhiteSpace(source.Description)) { <p>@source.Description</p> }
                             </div>
-                            <div class="configuration-source-toolbar">
-                                <span class="cfg-provider-count">@L["Sources:Inventory:EffectiveCount", inventory.EffectiveValueCount]</span>
+                            <div class="cfg-src-actions">
                                 @if (source.Kind == ConfigurationSourceKind.JsonFile)
                                 {
                                     <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="() => ShowFile(source.SourceKey)"><MoIcon Icon="@MoIcons.FileText" />@L["Sources:Actions:ViewFile"]</button>
+                                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="() => ShowFile(source.SourceKey)">
+                                            <MoIcon Icon="@MoIcons.FileText" Size="14px" />@L["Sources:Actions:ViewFile"]
+                                        </button>
                                     </MoAuthorize>
                                 }
-                                <button type="button" class="cfg-provider-expand" aria-expanded="@(expanded ? "true" : "false")" aria-controls="@(dossierId + "-inventory")"
-                                        @onclick="() => _opened[source.SourceKey] = !expanded">
-                                    <MoIcon Icon="@(expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="14px" />
-                                    @L[expanded ? "Console:Sources:Collapse" : "Console:Sources:Expand"]
+                                <button type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" aria-expanded="@(_metadataOpen ? "true" : "false")" @onclick="() => _metadataOpen = !_metadataOpen">
+                                    <MoIcon Icon="@(_metadataOpen ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="14px" />@L[_metadataOpen ? "SourcesDesign:HideMetadata" : "SourcesDesign:Metadata"]
                                 </button>
                             </div>
                         </header>
-                        <div id="@(dossierId + "-inventory")" hidden="@(!expanded)">
-                            @if (expanded)
-                            {
-                                <div class="configuration-source-content">
-                                    <dl class="configuration-source-facts">
-                                        <div><dt>@L["Sources:File:SourceKey"]</dt><dd><code>@inventory.Source.SourceKey</code><MoCopyButton Value="@source.SourceKey" Label="@L["Console:Sources:CopyKey"]" /></dd></div>
-                                        <div><dt>@L["Sources:File:ProviderType"]</dt><dd><code>@inventory.Source.ProviderType</code></dd></div>
-                                        @if (inventory.Source.PhysicalPath is not null) { <div class="configuration-storage-fact-wide"><dt>@L["Sources:File:PhysicalPath"]</dt><dd><code>@inventory.Source.PhysicalPath</code></dd></div> }
-                                        @if (inventory.Source.SourcePath is not null) { <div><dt>@L["Sources:File:DeclaredPath"]</dt><dd><code>@inventory.Source.SourcePath</code></dd></div> }
-                                        @if (!string.IsNullOrWhiteSpace(inventory.Source.ReadOnlyReason)) { <div class="configuration-storage-fact-wide"><dt>@L["Storage:Workbench:ReadOnlyReason"]</dt><dd>@inventory.Source.ReadOnlyReason</dd></div> }
-                                    </dl>
-                                    @if (inventory.Items.Count == 0) { <div class="configuration-storage-empty"><p>@L["Sources:Inventory:NoItems"]</p></div> }
-                                    else
-                                    {
-                                        <div class="configuration-source-groups">
-                                            @foreach (var group in SourceInventoryGroups(inventory))
-                                            {
-                                                <section @key="(inventory.Source.SourceKey, SourceInventoryGroupKey(group.Items[0]))" class="configuration-source-group" data-effective="@(group.EffectiveCount == group.Items.Count ? "true" : "false")">
-                                                    <header>
-                                                        @if (group.Items[0].DefinitionKey is { } definition)
-                                                        {
-                                                            <h3><a class="cfg-reference" href="@Navigation.Inspect(definition)">@group.Title <MoIcon Icon="@MoIcons.Eye" Size="12px" /></a></h3>
-                                                            <code>· @group.Subtitle</code>
-                                                        }
-                                                        else { <h3>@group.Title</h3> }
-                                                        <span class="cfg-provider-group-count">
-                                                            <span aria-hidden="true">@group.Items.Count</span>
-                                                            <span class="mo-visually-hidden">@L["Sources:Inventory:ItemCount", group.Items.Count]</span>
-                                                        </span>
-                                                    </header>
-                                                    <div class="configuration-source-table-owner">
-                                                        <ConfigurationPagedRows Items="@group.Items" PageSizes="@InventoryPageSizes" Context="visibleRows"
-                                                                                PageSizeLabel="@L["Storage:Workbench:RowsPerPage"]">
-                                                            <table class="mo-table configuration-source-table">
-                                                                <colgroup><col style="width: 38%" /><col style="width: 40%" /><col style="width: 22%" /></colgroup>
-                                                                <thead>
-                                                                    <tr>
-                                                                        <th scope="col">@L["Sources:Inventory:FieldColumn"]</th>
-                                                                        <th scope="col">@L["Sources:Inventory:ValueColumn"]</th>
-                                                                        <th scope="col">@L["Sources:Inventory:StateColumn"]</th>
-                                                                    </tr>
-                                                                </thead>
-                                                                <tbody>
-                                                                    @foreach (var context in visibleRows)
-                                                                    {
-                                                                        <tr @key="context.ConfigurationPath">
-                                                                            <td data-label="@L["Sources:Inventory:FieldColumn"]"><div class="configuration-source-field">@if (context.DefinitionKey is { } key) { <a class="cfg-reference" href="@Navigation.Inspect(key, context.ConfigurationPath)">@FieldLabel(context)</a> } else { <strong>@FieldLabel(context)</strong> }<code>@context.ConfigurationPath</code>@if (context.BarrierPath is { } barrier) { <small>@L["Console:Sources:Barrier", barrier, context.OverridingSource?.DisplayName ?? "—"]</small> }</div></td>
-                                                                            <td data-label="@L["Sources:Inventory:ValueColumn"]">
-                                                                                <ConfigurationSensitiveText Value="@context.DisplayValue"
-                                                                                                            IsSensitive="@context.IsSensitive"
-                                                                                                            ResetKey="@($"{inventory.Source.SourceKey}:{context.ConfigurationPath}")"
-                                                                                                            Class="configuration-source-value" />
-                                                                            </td>
-                                                                            <td data-label="@L["Sources:Inventory:StateColumn"]">
-                                                                                <div class="configuration-source-state" data-tone="@(context.IsEffective ? "success" : "secondary")">
-                                                                                    @if (context.IsEffective)
-                                                                                    {
-                                                                                        <span class="mo-vl-status mo-vl-status--pill mo-vl-role--success"><i class="mo-vl-status-dot" aria-hidden="true"></i>@L["Sources:Effective"]</span>
-                                                                                    }
-                                                                                    else
-                                                                                    {
-                                                                                        var overriddenExplanation = OverriddenTooltip(OverridingSourceFor(context, inventory.Source));
-                                                                                        <span title="@overriddenExplanation" class="configuration-source-state-detail mo-vl-status mo-vl-status--pill mo-vl-role--neutral" tabindex="0" role="note" aria-label="@($"{L["Sources:Inventory:Overridden"]}. {overriddenExplanation}")">
-                                                                                            @L["Sources:Inventory:Overridden"]<MoIcon Icon="@MoIcons.Info" Size="1.25rem" aria-hidden="true" />
-                                                                                        </span>
-                                                                                    }
-                                                                                </div>
-                                                                            </td>
-                                                                        </tr>
-                                                                    }
-                                                                </tbody>
-                                                            </table>
-                                                        </ConfigurationPagedRows>
-                                                    </div>
-                                                </section>
-                                            }
-                                        </div>
-                                    }
-                                </div>
-                            }
+                        @if (_metadataOpen)
+                        {
+                            <dl class="cfg-src-meta">
+                                <div><dt>@L["Sources:File:SourceKey"]</dt><dd><code>@source.SourceKey</code><MoCopyButton Value="@source.SourceKey" Label="@L["Console:Sources:CopyKey"]" /></dd></div>
+                                <div><dt>@L["Sources:File:ProviderType"]</dt><dd><code>@source.ProviderType</code></dd></div>
+                                <div><dt>@L["SourcesDesign:Reload"]</dt><dd>@ReloadText(source)</dd></div>
+                                @if (source.Optional is { } optional)
+                                {
+                                    <div><dt>@L["SourcesDesign:File"]</dt><dd>@L[optional ? "Storage:Workbench:Optional" : "Storage:Workbench:Required"]</dd></div>
+                                }
+                                @if (source.PhysicalPath is not null) { <div><dt>@L["Sources:File:PhysicalPath"]</dt><dd><code>@source.PhysicalPath</code></dd></div> }
+                                @if (source.SourcePath is not null) { <div><dt>@L["Sources:File:DeclaredPath"]</dt><dd><code>@source.SourcePath</code></dd></div> }
+                                @if (!string.IsNullOrWhiteSpace(source.ReadOnlyReason)) { <div><dt>@L["Storage:Workbench:ReadOnlyReason"]</dt><dd>@source.ReadOnlyReason</dd></div> }
+                            </dl>
+                        }
+                        <div class="cfg-src-hint">
+                            <MoIcon Icon="@MoIcons.Workflow" Size="14px" />@L["SourcesDesign:Trace:Hint"]
+                            <span class="cfg-src-count">@_visibleCount / @active.Inventory.SuppliedValueCount</span>
                         </div>
-                    </article>
-                }
-            </div>
-        }
-        else if (_loading) { <div class="configuration-storage-empty"><p>@L["Common:States:Loading"]</p></div> }
-        </div>
-    </section>
+                        @if (_visibleCount == 0)
+                        {
+                            <div class="configuration-storage-empty"><p>@L["Sources:Inventory:NoItems"]</p></div>
+                        }
+                        else
+                        {
+                            <table class="cfg-src-table">
+                                <thead><tr>
+                                    <th scope="col">@L["SourcesDesign:Column:Field"]</th>
+                                    <th scope="col">@L["SourcesDesign:Column:Value"]</th>
+                                    <th scope="col">@L["SourcesDesign:Column:Result"]</th>
+                                </tr></thead>
+                                @foreach (var group in _groups)
+                                {
+                                    <tbody @key="(source.SourceKey, group.Key)">
+                                        <tr class="cfg-src-group-row">
+                                            <th colspan="3" scope="rowgroup">
+                                                <div class="cfg-src-actions">
+                                                    @if (group.Key is { } definition)
+                                                    {
+                                                        <a class="cfg-src-link" href="@Navigation.Inspect(definition)">@(group.First().DefinitionDisplayName ?? definition)</a>
+                                                        <code>@definition</code>
+                                                    }
+                                                    else { <strong>@L["Sources:Inventory:UnmanagedDefinition"]</strong> }
+                                                    <span class="cfg-src-count">@group.Count()</span>
+                                                </div>
+                                            </th>
+                                        </tr>
+                                        @foreach (var item in group)
+                                        {
+                                            var traced = string.Equals(TracePath, item.ConfigurationPath, StringComparison.OrdinalIgnoreCase);
+                                            var storeShadow = source.Kind == ConfigurationSourceKind.MonicaEffectiveStore && !item.IsEffective;
+                                            var role = item.IsEffective ? MoVisualRole.Success : storeShadow ? MoVisualRole.Warning : MoVisualRole.Neutral;
+                                            <tr @key="item.ConfigurationPath" class="cfg-src-item-row @(traced ? "is-traced" : storeShadow ? "is-store-shadow" : null)"
+                                                @onclick="() => ToggleTrace(item.ConfigurationPath)">
+                                                <td data-label="@L["SourcesDesign:Column:Field"]">@KeyCell(item)</td>
+                                                <td data-label="@L["SourcesDesign:Column:Value"]">@SuppliedValue(item)</td>
+                                                <td data-label="@L["SourcesDesign:Column:Result"]">
+                                                    <div class="cfg-src-actions cfg-src-state">
+                                                        <span class="mo-vl-status mo-vl-status--pill @role.ToCssClass()" title="@(item.OverridingSource?.DisplayName ?? (item.IsEffective ? null : L["Sources:Inventory:OverriddenUnknownTooltip"].Value))">
+                                                            <i class="mo-vl-status-dot"></i>@Resolution(item)
+                                                        </span>
+                                                        <button type="button" class="mo-button mo-vl-button cfg-trace-btn" @ref="_traceButtons[item.ConfigurationPath]" data-variant="text" data-size="small"
+                                                                aria-pressed="@(traced ? "true" : "false")" @onclick:stopPropagation="true" @onclick="() => ToggleTrace(item.ConfigurationPath)">
+                                                            <MoIcon Icon="@MoIcons.Workflow" Size="13px" />@L["SourcesDesign:Trace:Action"]
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                }
+                            </table>
+                        }
+                    </section>
+                </div>
+            }
+        </section>
+    }
 </ConfigurationEvidenceLayout>
 
 @if (!string.IsNullOrEmpty(FileKey))
 {
     <ConfigurationSourceFileDialog @key="FileKey" SourceKey="@FileKey" Open="true" Closed="() => ShowFile(null)" />
+}
+
+@code {
+    private RenderFragment<ConfigurationSourceInventoryItem> KeyCell => item => @<div class="cfg-src-key">
+        @if (item.DefinitionKey is { } definition)
+        {
+            <a class="cfg-src-link" href="@Navigation.Inspect(definition, item.ConfigurationPath)" @onclick:stopPropagation="true">@(item.NodeLabel ?? item.RelativeConfigurationPath)</a>
+            <code>@item.ConfigurationPath</code>
+            @if (IsContested) { <small>@item.DefinitionDisplayName</small> }
+        }
+        else { <code>@item.ConfigurationPath</code> }
+        @if (item.BarrierPath is { } barrier)
+        {
+            <small>@L["Console:Sources:Barrier", BarrierLabel(barrier), item.OverridingSource?.DisplayName ?? "—"]</small>
+        }
+    </div>;
+
+    private RenderFragment<ConfigurationSourceInventoryItem> SuppliedValue => item => @<span class="cfg-src-value">
+        @if (item.IsSensitive && item.DisplayValue is null)
+        {
+            <small>@L["SourcesDesign:Withheld"]</small>
+        }
+        else
+        {
+            <ConfigurationSensitiveText Value="@item.DisplayValue" IsSensitive="@item.IsSensitive"
+                                        EmptyText="@L["SourcesDesign:EmptyValue"]" ResetKey="@item.ConfigurationPath" />
+        }
+    </span>;
+
+    private RenderFragment<KeyEvidence> Impact => key => @<div>
+        @switch (key.Outcome)
+        {
+            case Effect.StoreShadowed:
+                <ConfigurationBadge Role="MoVisualRole.Warning">@L["SourcesDesign:Impact:Shadowed"]</ConfigurationBadge>
+                break;
+            case Effect.StartupCandidate:
+                <ConfigurationBadge Role="MoVisualRole.Warning">@L["SourcesDesign:Impact:Startup"]</ConfigurationBadge>
+                @if (key.Actual is { StartupStatus: Monica.Configuration.Models.ConfigurationStartupStatus.Valid } actual)
+                {
+                    <small>@L["Startup:ActualValue"] <ConfigurationSensitiveText Value="@actual.DisplayValue" IsSensitive="@actual.IsSensitive" ResetKey="@key.Item.ConfigurationPath" /></small>
+                }
+                else { <small>@L["Startup:ActualUnavailable"]</small> }
+                break;
+            case Effect.Barrier:
+                <ConfigurationBadge Role="MoVisualRole.Info">@L["SourcesDesign:Impact:Barrier"]</ConfigurationBadge>
+                break;
+            case Effect.Cleared:
+                <ConfigurationBadge Role="MoVisualRole.Info">@L["SourcesDesign:Impact:Cleared"]</ConfigurationBadge>
+                break;
+            case Effect.StoreEffective:
+                <ConfigurationBadge Role="MoVisualRole.Primary">@L["SourcesDesign:Impact:Store"]</ConfigurationBadge>
+                break;
+            default:
+                <ConfigurationBadge>@L[key.Outcome == Effect.Unknown ? "SourcesDesign:Trace:Unknown" : "SourcesDesign:Impact:Provider"]</ConfigurationBadge>
+                break;
+        }
+    </div>;
 }

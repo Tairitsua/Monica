@@ -5,6 +5,14 @@
 <MoDialog Class="configuration-save-group-dialog" Width="1160px" Dismissible="@(!_saving)" DismissOnBackdrop="false">
     <TitleContent><MoDialogHeading Text="@L["Dialogs:SaveGroup:Title"]" /></TitleContent>
     <ChildContent>
+        <div class="cfg-save-summary">
+            <MoIcon Icon="@MoIcons.Database" Size="15px" />
+            <strong>@L["StateDesign:Atomic", Changes.Count, _groups.Count]</strong>
+            @if (_restartCount > 0)
+            {
+                <ConfigurationBadge Role="MoVisualRole.Warning">@L["StateDesign:RestartCount", _restartCount]</ConfigurationBadge>
+            }
+        </div>
         <div class="configuration-save-group-dialog-body">
             <section class="configuration-save-group-form">
                 <label class="mo-field">
@@ -16,6 +24,21 @@
                     <span>@L["Dialogs:SaveGroup:AuditReason"]</span>
                     <textarea class="mo-input" rows="3" @bind="_reason" @bind:event="oninput" disabled="@_saving"></textarea>
                 </label>
+                <section class="cfg-version-card">
+                    <strong>@L["StateDesign:Versions"]</strong>
+                    @foreach (var group in _groups)
+                    {
+                        <div>
+                            <code>@group.Key</code>
+                            @if (group.First().ExpectedVersion is { } version)
+                            {
+                                <ConfigurationBadge Role="@(version == 0 ? MoVisualRole.Info : MoVisualRole.Neutral)">
+                                    @(version == 0 ? L["StateDesign:Create"].Value : L["Console:State:StoreDocument", version].Value)
+                                </ConfigurationBadge>
+                            }
+                        </div>
+                    }
+                </section>
                 @if (_loading)
                 {
                     <progress class="mo-progress" data-tone="primary"></progress>
@@ -28,14 +51,63 @@
                 {
                     <button type="button" class="mo-button" data-tone="warning" data-variant="outlined" @onclick="Reload"><MoIcon Icon="@MoIcons.Refresh" />@L["State:Target:ReloadConflict"]</button>
                 }
-                @if (_preview?.CanApply == true && _writeIssues.Count == 0)
+                @if (_preview?.CanApply == true && _writeIssues.Count == 0 && _error is null)
                 {
                     <div class="mo-alert" data-tone="success" role="status"><MoIcon Icon="@MoIcons.Success" /><div>@L["Validation:Valid"]</div></div>
                 }
             </section>
             <section class="configuration-save-group-preview">
-                <p class="mo-text mo-text--label">@L["Workbench:PendingCount", Changes.Count]</p>
-                <ConfigurationPendingReviewList Changes="Changes" ActionsDisabled="@_saving" JumpChange="Jump" />
+                <div class="cfg-review-head">
+                    <strong>@L["Workbench:PendingCount", Changes.Count]</strong>
+                    <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                        <div class="cfg-view-modes" role="group" aria-label="@L["Dialogs:ComplexEditor:Modes:Diff"]">
+                            <button type="button" disabled="@_saving" aria-pressed="@(!_jsonMode ? "true" : "false")" @onclick="ShowPaths">@L["Console:Diff:Structured"]</button>
+                            <button type="button" disabled="@(_saving || _jsonBusy)" aria-pressed="@(_jsonMode ? "true" : "false")" @onclick="ShowJsonAsync">@L["Console:Diff:Json"]</button>
+                        </div>
+                    </MoAuthorize>
+                </div>
+                @if (!_jsonMode)
+                {
+                    <ConfigurationPendingReviewList Changes="Changes" ActionsDisabled="@_saving" JumpChange="Jump" />
+                }
+                else if (_jsonBusy)
+                {
+                    <progress class="mo-progress" data-tone="primary"></progress>
+                }
+                else if (_jsonError is not null)
+                {
+                    <div class="mo-alert" data-tone="warning" role="alert">@_jsonError</div>
+                }
+                else
+                {
+                    @foreach (var group in _groups)
+                    {
+                        var pair = _diffs.GetValueOrDefault(group.Key);
+                        <section class="cfg-diff-card" @key="group.Key">
+                            <div class="cfg-review-head">
+                                <strong>@group.First().DefinitionDisplayName</strong><code>@group.Key</code>
+                                @if (pair?.HasSensitiveFields == true)
+                                {
+                                    <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                                        <button type="button" class="mo-button" data-size="small" data-variant="text" @onclick="() => ToggleReveal(group)">
+                                            <MoIcon Icon="@(_revealed.Contains(group.Key) ? MoIcons.EyeOff : MoIcons.Eye)" Size="14px" />
+                                            @L[_revealed.Contains(group.Key) ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]
+                                        </button>
+                                    </MoAuthorize>
+                                }
+                            </div>
+                            @if (pair is not null)
+                            {
+                                <ConfigurationJsonDiff OriginText="@pair.OriginText" NewText="@pair.TargetText" MaxBodyHeight="22rem"
+                                                       OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Staged"]" />
+                            }
+                            else
+                            {
+                                <p class="mo-text mo-text--caption">@L["StateDesign:Recheck"]</p>
+                            }
+                        </section>
+                    }
+                }
                 <ConfigurationValidationIssueList Issues="@Issues" ActionsDisabled="@_saving" JumpRequested="JumpIssue" />
             </section>
         </div>
@@ -67,6 +139,13 @@
     private string? _error;
     private ConfigurationMutationGroupValidationPreview? _preview;
     private IReadOnlyList<ConfigurationValidationIssue> _writeIssues = [];
+    private IReadOnlyList<IGrouping<string, PendingChange>> _groups = [];
+    private int _restartCount;
+    private bool _jsonMode, _jsonBusy;
+    private string? _jsonError;
+    private readonly Dictionary<string, ConfigurationDefinitionState> _documents = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ConfigurationSnapshotJsonDisplayPair> _diffs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _revealed = new(StringComparer.OrdinalIgnoreCase);
     private bool _loading = true;
     private bool _saving;
     private bool _conflict;
@@ -78,6 +157,8 @@
     protected override async Task OnInitializedAsync()
     {
         if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
+        _groups = Changes.GroupBy(change => change.DefinitionKey, StringComparer.OrdinalIgnoreCase).ToArray();
+        _restartCount = Changes.Count(change => change.ReloadBehavior.RequiresProcessRestart());
         _label = L["Group:DefaultLabel", TimeDisplay.Format(DateTimeOffset.UtcNow)];
         try
         {
@@ -92,6 +173,55 @@
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
         finally { if (!_operations.IsRetired) _loading = false; }
+    }
+
+    private void ShowPaths()
+    {
+        _jsonMode = false;
+        _revealed.Clear();
+        _diffs.Clear();
+        _documents.Clear();
+    }
+
+    private async Task ShowJsonAsync()
+    {
+        if (_jsonBusy || _saving) return;
+        ShowPaths();
+        _jsonMode = _jsonBusy = true;
+        _jsonError = null;
+        try
+        {
+            await _operations.RunAsync(async token =>
+            {
+                var states = await Facade.GetDefinitionStatesAsync(_groups.Select(group => group.Key).ToArray(), token);
+                if (_operations.IsRetired || !_jsonMode) return;
+                if (states.IsFailure() || states.Data is null)
+                {
+                    _jsonError = states.Message ?? L["Common:Errors:LoadFailed"];
+                    return;
+                }
+                foreach (var state in states.Data) _documents[state.Definition.DefinitionKey] = state;
+                foreach (var group in _groups) CompareTarget(group);
+            });
+        }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
+        finally { if (!_operations.IsRetired) _jsonBusy = false; }
+    }
+
+    private void ToggleReveal(IGrouping<string, PendingChange> group)
+    {
+        if (!_revealed.Add(group.Key)) _revealed.Remove(group.Key);
+        CompareTarget(group);
+    }
+
+    private void CompareTarget(IGrouping<string, PendingChange> group)
+    {
+        // A newer Store document is not the baseline against which these changes were staged.
+        if (!_documents.TryGetValue(group.Key, out var state) || state.TargetJson is null && !state.IsUnpersisted
+            || group.Any(change => change.ExpectedVersion != (state.EffectiveValueVersion ?? 0))) return;
+        var draft = ConfigurationPendingValueDocumentBuilder.Apply(state.Definition.Root, group.Key, state.TargetJson, group.ToArray());
+        _diffs[group.Key] = ConfigurationJsonDisplayFormatter.Compare(state.TargetJson,
+            draft.Exists ? draft.Json?.ToJsonString() ?? "null" : null, state.Definition.Root, L, _revealed.Contains(group.Key));
     }
 
     private async Task SaveAsync()

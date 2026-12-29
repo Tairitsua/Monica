@@ -1,9 +1,28 @@
 @using System.Text.Json.Nodes
+@using Microsoft.JSInterop
 @inject IStringLocalizer<ConfigurationUIResource> L
 
+@{
+    var activeCount = _items.Count(item => !item.Deleted);
+    var index = 0;
+    var errors = new List<(Entry Item, int Position, string Message)>();
+}
 <div class="configuration-scalar-collection-editor @(PendingChange is not null ? "is-staged" : null)">
     <div class="configuration-scalar-count">
-        @L["Console:State:CollectionSummary", _items.Count]
+        <span>
+            @if (_observedJson is null) { @L["Console:Diff:Absent"] }
+            else if (_observedJson == "null") { @L["Value:States:Null"] }
+            else { @L["Console:State:CollectionSummary", activeCount] }
+        </span>
+        @if (_items.Any(item => item.Mark.Length > 0))
+        {
+            <div aria-label="@L["Console:State:Modified"]">
+                @foreach (var group in _items.Where(item => item.Mark.Length > 0).GroupBy(item => item.Mark))
+                {
+                    <span class="@group.First().Tone">@(group.Key)@group.Count()</span>
+                }
+            </div>
+        }
         @if (Sensitive)
         {
             <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
@@ -11,54 +30,79 @@
             </MoAuthorize>
         }
     </div>
-    @if (Node.IsScalarList())
-    {
-        <div class="configuration-scalar-list-items">
-            @foreach (var entry in _items)
-            {
-                var index = _items.IndexOf(entry);
-                var path = Node.RelativePath.Append(new ListIndexSegment(index));
-                <div class="configuration-scalar-list-item" @key="entry" data-invalid="@HasIssue(path)">
-                    @if (ReferenceEquals(_editing, entry) && !Disabled)
+    <div class="@(Node.IsScalarList() ? "configuration-scalar-list-items" : "configuration-scalar-dictionary-items")">
+        @foreach (var entry in _items)
+        {
+            var position = entry.Deleted ? -1 : index++;
+            var error = entry.Deleted ? null : EntryError(entry, position);
+            if (error is not null) { errors.Add((entry, position, error)); }
+            <div @key="entry" class="@(Node.IsScalarList() ? "configuration-scalar-list-item" : "configuration-scalar-dictionary-row") @entry.Tone"
+                 data-invalid="@(error is not null ? "true" : "false")">
+                @if (entry.Deleted)
+                {
+                    <del class="configuration-scalar-chip-value">@(Sensitive && !_revealed ? ConfigurationDisplayValue.Mask : Node.IsScalarList() ? entry.Text : entry.Key + " = " + entry.Text)</del>
+                    @if (!Disabled)
                     {
-                        <div class="configuration-scalar-list-inline">
-                            <input class="mo-input" type="@InputTypeForValue" @bind:get="@entry.Text" @bind:set="value => EditAsync(entry, value)" aria-label="@L["State:Collections:Value"]" disabled="@Disabled"
-                           oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
-                        </div>
-                        <button type="button" class="mo-icon-button" data-size="small" @onclick="() => _editing = null" aria-label="@L["Common:Actions:Apply"]"><MoIcon Icon="@MoIcons.Check" /></button>
+                        <button type="button" class="configuration-scalar-chip-action" @onclick="() => RestoreAsync(entry)" aria-label="@L["State:Actions:Undo"]"><MoIcon Icon="@MoIcons.Undo" Size="13px" /></button>
+                    }
+                }
+                else
+                {
+                    @if (Node.IsScalarList())
+                    {
+                        @if (entry.Mark.Length > 0) { <span class="configuration-scalar-chip-sign">@entry.Mark</span> }
+                        @if (ReferenceEquals(_editing, entry) && !Disabled)
+                        {
+                            <div class="configuration-scalar-list-inline">
+                                <input @ref="entry.Input" class="mo-input" type="@InputTypeForValue" aria-label="@L["State:Collections:Value"]"
+                                       @bind:get="entry.Text" @bind:set="value => EditAsync(entry, value)" @bind:event="oninput"
+                                       @onkeydown="FinishEdit" oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
+                            </div>
+                            <button type="button" class="configuration-scalar-chip-action" @onclick="() => _editing = null" aria-label="@L["Common:Actions:Apply"]"><MoIcon Icon="@MoIcons.Check" Size="13px" /></button>
+                        }
+                        else
+                        {
+                            <button type="button" class="configuration-scalar-chip-value" disabled="@Disabled" @onclick="() => FocusEntry(entry)">
+                                @(Sensitive && !_revealed ? ConfigurationDisplayValue.Mask : entry.Stored == ConfigurationStoredValue.Null ? L["Value:States:Null"].Value : entry.Text)
+                            </button>
+                        }
+                        @if (!Disabled)
+                        {
+                            <button type="button" class="configuration-scalar-chip-action" disabled="@(position == 0)" @onclick="() => MoveAsync(entry, -1)" aria-label="@L["State:Collections:MoveUp"]"><MoIcon Icon="@MoIcons.ChevronUp" Size="13px" /></button>
+                            <button type="button" class="configuration-scalar-chip-action" disabled="@(position == activeCount - 1)" @onclick="() => MoveAsync(entry, 1)" aria-label="@L["State:Collections:MoveDown"]"><MoIcon Icon="@MoIcons.ChevronDown" Size="13px" /></button>
+                        }
                     }
                     else
                     {
-                        <button type="button" class="configuration-scalar-chip-value" disabled="@Disabled" @onclick="() => _editing = entry">
-                            @(Sensitive && !_revealed ? ConfigurationDisplayValue.Mask : entry.Text)
-                        </button>
+                        <input class="mo-input" type="@InputTypeForValue" @bind:get="entry.Key" @bind:set="value => EditKeyAsync(entry, value)"
+                               aria-label="@L["State:Collections:Key"]" disabled="@Disabled"
+                               oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
+                        <input @ref="entry.Input" class="mo-input" type="@InputTypeForValue" @bind:get="entry.Text" @bind:set="value => EditAsync(entry, value)"
+                               aria-label="@L["State:Collections:Value"]" disabled="@Disabled"
+                               oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
                     }
                     @if (!Disabled)
                     {
-                        <button type="button" class="mo-icon-button" data-size="small" disabled="@(index == 0)" @onclick="() => MoveAsync(entry, -1)" aria-label="@L["State:Collections:MoveUp"]"><MoIcon Icon="@MoIcons.ChevronUp" /></button>
-                        <button type="button" class="mo-icon-button" data-size="small" disabled="@(index == _items.Count - 1)" @onclick="() => MoveAsync(entry, 1)" aria-label="@L["State:Collections:MoveDown"]"><MoIcon Icon="@MoIcons.ChevronDown" /></button>
-                        <button type="button" class="mo-icon-button" data-size="small" @onclick="() => RemoveAsync(entry)" aria-label="@L["Common:Actions:Delete"]"><MoIcon Icon="@MoIcons.Close" /></button>
+                        <button type="button" class="configuration-scalar-chip-action" @onclick="() => RemoveAsync(entry)" aria-label="@L["Common:Actions:Delete"]"><MoIcon Icon="@MoIcons.Close" Size="13px" /></button>
                     }
-                </div>
-            }
-        </div>
-    }
-    else
+                    @if (!Node.IsScalarList() && entry.Mark == "~" && entry.Original is { } original)
+                    {
+                        <small class="configuration-scalar-dictionary-original">@L["Console:State:Original"]
+                            <del>@(Sensitive && !_revealed ? ConfigurationDisplayValue.Mask : ConfigurationDisplayValue.Scalar(original) ?? L["Value:States:Null"].Value)</del>
+                        </small>
+                    }
+                }
+            </div>
+        }
+    </div>
+    @if (errors.Count > 0)
     {
-        <div class="configuration-scalar-dictionary-items">
-            @foreach (var entry in _items)
+        <div class="cfg-item-err-box" role="alert">
+            @foreach (var error in errors)
             {
-                var path = Node.RelativePath.Append(new DictionaryKeySegment(entry.Key));
-                <div class="configuration-scalar-dictionary-row" @key="entry" data-invalid="@HasIssue(path)">
-                    <input class="mo-input" type="@InputTypeForValue" @bind:get="@entry.Key" @bind:set="value => EditKeyAsync(entry, value)" aria-label="@L["State:Collections:Key"]" disabled="@Disabled"
-                           oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
-                    <input class="mo-input" type="@InputTypeForValue" @bind:get="@entry.Text" @bind:set="value => EditAsync(entry, value)" aria-label="@L["State:Collections:Value"]" disabled="@Disabled"
-                           oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
-                    @if (!Disabled)
-                    {
-                        <button type="button" class="mo-icon-button" data-size="small" @onclick="() => RemoveAsync(entry)" aria-label="@L["Common:Actions:Delete"]"><MoIcon Icon="@MoIcons.Close" /></button>
-                    }
-                </div>
+                <button type="button" class="cfg-item-err-btn" disabled="@Disabled" @onclick="() => FocusEntry(error.Item)">
+                    <code>@(error.Position + 1)</code> @error.Message
+                </button>
             }
         </div>
     }
@@ -70,7 +114,7 @@
                 <input class="mo-input" type="@InputTypeForValue" @bind="_newKey" @bind:event="oninput" aria-label="@L["State:Collections:Key"]" placeholder="@L["State:Collections:Key"]" disabled="@Disabled"
                            oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
             }
-            <input class="mo-input" type="@InputTypeForValue" @bind="_newValue" @bind:event="oninput" aria-label="@L["State:Collections:Value"]" placeholder="@L["State:Collections:Value"]" disabled="@Disabled"
+            <input class="mo-input" type="@InputTypeForValue" @bind="_newValue" @bind:event="oninput" @onkeydown="OnNewKeyDown" aria-label="@L["State:Collections:Value"]" placeholder="@L["State:Collections:Value"]" disabled="@Disabled"
                            oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
             <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="AddAsync"><MoIcon Icon="@MoIcons.Add" />@L[Node.IsScalarList() ? "State:Collections:AddItem" : "State:Collections:AddEntry"]</button>
         </div>
@@ -83,9 +127,9 @@
             </details>
         }
     }
-    @if ((_error ?? ValidationIssue?.Message) is { } error)
+    @if ((_error ?? ValidationIssue?.Message) is { } summary && !errors.Any(item => item.Message == summary))
     {
-        <span class="mo-text mo-text--caption" data-tone="error">@error</span>
+        <span class="mo-text mo-text--caption" data-tone="error">@summary</span>
     }
 </div>
 
@@ -102,7 +146,7 @@
     [Parameter] public EventCallback<ConfigurationScalarCollectionEditResult> ValueChanged { get; set; }
 
     private readonly List<Entry> _items = [];
-    private Entry? _editing;
+    private Entry? _editing, _pendingFocus;
     private string _newKey = string.Empty;
     private string _newValue = string.Empty;
     private string _pasteText = string.Empty;
@@ -119,55 +163,143 @@
     {
         var identity = (Node.RelativePath, ResetScopeKey, RevealResetVersion);
         var value = PendingChange is null ? TargetValue : PendingChange.MutationKind == ConfigurationMutationKind.Remove ? null : PendingChange.Value;
-        if (_identity == identity && _observedJson == value?.Json && !(_hadIssue && ValidationIssue is null)) return;
-        if (_identity != identity) _revealed = false;
+        if (_identity == identity && _observedJson == value?.Json && !(_hadIssue && ValidationIssue is null)
+            && (PendingChange is not null || ValidationIssue is not null || _items.All(entry => entry.Mark.Length == 0))) return;
+        if (_identity != identity)
+        {
+            _revealed = false;
+            _newKey = _newValue = _pasteText = string.Empty;
+        }
         _identity = identity;
         _observedJson = value?.Json;
         _hadIssue = ValidationIssue is not null;
         _editing = null;
         _items.Clear();
         _error = null;
+        _pendingFocus = null;
         var json = value is null ? null : JsonNode.Parse(value.Json);
         if (json is JsonArray array)
-            foreach (var item in array) _items.Add(new(string.Empty, Display(item)) { Stored = Stored(item) });
-        if (json is JsonObject obj)
-            foreach (var (key, item) in obj) _items.Add(new(key, Display(item)) { Stored = Stored(item) });
+        {
+            if (PendingChange is null)
+            {
+                foreach (var item in array)
+                {
+                    var stored = Stored(item);
+                    _items.Add(new Entry(string.Empty, Display(stored), stored) { Stored = stored });
+                }
+                return;
+            }
+
+            var current = 0;
+            foreach (var item in ConfigurationScalarCollectionDiff.BuildListItems(value?.Json, PendingChange.OriginalValue?.Json, ItemNode))
+            {
+                var original = FromJson(item.OriginalStoredJson);
+                var stored = item.IsDeleted ? original : Stored(array[current++]);
+                _items.Add(new Entry(string.Empty, item.DisplayValue, original) { Stored = stored, Deleted = item.IsDeleted });
+            }
+        }
+        else if (json is JsonObject obj)
+        {
+            var originalJson = PendingChange is null ? value?.Json : PendingChange.OriginalValue?.Json;
+            foreach (var item in ConfigurationScalarCollectionDiff.BuildDictionaryItems(value?.Json, originalJson, ItemNode))
+            {
+                var original = FromJson(item.OriginalStoredJson);
+                var stored = item.IsDeleted ? original : Stored(obj[item.Key]);
+                _items.Add(new Entry(item.Key, item.DisplayValue, original) { Stored = stored, Deleted = item.IsDeleted });
+            }
+        }
     }
 
     private static ConfigurationStoredValue Stored(JsonNode? item) => ConfigurationStoredValue.FromJson(item?.ToJsonString() ?? "null");
-    private static string Display(JsonNode? item) => ConfigurationDisplayValue.Scalar(Stored(item)) ?? string.Empty;
+    private static ConfigurationStoredValue? FromJson(string? json) => json is null ? null : ConfigurationStoredValue.FromJson(json);
+    private string Display(ConfigurationStoredValue value) =>
+        ConfigurationScalarValueCodec.NormalizeDisplayValue(ItemNode, ConfigurationDisplayValue.Scalar(value) ?? string.Empty);
 
-    private bool HasIssue(LogicalPath path) => Issues.Any(issue => issue.LogicalPath.Equals(path) || issue.LogicalPaths.Contains(path));
+    private string? EntryError(Entry item, int index)
+    {
+        if (item.Error is not null || Issues.Count == 0) return item.Error;
+        var path = Node.RelativePath.Append(Node.IsScalarList()
+            ? new ListIndexSegment(index) : new DictionaryKeySegment(item.Key));
+        return Issues.FirstOrDefault(issue => issue.LogicalPath.Equals(path) || issue.LogicalPaths.Contains(path))?.Message;
+    }
+
+    private void FocusEntry(Entry entry)
+    {
+        _editing = entry;
+        _pendingFocus = entry;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_pendingFocus is not { } entry || Disabled) return;
+        _pendingFocus = null;
+        try { await entry.Input.FocusAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private void FinishEdit(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") _editing = null;
+    }
+
+    private Task OnNewKeyDown(KeyboardEventArgs args) => args.Key == "Enter" ? AddAsync() : Task.CompletedTask;
 
     private Task EditAsync(Entry item, string? value) { item.Text = value ?? string.Empty; item.Stored = null; return EmitAsync(); }
     private Task EditKeyAsync(Entry item, string? value) { item.Key = value ?? string.Empty; return EmitAsync(); }
-    private Task RemoveAsync(Entry item) { _items.Remove(item); return EmitAsync(); }
+    private Task RemoveAsync(Entry item)
+    {
+        if (ReferenceEquals(_editing, item)) _editing = null;
+        if (item.Original is null) _items.Remove(item);
+        else
+        {
+            item.Deleted = true;
+            item.Key = item.OriginalKey;
+            item.Text = Display(item.Original);
+            item.Stored = item.Original;
+        }
+        return EmitAsync();
+    }
+
+    private Task RestoreAsync(Entry item)
+    {
+        item.Deleted = false;
+        return EmitAsync();
+    }
 
     private Task MoveAsync(Entry item, int direction)
     {
         var index = _items.IndexOf(item);
-        _items.RemoveAt(index);
-        _items.Insert(index + direction, item);
+        var target = index + direction;
+        while (target >= 0 && target < _items.Count && _items[target].Deleted) target += direction;
+        if (target < 0 || target >= _items.Count) return Task.CompletedTask;
+        (_items[index], _items[target]) = (_items[target], _items[index]);
         return EmitAsync();
     }
 
     private Task AddAsync()
     {
-        _items.Add(new(_newKey, _newValue));
+        if (Node.IsScalarList() && _newValue.IndexOfAny([',', '，', ';', '\r', '\n']) >= 0)
+        {
+            foreach (var text in SplitItems(_newValue)) _items.Add(new(string.Empty, text));
+        }
+        else _items.Add(new(_newKey, _newValue));
         _newKey = _newValue = string.Empty;
         return EmitAsync();
     }
 
+    private static string[] SplitItems(string text) =>
+        text.Split([',', '，', ';', '\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
     private Task PasteAsync()
     {
         var entries = new List<Entry>();
-        foreach (var token in _pasteText.Split([',', '\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        foreach (var token in SplitItems(_pasteText))
         {
             if (Node.IsScalarList()) entries.Add(new(string.Empty, token));
             else
             {
                 var separator = token.IndexOf('=');
-                if (separator <= 0) { _error = L["Console:State:PasteError", token]; return Task.CompletedTask; }
+                if (separator <= 0) { _error = L["Console:State:PasteError", Sensitive ? ConfigurationDisplayValue.Mask : token]; return Task.CompletedTask; }
                 entries.Add(new(token[..separator].Trim(), token[(separator + 1)..].Trim()));
             }
         }
@@ -183,15 +315,26 @@
         var obj = new JsonObject();
         foreach (var entry in _items)
         {
+            entry.Error = null;
+            if (entry.Deleted) continue;
             if (entry.Stored is null)
             {
                 var scalar = ConfigurationScalarValueCodec.ConvertDisplayValue(ItemNode, entry.Text, L);
-                if (!scalar.IsValid || scalar.StoredValue is null) { _error = scalar.ValidationError; break; }
+                if (!scalar.IsValid || scalar.StoredValue is null)
+                {
+                    entry.Error = scalar.ValidationError ?? L["State:Editor:Required"];
+                    _error ??= entry.Error;
+                    continue;
+                }
                 entry.Stored = scalar.StoredValue;
             }
             var value = JsonNode.Parse(entry.Stored.Json);
             if (Node.IsScalarList()) array.Add(value);
-            else if (!obj.TryAdd(entry.Key, value)) { _error = L["Console:State:Duplicate", entry.Key]; break; }
+            else if (!obj.TryAdd(entry.Key, value))
+            {
+                entry.Error = L["Console:State:Duplicate", Sensitive && !_revealed ? ConfigurationDisplayValue.Mask : entry.Key];
+                _error ??= entry.Error;
+            }
         }
         _hadIssue = _error is not null;
         var json = _error is null ? (Node.IsScalarList() ? array.ToJsonString() : obj.ToJsonString()) : null;
@@ -203,8 +346,21 @@
         });
     }
 
-    private sealed class Entry(string key, string text)
+    private sealed class Entry(string key, string text, ConfigurationStoredValue? original = null)
     {
+        public ConfigurationStoredValue? Original { get; } = original;
+        public string OriginalKey { get; } = key;
+        public bool Deleted { get; set; }
+        public string? Error { get; set; }
+        public ElementReference Input { get; set; }
+        public string Mark => Deleted ? "−" : Original is null ? "+" : Key != OriginalKey || Stored != Original ? "~" : "";
+        public string Tone => Mark switch
+        {
+            "+" => "collection-item-added",
+            "~" => "collection-item-modified",
+            "−" => "collection-item-deleted",
+            _ => ""
+        };
         public string Key { get; set; } = key;
         public string Text { get; set; } = text;
         public ConfigurationStoredValue? Stored { get; set; }

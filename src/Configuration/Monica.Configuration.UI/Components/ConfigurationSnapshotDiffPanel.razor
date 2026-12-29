@@ -12,10 +12,6 @@
     {
         <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@L["Common:Errors:LoadFailed"]</div></div>
     }
-    else if (prepared.Rows.Count == 0)
-    {
-        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Snapshots:Diff:NoChanges"]</div></div>
-    }
     else
     {
         @if (ShowSummaryHeader)
@@ -23,9 +19,10 @@
             <p class="mo-text mo-text--label mo-text--lead">@L["Snapshots:Diff:Title", VersionLabel(prepared.OriginVersion), VersionLabel(prepared.TargetVersion)]</p>
         }
         <div class="cfg-diff-comparison-controls">
-            <div class="cfg-diff-filters" role="group">
+            <div class="cfg-diff-filters" role="group" aria-label="@L["Console:Snapshots:DiffFilterAll"]">
+                <strong>@L["Snapshots:Diff:ChangedDefinitions", prepared.Rows.Count]</strong>
                 <button type="button" aria-pressed="@(ActiveFilter is null ? "true" : "false")" @onclick="() => SetFilter(null)">@L["Console:Snapshots:DiffFilterAll"]</button>
-                @foreach (var kind in prepared.Rows.Select(row => row.ChangeKind).Distinct())
+                @foreach (var kind in Enum.GetValues<ConfigurationSnapshotDefinitionChangeKind>())
                 {
                     <button type="button" aria-pressed="@(ActiveFilter == kind.ToString() ? "true" : "false")" @onclick="() => SetFilter(kind.ToString())">@KindText(kind)</button>
                 }
@@ -35,30 +32,48 @@
                 <button type="button" aria-pressed="@(DisplayJson ? "true" : "false")" @onclick="() => SetJson(true)">@L["Console:Diff:Json"]</button>
             </div>
         </div>
+        @if (prepared.Rows.Count == 0 || ActiveFilter is not null && !prepared.Rows.Any(row => row.ChangeKind.ToString() == ActiveFilter))
+        {
+            <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L[prepared.Rows.Count == 0 ? "Snapshots:Diff:NoChanges" : "HistoryDesign:NoMatchingChanges"]</div></div>
+        }
         @foreach (var row in prepared.Rows.Where(row => ActiveFilter is null || row.ChangeKind.ToString() == ActiveFilter))
         {
             var reveal = _revealed.Contains(row.DefinitionKey);
-            var pair = reveal ? ConfigurationJsonDisplayFormatter.Compare(row.OriginRawJson, row.TargetRawJson, row.Definition?.Root, L, true)
-                : new ConfigurationSnapshotJsonDisplayPair(row.OriginText, row.TargetText, row.HasHiddenChanges, row.HasSensitiveFields);
             <section class="configuration-snapshot-diff-definition" @key="row.DefinitionKey">
                 <header class="cfg-diff-card-heading">
                     <div class="cfg-diff-card-title">
-                        <a href="@Navigation.Inspect(row.DefinitionKey)">@row.DisplayName <MoIcon Icon="@MoIcons.Eye" Size="12px" /></a>
+                        <a href="@Navigation.Inspect(row.DefinitionKey)">@row.DisplayName</a>
                         <code>@row.DefinitionKey</code>
                     </div>
                     <div class="mo-vl-actions">
-                        @if (pair.HasSensitiveFields)
+                        @if (row.HasSensitiveFields)
                         {
                             <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
                                 <button type="button" class="mo-icon-button" data-size="small" @onclick="() => Toggle(row.DefinitionKey)" aria-label="@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"><MoIcon Icon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)" /></button>
                             </MoAuthorize>
                         }
-                        <ConfigurationBadge>@KindText(row.ChangeKind)</ConfigurationBadge>
+                        <ConfigurationBadge Role="@KindRole(row.ChangeKind)">@KindText(row.ChangeKind)</ConfigurationBadge>
                     </div>
                 </header>
-                @if (pair.HasHiddenChanges) { <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["State:Target:SensitiveMasked"]</div></div> }
-                <ConfigurationJsonDiff OriginText="@pair.OriginText" NewText="@pair.TargetText" Structured="@(!DisplayJson)"
-                                       ShowJson="() => SetJson(true)" MaxBodyHeight="340px" />
+                <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="viewer">
+                    <Authorized>
+                        @{
+                            var pair = reveal
+                                ? ConfigurationJsonDisplayFormatter.Compare(row.OriginRawJson, row.TargetRawJson, row.Definition?.Root, L, true)
+                                : new ConfigurationSnapshotJsonDisplayPair(row.OriginText, row.TargetText, row.HasHiddenChanges, row.HasSensitiveFields);
+                        }
+                        @if (pair.HasHiddenChanges)
+                        {
+                            <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["State:Target:SensitiveMasked"]</div></div>
+                        }
+                        <ConfigurationJsonDiff OriginText="@pair.OriginText" NewText="@pair.TargetText" Structured="@(!DisplayJson)"
+                                               OriginalLabel="@VersionLabel(prepared.OriginVersion)" UpdatedLabel="@VersionLabel(prepared.TargetVersion)"
+                                               ShowJson="() => SetJson(true)" MaxBodyHeight="22rem" />
+                    </Authorized>
+                    <NotAuthorized>
+                        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Lock" /><div>@L["HistoryDesign:Withheld"]</div></div>
+                    </NotAuthorized>
+                </MoAuthorize>
             </section>
         }
     }
@@ -93,6 +108,13 @@
     private void Toggle(string key) { if (!_revealed.Add(key)) _revealed.Remove(key); }
     private Task SetJson(bool value) { _localJson = value; return ShowJsonChanged.InvokeAsync(value); }
     private Task SetFilter(string? filter) { _localFilter = filter; return ChangeFilterChanged.InvokeAsync(filter); }
+    private static MoVisualRole KindRole(ConfigurationSnapshotDefinitionChangeKind kind) => kind switch
+    {
+        ConfigurationSnapshotDefinitionChangeKind.Added => MoVisualRole.Success,
+        ConfigurationSnapshotDefinitionChangeKind.Removed => MoVisualRole.Error,
+        _ => MoVisualRole.Info
+    };
+
     private string KindText(ConfigurationSnapshotDefinitionChangeKind kind) => kind switch
     {
         ConfigurationSnapshotDefinitionChangeKind.Added => L["Snapshots:Diff:Kinds:Added"],

@@ -1,7 +1,5 @@
 .configuration-definition-scope { display: grid; gap: 10px; min-width: 0; width: 100%; }
-.configuration-definition-scope-count { font-size: 13px; font-weight: 600; line-height: 1.6; }
 .configuration-definition-scope-preview { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.configuration-definition-scope-preview > span { padding: 3px 8px; border-radius: 4px; background: color-mix(in srgb, var(--mo-color-info) 8%, var(--mo-color-surface)); color: var(--mo-color-text); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .configuration-definition-scope-details { min-width: 0; width: 100%; }
 .configuration-definition-scope-details summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 4px; color: color-mix(in srgb, var(--mo-color-accent) 60%, var(--mo-color-text)); cursor: pointer; font-size: 12px; line-height: 1.7; list-style: none; }
 .configuration-definition-scope-details summary::-webkit-details-marker { display: none; }
@@ -14,8 +12,12 @@
 .configuration-definition-scope-content li:last-child { border-bottom: 0; padding-bottom: 0; }
 .configuration-definition-scope-content li > strong { font-size: 13px; font-weight: 500; line-height: 1.6; overflow-wrap: anywhere; }
 .configuration-definition-scope-content code, .configuration-definition-scope-content p, .configuration-definition-scope-empty { margin: 0; color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.7; white-space: normal; overflow-wrap: anywhere; }
-.configuration-definition-scope .configuration-definition-scope-link { min-width: 0; max-width: 100%; padding: 3px 6px; font-size: 13px; line-height: 1.6; text-align: start; text-transform: none; overflow-wrap: anywhere; white-space: normal; }
-
+.configuration-definition-scope-link, .configuration-definition-scope a {
+    min-width: 0; padding: 0; font-size: 12.5px; font-weight: 550; line-height: 1.6; text-align: start; overflow-wrap: anywhere; cursor: pointer;
+    color: color-mix(in srgb, var(--mo-color-accent) 74%, var(--mo-color-text));
+    text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px;
+}
+.configuration-definition-scope :is(button,a):is(:hover,:focus-visible) { text-decoration-color: currentColor; }
 .configuration-definition-scope[data-compact="true"] { gap: 3px; }
 .configuration-definition-scope[data-compact="true"] summary {
     width: fit-content; max-width: 100%; padding-block: 0; color: var(--mo-color-text); font-weight: 620; gap: 4px;

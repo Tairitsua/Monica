@@ -1,5 +1,7 @@
 .configuration-scalar-collection-editor {
     display: grid;
+    container: scalar-collection / inline-size;
+    grid-template-columns: minmax(0, 1fr);
     gap: 5px;
     min-width: 0;
     width: 100%;
@@ -44,7 +46,7 @@
     min-height: 27px;
     padding: 2px 5px 2px 8px;
     border: 1px solid var(--mo-color-border);
-    border-radius: var(--mo-button-border-radius, 6px);
+    border-radius: 99px;
     background: var(--mo-color-surface);
     color: var(--mo-color-text);
     font: 400 12px/1.4 var(--mo-font-family-mono);
@@ -133,44 +135,27 @@ button.configuration-scalar-chip-value { cursor: pointer; }
 .cfg-collection-paste textarea { border: 1px solid var(--mo-color-input-border); border-radius: var(--mo-button-border-radius, 6px); padding: 6px; font-family: var(--mo-font-family-mono); }
 .cfg-collection-paste p { color: var(--mo-color-error); }
 
-@media (max-width: 430px) {
+@container scalar-collection (max-width: 330px) {
     .configuration-scalar-dictionary-add-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .configuration-scalar-dictionary-add-row > button { grid-column: 1 / -1; justify-self: start; }
 }
 
-.configuration-scalar-eye-btn {
-    display: inline-grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 1px solid var(--mo-color-divider);
-    border-radius: 5px;
-    background: var(--mo-color-surface);
-    color: var(--mo-color-text-muted);
-    cursor: pointer;
+.cfg-item-err-box {
+    display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--mo-color-error) 7%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-error) 34%, transparent);
 }
-
-.configuration-scalar-eye-btn:hover {
-    color: var(--mo-color-text);
-    background: var(--mo-color-hover);
+.cfg-item-err-btn {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; width: 100%; padding: 3px 6px;
+    border: 0; border-radius: 4px; background: transparent; font: inherit; font-size: 12px; text-align: left;
+    color: var(--mo-color-text); cursor: pointer;
 }
-
-.configuration-scalar-eye-btn[aria-pressed="true"] {
-    border-color: var(--mo-color-accent);
-    color: var(--mo-color-accent);
-}
-
-.configuration-scalar-masked-value {
-    display: flex;
-    align-items: center;
-    min-height: 34px;
-    padding: 0 10px;
-    border: 1px solid var(--mo-color-input-border);
-    border-radius: var(--mo-radius-default);
-    background: var(--mo-color-surface);
-    color: var(--mo-color-text-muted);
-    font-family: var(--mo-font-family-mono);
-    letter-spacing: 0.08em;
-    user-select: none;
-}
+.cfg-item-err-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--mo-color-error) 10%, var(--mo-color-surface)); }
+.configuration-scalar-dictionary-row.collection-item-deleted { grid-template-columns: minmax(0, 1fr) auto; overflow-wrap: anywhere; }
+.configuration-scalar-list-items:empty, .configuration-scalar-dictionary-items:empty { display: none; }
+.configuration-scalar-list-item { flex-wrap: wrap; }
+.configuration-scalar-list-inline { min-width: 0; flex: 1 1 72px; }
+.configuration-scalar-collection-draft button, .configuration-scalar-dictionary-add-row button { font-size: 12px; }
+.configuration-scalar-collection-editor .cfg-collection-paste textarea { min-width: 0; width: 100%; }
+.cfg-item-err-btn code { color: var(--mo-color-state-error-soft-text); }

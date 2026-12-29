@@ -1,5 +1,4 @@
-.configuration-saved-version-delete { min-width: 0; }
-.configuration-saved-version-delete p { margin: 0 0 20px; font-size: 13px; line-height: 1.7; }
+.configuration-saved-version-delete { display: grid; min-width: 0; gap: 16px; }
 .configuration-saved-version-delete dl { display: grid; gap: 16px; margin: 0; }
 .configuration-saved-version-delete dl > div { min-width: 0; }
 .configuration-saved-version-delete dt { margin-bottom: 6px; color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text)); font-size: 11px; }

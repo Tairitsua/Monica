@@ -12,34 +12,6 @@
                              RefreshRequested="LoadAsync" Refreshing="@_loading" />
     <ConfigurationWorkbenchNavigation ActiveRoute="@WorkbenchRoutes.ConfigurationDebug" />
     @if ((_state?.Read.StaleAt) is { } staleAt) { <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Console:Stale", TimeDisplay.Format(staleAt)]</div></div> }
-    <ConfigurationSignature Label="@L["Console:Debug:ScopeLabel"]" Value="@(_hasLoadedDebugView ? _lines.Count.ToString() : "—")" Unit="@L["Console:Debug:PostureUnit"]">
-        <Finding>@if (_hasLoadedDebugView) {
-            @MoRichFinding.Compose(L["Console:Debug:MaskedFinding"],
-                ConfigurationSignature.Mark(L["Console:Debug:FindingLines", _lines.Count], MoVisualRole.Neutral),
-                ConfigurationSignature.Mark(L["Console:Debug:FindingProviders", ProviderGroups.Count], MoVisualRole.Info),
-                ConfigurationSignature.Mark(L["Console:Debug:CredentialLines", SensitiveLineCount], MoVisualRole.Warning))
-            @if (_debugModeState is not null)
-            {
-                @MoRichFinding.Compose(L["Console:Debug:PolicyFinding"], ConfigurationSignature.Mark(L[PolicyKey], PolicyRole))
-            }
-        }</Finding>
-        <ChildContent>
-            <div class="cfg-dbg-strip">
-                <div class="cfg-dbg-strip-caption"><span>@L["Console:Debug:ProviderStripTitle"]</span><code>@FilteredLines.Count() / @_lines.Count</code></div>
-                <div class="cfg-dbg-meter">@foreach (var group in ProviderGroups)
-                {
-                    <button type="button" class="@group.Role.ToCssClass()" style="@($"flex-grow:{group.Count}")" title="@($"{group.Source.DisplayName} · {group.Count}")" aria-label="@group.Source.DisplayName" data-mo-query-key="provider" value="@group.Source.SourceKey" data-mo-toggle data-mo-replace></button>
-                }</div>
-                <div class="cfg-dbg-chips"><button type="button" aria-pressed="@((Provider is null) ? "true" : "false")" data-mo-query-key="provider" data-mo-replace>@L["Console:Debug:FilterAllProviders"] <b>@_lines.Count</b></button>
-                    @foreach (var group in ProviderGroups)
-                    { <button type="button" class="@group.Role.ToCssClass()" aria-pressed="@((Provider == group.Source.SourceKey) ? "true" : "false")" data-mo-query-key="provider" value="@group.Source.SourceKey" data-mo-toggle data-mo-replace><i></i>@group.Source.DisplayName <b>@group.Count</b></button> }
-                    <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                        <button type="button" class="cfg-sensitive-filter" aria-pressed="@((Sensitive == true) ? "true" : "false")" data-mo-query-key="sensitive" value="true" data-mo-toggle data-mo-replace><MoIcon Icon="@MoIcons.Lock" Size="12px" />@L["Console:Debug:FilterSensitiveOnly"] <b>@SensitiveLineCount</b></button>
-                    </MoAuthorize>
-                </div>
-            </div>
-        </ChildContent>
-    </ConfigurationSignature>
     @if (_debugModeState is { } policy)
     {
         <section class="cfg-policy-card">
@@ -59,22 +31,36 @@
             <span class="cfg-debug-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Terminal" Size="16px" /></span>
             <div class="cfg-debug-heading">
                 <h2>@L["Console:Debug:Stream"]</h2>
-                <p><span>@L["Console:Debug:LoadedLines"] @_lines.Count</span><span>@L["Console:Debug:FilterSensitiveOnly"] @SensitiveLineCount</span><span>@L["Console:Debug:MatchingLines"] @FilteredLines.Count()</span></p>
+                <p><span>@L["Console:Debug:LoadedLines"] @_lines.Count</span><span>@L["Console:Debug:CredentialLines", SensitiveLineCount]</span><span>@L["Console:Debug:FindingProviders", ProviderGroups.Count]</span></p>
             </div>
             <MoCopyButton Value="@SafeOutput" Label="@L["Console:Debug:CopySafe"]">@L["Console:Debug:CopySafe"]</MoCopyButton>
         </header>
         @if (_loading) { <progress class="mo-progress" data-tone="info"></progress> }
         @if (!string.IsNullOrWhiteSpace(_loadError)) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_loadError</div></div> }
+        <div class="configuration-debug-filter">
+            <MoQuerySearch Query="@Search" ClearLabel="@L["Console:ClearSearch"]"
+                           Label="@L["Debug:Workbench:SearchLabel"]"
+                           Placeholder="@L["Debug:SearchPlaceholder"]" />
+            <small>@(L["Debug:Workbench:SearchHelp"])</small>
+        </div>
+        <div class="cfg-dbg-strip">
+            <div class="cfg-dbg-strip-caption"><span>@L["Console:Debug:ProviderStripTitle"]</span><code>@FilteredLines.Count() / @_lines.Count</code></div>
+            <div class="cfg-dbg-meter">@foreach (var group in ProviderGroups)
+            {
+                <button type="button" aria-pressed="@(Provider == group.Source.SourceKey ? "true" : "false")" style="@($"flex-grow:{group.Count}")" title="@($"{group.Source.DisplayName} · {group.Count}")" aria-label="@group.Source.DisplayName" data-mo-query-key="provider" value="@group.Source.SourceKey" data-mo-toggle data-mo-replace></button>
+            }</div>
+            <div class="cfg-dbg-chips"><button type="button" aria-pressed="@((Provider is null) ? "true" : "false")" data-mo-query-key="provider" data-mo-replace>@L["Console:Debug:FilterAllProviders"] <b>@_lines.Count</b></button>
+                @foreach (var group in ProviderGroups)
+                { <button type="button" aria-pressed="@((Provider == group.Source.SourceKey) ? "true" : "false")" data-mo-query-key="provider" value="@group.Source.SourceKey" data-mo-toggle data-mo-replace><code>P@(group.Source.PriorityIndex)</code>@group.Source.DisplayName <b>@group.Count</b></button> }
+                <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                    <button type="button" class="cfg-sensitive-filter" aria-pressed="@((Sensitive == true) ? "true" : "false")" data-mo-query-key="sensitive" value="true" data-mo-toggle data-mo-replace><MoIcon Icon="@MoIcons.Lock" Size="12px" />@L["Console:Debug:FilterSensitiveOnly"] <b>@SensitiveLineCount</b></button>
+                </MoAuthorize>
+            </div>
+        </div>
         @if (_hasLoadedDebugView && SensitiveLineCount > 0)
         {
             <div class="cfg-debug-masking" role="note"><span class="cfg-debug-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Lock" Size="18px" /></span><p>@L["Debug:SensitiveNotice", SensitiveLineCount]</p></div>
         }
-        <div class="configuration-debug-filter">
-            <MoQuerySearch Query="@Search" ClearLabel="@L["Console:ClearSearch"]"
-                                    Label="@L["Debug:Workbench:SearchLabel"]"
-                                    Placeholder="@L["Debug:SearchPlaceholder"]" />
-            <small>@(L["Debug:Workbench:SearchHelp"])</small>
-        </div>
         @if (_loading && !_hasLoadedDebugView) { <div class="configuration-debug-empty"><span class="mo-spinner" data-size="small" aria-hidden="true"></span><p>@L["Common:States:Loading"]</p></div> }
         else if (_hasLoadedDebugView && _lines.Count == 0) { <div class="configuration-debug-empty"><MoIcon Icon="@MoIcons.Braces" Size="1.5rem" /><p>@L["Debug:Empty"]</p></div> }
         else if (_hasLoadedDebugView && !FilteredLines.Any()) { <div class="configuration-debug-empty"><MoIcon Icon="@MoIcons.SearchOff" Size="1.5rem" /><p>@L["Debug:Workbench:NoMatches"]</p></div> }

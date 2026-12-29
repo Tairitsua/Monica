@@ -8,6 +8,14 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @inject ILogger<ConfigurationSnapshotHistoryPanel> Logger
 
+@if (Versions is [var single])
+{
+    <ConfigurationSnapshotCurrentPanel Snapshot="single" Single="true" RestoreRequested="OnRollback">
+        @DeleteAction(single)
+    </ConfigurationSnapshotCurrentPanel>
+}
+else
+{
 <section class="configuration-version-ledger" aria-label="@L["Snapshots:List:Title"]">
     @if (Facade.MaintenanceReadOnlyReason is { } reason)
     {
@@ -47,6 +55,7 @@
                                 <div class="configuration-version-identity">
                                     <div class="cfg-snapshot-marks">
                                         <strong>@ConfigurationSnapshotDisplayFormatter.VersionLabel(context)</strong>
+                                        <ConfigurationBadge>@L[context.MutationGroupId is null ? "HistoryDesign:Manual" : "HistoryDesign:Automatic"]</ConfigurationBadge>
                                         @if (context.SnapshotId == LatestVersion) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:Snapshots:LatestBadge"]</ConfigurationBadge> }
                                         @if (context.SnapshotId == OriginVersion) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Console:Snapshots:OriginBadge"]</ConfigurationBadge> }
                                         @if (context.SnapshotId == TargetVersion && context.SnapshotId != LatestVersion) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:Snapshots:TargetBadge"]</ConfigurationBadge> }
@@ -75,7 +84,7 @@
                                     <strong title="@context.ModifierId">@ConfigurationSnapshotDisplayFormatter.OperatorText(context, L["Common:States:Empty"])</strong>
                                     @if (!string.IsNullOrWhiteSpace(context.Reason))
                                     {
-                                        <details class="cfg-snapshot-reason"><summary>@L["Group:Reason"]</summary><p>@context.Reason</p></details>
+                                        <p class="cfg-snapshot-reason">@context.Reason</p>
                                     }
                                 </div>
                             </td>
@@ -89,9 +98,7 @@
                                     <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
                                         <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(DeleteBusy || Loading)" @onclick="() => OnRollback.InvokeAsync(context)" aria-label="@L["Console:Snapshots:RestorePreview"]">@L["Console:Snapshots:RestorePreview"]</button>
                                     </MoAuthorize>
-                                    <MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access">
-                                        <button title="@(Snapshots.ProtectLatest && context.SnapshotId == LatestVersion ? L["Snapshots:Workbench:LatestProtected"] : L["Snapshots:Actions:Delete"])" type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" disabled="@((Snapshots.ProtectLatest && context.SnapshotId == LatestVersion) || Facade.MaintenanceReadOnlyReason is not null)" @onclick="() => DeleteAsync(context)" aria-disabled="@(DeleteBusy || Loading ? "true" : "false")" aria-label="@L["Snapshots:Actions:Delete"]">@L["Console:Snapshots:Delete"]</button>
-                                    </MoAuthorize>
+                                    @DeleteAction(context)
                                 </div>
                             </td>
                         </tr>
@@ -106,8 +113,16 @@
     </div>
     <footer class="configuration-version-ledger-footer"><MoIcon Icon="@MoIcons.Info" Size="1.25rem" /><span>@L["Snapshots:Workbench:LoadedLimit"]</span></footer>
 </section>
+}
 
 @code {
+    private RenderFragment DeleteAction(ConfigurationSnapshotSummary snapshot) => @<MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access">
+        <button title="@(Facade.MaintenanceReadOnlyReason ?? (Snapshots.ProtectLatest && snapshot.SnapshotId == LatestVersion ? L["Snapshots:Workbench:LatestProtected"].Value : L["Snapshots:Actions:Delete"].Value))"
+                type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small"
+                disabled="@(DeleteBusy || Loading || (Snapshots.ProtectLatest && snapshot.SnapshotId == LatestVersion) || Facade.MaintenanceReadOnlyReason is not null)"
+                @onclick="() => DeleteAsync(snapshot)">@L["Console:Snapshots:Delete"]</button>
+    </MoAuthorize>;
+
     [Parameter, EditorRequired] public IReadOnlyList<ConfigurationSnapshotSummary> Versions { get; set; } = [];
     [Parameter, EditorRequired] public string CurrentVersionLabel { get; set; } = string.Empty;
     /// <summary>Gets or sets the newest retained snapshot, which the store protects from deletion.</summary>
@@ -168,7 +183,7 @@
                     return;
                 }
                 Notifications.Publish(L["Snapshots:Delete:Messages:Succeeded", label], MoNoticeKind.Success);
-                if (_filterField is not null)
+                if (Versions.Count > 1 && _filterField is not null)
                 {
                     try { await _filterField.InputElement.FocusAsync(preventScroll: true); }
                     catch (Exception exception)

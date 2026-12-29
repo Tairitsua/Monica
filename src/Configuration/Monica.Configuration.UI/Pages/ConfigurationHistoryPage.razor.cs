@@ -153,6 +153,7 @@ public partial class ConfigurationHistoryPage
         _loadedGroupRequest = null;
         _history.Clear();
         _displayHistory = [];
+        ExpandedHistory.Clear();
         _groups.Clear();
         _historyHasMore = false;
         _groupsHaveMore = false;
@@ -311,10 +312,27 @@ public partial class ConfigurationHistoryPage
         await EnsureDefinitionDetailsCoreAsync(page.Items.Select(static row => row.DefinitionKey), owner, query);
     }
 
+    private async Task<Result<ConfigurationMutationGroupPageResult>> QueryGroupPageAsync(
+        ConfigurationMutationGroupPageRequest request, string? groupId)
+    {
+        if (string.IsNullOrWhiteSpace(groupId)) return await HistoryApi.QueryMutationGroupsPageAsync(request);
+
+        // A capture can refer to a group outside the first cursor page.
+        var result = await HistoryApi.GetMutationGroupAsync(groupId);
+        if (result.IsFailure()) return Result.FromFailure<ConfigurationMutationGroupPageResult>(result);
+        if (result.Data is not { } group)
+            return Result.Failure<ConfigurationMutationGroupPageResult>(L["Common:Errors:LoadFailed"].Value);
+
+        var matches = (request.From is null || group.CreatedTime >= request.From)
+            && (request.To is null || group.CreatedTime <= request.To)
+            && (request.DefinitionKey is null || group.DefinitionKeys.Contains(request.DefinitionKey, StringComparer.OrdinalIgnoreCase));
+        return Result.Success(new ConfigurationMutationGroupPageResult { Items = matches ? [group] : [] });
+    }
+
     private async Task LoadGroupPageCoreAsync(ConfigurationMutationGroupPageRequest request, bool append,
         OperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
     {
-        var result = await HistoryApi.QueryMutationGroupsPageAsync(request);
+        var result = await QueryGroupPageAsync(request, query.History.MutationGroupId);
         if (!CanAdopt(owner, query)) return;
         var error = result;
         var page = result.Data;
@@ -393,6 +411,7 @@ public partial class ConfigurationHistoryPage
     {
         var parameters = new Dictionary<string, object?>();
         parameters[nameof(ConfigurationHistoryDiffDialog.Rows)] = history.Rows.ToArray();
+        parameters[nameof(ConfigurationHistoryDiffDialog.AllowRollback)] = CanRollbackHistory(history);
         parameters[nameof(ConfigurationHistoryDiffDialog.Definitions)] = _definitions.ToArray();
         parameters[nameof(ConfigurationHistoryDiffDialog.FocusPath)] = history.DisplayPath;
         parameters[nameof(ConfigurationHistoryDiffDialog.Title)] = L["History:Dialog:MutationTitle", DefinitionDisplay(history.Representative.DefinitionKey)].Value;
@@ -407,6 +426,7 @@ public partial class ConfigurationHistoryPage
         if (rows is null || owner.IsRetired) return;
         var parameters = new Dictionary<string, object?>();
         parameters[nameof(ConfigurationHistoryDiffDialog.Group)] = group;
+        parameters[nameof(ConfigurationHistoryDiffDialog.AllowRollback)] = CanRollbackGroup(group) && rows.All(CanRollbackRow);
         parameters[nameof(ConfigurationHistoryDiffDialog.Rows)] = rows;
         parameters[nameof(ConfigurationHistoryDiffDialog.Definitions)] = definitions;
         parameters[nameof(ConfigurationHistoryDiffDialog.Title)] = L["History:Dialog:GroupTitle", group.Label].Value;

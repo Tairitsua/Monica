@@ -10,7 +10,7 @@
         <ConfigurationValidationIssueList Issues="Issues" JumpRequested="JumpIssue" UndoRequested="Undo" />
     </div>
     <footer class="cfg-dock-actions">
-        <button type="button" class="mo-button" data-variant="text" @onclick="UndoAll"><MoIcon Icon="@MoIcons.Undo" />@L["State:Actions:UndoAll"]</button>
+        <button type="button" class="mo-button" data-variant="text" disabled="@(Changes.Count == 0 && Issues.Count == 0)" @onclick="UndoAll"><MoIcon Icon="@MoIcons.Undo" />@L["State:Actions:UndoAll"]</button>
         <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(!CanReview)" @onclick="Review"><MoIcon Icon="@MoIcons.Save" />@L["Workbench:Review"]</button>
     </footer>
 </aside>

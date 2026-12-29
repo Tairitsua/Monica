@@ -45,6 +45,38 @@ internal static class ConfigurationNodes
         node is not null && (node.IsSensitive || node.Children.Any(ContainsSensitiveValue)
             || ContainsSensitiveValue(node.DictionaryTemplate?.ValueTemplate) || ContainsSensitiveValue(node.ListTemplate?.ItemTemplate));
 
+    // Source and debug links use Microsoft configuration paths. History links use canonical logical paths.
+    internal static LogicalPath? InspectionPath(ConfigurationDefinitionState state, string focus)
+    {
+        var match = state.EffectiveValues.FirstOrDefault(value =>
+            string.Equals(value.ConfigurationPath, focus, StringComparison.OrdinalIgnoreCase));
+        if (match is not null) return match.LogicalPath;
+
+        var prefix = state.Definition.SectionPath + ":";
+        if (!focus.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            try { return LogicalPath.Parse(focus); }
+            catch (FormatException) { return null; }
+        }
+
+        var node = state.Definition.Root;
+        var path = LogicalPath.Root;
+        foreach (var key in focus[prefix.Length..].Split(':'))
+        {
+            ConfigurationPathSegment? segment = node.NodeKind switch
+            {
+                ConfigurationNodeKind.Object => new PropertySegment(key),
+                ConfigurationNodeKind.Dictionary => new DictionaryKeySegment(key),
+                ConfigurationNodeKind.List when int.TryParse(key, out var index) && index >= 0 => new ListIndexSegment(index),
+                _ => null
+            };
+            if (segment is null || Child(node, segment) is not { } next) return null;
+            node = next;
+            path = path.Append(segment is PropertySegment ? new PropertySegment(node.Name) : segment);
+        }
+        return path;
+    }
+
     internal static ConfigurationStoredValue? ReadTarget(ConfigurationDefinitionState state, LogicalPath path)
     {
         if (state.TargetJson is null) return null;

@@ -4,6 +4,8 @@ namespace Monica.Configuration.Models;
 public sealed record ConfigurationStorageOverview
 {
     public required ConfigurationStoreDescriptor Store { get; init; }
+    /// <summary>Whether the registered store implements snapshot persistence, independent of host opt-in.</summary>
+    public bool SupportsSnapshots { get; init; }
     public bool HasChangeNotifier { get; init; }
     public IReadOnlyList<ConfigurationNotifierDescriptor> Notifiers { get; init; } = [];
 }

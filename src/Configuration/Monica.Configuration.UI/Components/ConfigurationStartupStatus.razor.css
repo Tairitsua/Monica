@@ -1,1 +1,3 @@
 .cfg-startup-status { display: flex; flex-direction: column; min-width: 0; gap: .5rem; }
+.cfg-startup-status { padding: 12px 22px 0; }
+.cfg-startup-status .mo-alert { padding: 8px 12px; font-size: 12.5px; }

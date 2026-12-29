@@ -15,9 +15,18 @@
             {
                 <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div>
             }
-            @if (_preview is { } preview)
+            @if (!_loading && _preview is { } preview)
             {
-                <ConfigurationHistoryDiffPreview Rows="Rows" Definitions="_definitions" RollbackPreview="preview" />
+                <section class="cfg-expected">
+                    <strong>@L["HistoryDesign:Versions"]</strong>
+                    <dl>
+                        @foreach (var revision in preview.ExpectedVersions)
+                        {
+                            <div><dt><code>@revision.Key</code></dt><dd><code>@L["History:Dialog:Version", revision.Value]</code></dd></div>
+                        }
+                    </dl>
+                </section>
+                <ConfigurationHistoryDiffPreview @key="preview" Rows="Rows" Definitions="_definitions" RollbackPreview="preview" />
                 <ConfigurationValidationIssueList Issues="@(_writeIssues.Count > 0 ? _writeIssues : preview.Issues)" />
             }
             <label class="mo-field">

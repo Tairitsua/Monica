@@ -4,41 +4,69 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MoDialog Class="configuration-history-dialog" Width="1200px">
-    <TitleContent><MoDialogHeading Text="@(Title ?? L["History:Dialog:Title"].Value)" /></TitleContent>
+<MoSideSheet Width="860px" Compact="true" FocusHeadingOnOpen="true">
+    <TitleContent>
+        <ConfigurationEvidenceHeading Title="@(Title ?? L["History:Dialog:Title"].Value)" Icon="@MoIcons.History">
+            <Identity>
+                @if (_focused is { } identity)
+                {
+                    <code>@identity.DefinitionKey · @identity.LogicalPath · @L["History:Dialog:Version", identity.Version]</code>
+                }
+            </Identity>
+        </ConfigurationEvidenceHeading>
+    </TitleContent>
     <ChildContent>
         <div class="cfg-history-comparison">
-            <div class="cfg-history-list">
-                @if (Group is { } group)
-                {
-                    <p class="mo-text mo-text--label">@group.Label</p>
-                    <span class="mo-text mo-text--caption">@group.Reason</span>
-                }
-                @foreach (var row in _rows)
-                {
-                    <div class="mo-card" data-size="small" @key="row.HistoryId">
-                        <div class="cfg-history-action">
+            @if (Group is { } group)
+            {
+                <strong>@group.Label</strong>
+            }
+            @if (_rows.Count > 1 || _nextCursor is not null)
+            {
+                <div class="cfg-history-list" role="group" aria-label="@L["History:Workbench:Changes"]">
+                    @foreach (var row in _rows)
+                    {
+                        var path = row.LogicalPath.Depth == 0 ? L["History:Workbench:Root"].Value : row.LogicalPath.ToCanonicalString();
+                        <div class="cfg-history-action" @key="row.HistoryId">
                             @if (AllowRollback)
                             {
-                                <input type="checkbox" checked="@_selected.Contains(row.HistoryId)" @onchange="e => Toggle(row, e.Value is true)" aria-label="@row.LogicalPath.ToCanonicalString()" />
+                                <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+                                    <input type="checkbox" checked="@_selected.Contains(row.HistoryId)" @onchange="e => Toggle(row, e.Value is true)"
+                                           aria-label="@L["Console:History:Select", $"{DefinitionName(row.DefinitionKey)} · {path}"]" />
+                                </MoAuthorize>
                             }
                             <button type="button" class="cfg-history-select" aria-pressed="@(_focused?.HistoryId == row.HistoryId ? "true" : "false")" @onclick="() => _focused = row">
-                                <strong>@DefinitionName(row.DefinitionKey)</strong><br /><code>@row.LogicalPath</code><br />
-                                <small>@TimeDisplay.Format(row.ModifiedTime)</small>
+                                @if (Group is not null) { <strong>@DefinitionName(row.DefinitionKey) · </strong> }
+                                <code>@path</code>
+                                @if (HistoryRequest is not null) { <small>@TimeDisplay.Format(row.ModifiedTime)</small> }
                             </button>
                         </div>
-                    </div>
-                }
-                @if (_nextCursor is not null)
-                {
-                    <button type="button" class="mo-button" data-variant="outlined" disabled="@_loading" @onclick="LoadMoreAsync">@L["History:Actions:LoadMore"]</button>
-                }
-                @if (_loading) { <progress class="mo-progress"></progress> }
-            </div>
+                    }
+                    @if (_nextCursor is not null)
+                    {
+                        <button type="button" class="mo-button" data-variant="outlined" disabled="@_loading" @onclick="LoadMoreAsync">@L["History:Actions:LoadMore"]</button>
+                    }
+                </div>
+            }
+            @if (_loading) { <progress class="mo-progress"></progress> }
             <div class="cfg-history-preview">
                 @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
-                @if (_focused is { } focused)
+                @if (!_loading && _focused is { } focused)
                 {
+                    <dl class="cfg-history-facts">
+                        <div><dt>@L["History:Columns:Time"]</dt><dd><time datetime="@focused.ModifiedTime.ToString("O")">@TimeDisplay.Format(focused.ModifiedTime)</time></dd></div>
+                        <div><dt>@L["HistoryDesign:StoreVersion"]</dt><dd><code>@L["History:Dialog:Version", focused.Version]</code></dd></div>
+                        <div><dt>@L["History:Dialog:Operator"]</dt><dd>@(focused.ModifierName ?? focused.ModifierId ?? L["History:Workbench:UnknownOperator"].Value)
+                            @if (focused.ModifierName is not null && focused.ModifierId is not null) { <code>@focused.ModifierId</code> }
+                        </dd></div>
+                        <div><dt>@L["History:Dialog:MutationGroup"]</dt><dd><code>@focused.MutationGroupId</code>
+                            <MoCopyButton Value="@focused.MutationGroupId" Label="@L["Console:Snapshots:CopyGroup"]" />
+                        </dd></div>
+                        @if (!string.IsNullOrWhiteSpace(focused.Reason))
+                        {
+                            <div class="wide"><dt>@L["Group:Reason"]</dt><dd>@focused.Reason</dd></div>
+                        }
+                    </dl>
                     <ConfigurationHistoryDiffPreview @key="focused.HistoryId" Rows="@(new[] { focused })" Definitions="_schemas" />
                 }
                 else if (!_loading)
@@ -53,11 +81,11 @@
         @if (AllowRollback)
         {
             <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-                <button type="button" class="mo-button" data-tone="warning" data-variant="filled" disabled="@(_rollingBack || _selected.Count == 0)" @onclick="OpenRollbackAsync">@L["Rollback:Confirm"]</button>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(_loading || _rollingBack || _selected.Count == 0)" @onclick="OpenRollbackAsync"><MoIcon Icon="@MoIcons.Restore" Size="14px" />@RollbackLabel</button>
             </MoAuthorize>
         }
     </FooterContent>
-</MoDialog>
+</MoSideSheet>
 
 @code {
     [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
@@ -80,6 +108,12 @@
     private string? _error;
     private bool _loading, _rollingBack;
 
+    private bool WholeGroupSelected => Group is not null && _nextCursor is null && _selected.Count == _rows.Count;
+    private string RollbackLabel => WholeGroupSelected ? L["HistoryDesign:RollbackGroup"]
+        : _rows.Count == 1 ? L["HistoryDesign:RollbackField"]
+        : HistoryRequest is null && _selected.Count == _rows.Count ? L["HistoryDesign:RollbackBatch", _selected.Count]
+        : L["Console:History:Batch", _selected.Count];
+
     protected override async Task OnInitializedAsync()
     {
         if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
@@ -87,7 +121,7 @@
         _rows.AddRange(InitialPage?.Items ?? Rows);
         _nextCursor = InitialPage?.NextCursor;
         _focused = _rows.FirstOrDefault(row => FocusPath is not null && ConfigurationNodes.Contains(FocusPath, row.LogicalPath)) ?? _rows.FirstOrDefault();
-        if (Group is not null) _selected.UnionWith(_rows.Select(row => row.HistoryId));
+        if (HistoryRequest is null) _selected.UnionWith(_rows.Select(row => row.HistoryId));
         else if (_focused is { } selected) _selected.Add(selected.HistoryId);
         _loading = true;
         await RunAsync(LoadSchemasAsync);
@@ -143,7 +177,7 @@
                 var parameters = new Dictionary<string, object?>
                 {
                     [nameof(RollbackConfirmationDialog.GroupRows)] = rows,
-                    [nameof(RollbackConfirmationDialog.Group)] = _nextCursor is null && rows.Length == _rows.Count ? Group : null
+                    [nameof(RollbackConfirmationDialog.Group)] = WholeGroupSelected ? Group : null
                 };
                 var result = await _operations.ShowDialogAsync(() => Dialogs.Open<RollbackConfirmationDialog>(L["Rollback:SelectionTitle"], parameters));
                 if (!_operations.IsRetired && result is { Accepted: true, Value: ConfigurationMutationGroupApplyResult applied })

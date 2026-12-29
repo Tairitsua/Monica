@@ -16,17 +16,20 @@
 <div class="mo-workbench-container">
     <div class="configuration-state-page mo-page-shell mo-page-shell--workbench">
         <ConfigurationPageHeader Icon="@MoIcons.Sliders" Title="@L["Pages:ConfigurationState:Title"]" Subtitle="@L["State:Subtitle"]"
-                                 ObservedAt="@_observedAt" RefreshRequested="LoadCatalogAsync" Refreshing="@_loadingCatalog" RefreshIsSecondary="@(Pending.Count > 0)">
+                                 ObservedAt="@_observedAt" RefreshRequested="RefreshWorkspaceAsync" Refreshing="@_loadingCatalog" RefreshIsSecondary="@(Pending.Count > 0)">
             <Actions>
-                <div class="configuration-state-actions">
-                    <button type="button" class="mo-button mo-vl-button cfg-dock-toggle" data-variant="outlined" @onclick="ToggleDock" aria-pressed="@(Docked ? "true" : "false")"><MoIcon Icon="@MoIcons.Columns" />@L["Console:State:Dock"]</button>
-                    @if (Pending.Count > 0)
-                    {
-                        <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-                            <button type="button" class="mo-button mo-vl-button cfg-review-save" data-tone="primary" data-variant="filled" @onclick="ReviewAsync"><MoIcon Icon="@MoIcons.Save" />@L["Console:State:ReviewCount", Pending.Count]</button>
-                        </MoAuthorize>
-                    }
-                </div>
+                @if (CanStage)
+                {
+                    <div class="configuration-state-actions">
+                        <button type="button" class="mo-button mo-vl-button cfg-dock-toggle" data-variant="outlined" @onclick="ToggleDock" aria-pressed="@(Docked ? "true" : "false")"><MoIcon Icon="@MoIcons.Columns" />@L["Console:State:Dock"]</button>
+                        @if (Pending.Count > 0)
+                        {
+                            <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+                                <button type="button" class="mo-button mo-vl-button cfg-review-save" data-tone="primary" data-variant="filled" @onclick="ReviewAsync"><MoIcon Icon="@MoIcons.Save" />@L["Console:State:ReviewCount", Pending.Count]</button>
+                            </MoAuthorize>
+                        }
+                    </div>
+                }
             </Actions>
         </ConfigurationPageHeader>
         <ConfigurationWorkbenchNavigation ActiveRoute="@WorkbenchRoutes.ConfigurationState" />
@@ -34,24 +37,50 @@
         {
             <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_catalogError</div></div>
         }
-        <ConfigurationSignature Label="@L["Console:State:AttentionLabel"]" Value="@(_observedAt is null ? "—" : AttentionKeys.Count.ToString())"
-                                Unit="@L["Console:State:OfRegistered", _definitions.Count]">
-            <Reasons>
-                <div class="cfg-reasons">
-                    <span class="mo-vl-role-error">@L["Console:State:Validation"] <b>@Issues.Count</b></span>
-                    <span class="mo-vl-role-warning">@L["Console:State:Restart"] <b>@_restartKeys.Count</b></span>
-                    <span class="mo-vl-role-primary">@L["Console:State:Drafts"] <b>@Pending.Count</b></span>
+        @{
+            var issues = Issues;
+            var counts = IssueCounts;
+            var drifted = DriftedKeys;
+            var attention = counts.Keys.Concat(_restartKeys).Concat(drifted).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var pending = Pending;
+            var invalid = _definitions.FirstOrDefault(d => counts.ContainsKey(d.DefinitionKey));
+            var drift = _definitions.FirstOrDefault(d => drifted.Contains(d.DefinitionKey));
+            var restart = _definitions.FirstOrDefault(d => _restartKeys.Contains(d.DefinitionKey));
+        }
+        <section class="cfg-sig">
+            <div class="cfg-posture-main">
+                <div class="cfg-posture-kpi">
+                    <span class="cfg-posture-num">@(_observedAt is null ? "—" : (attention.Count > 0 ? attention.Count : _definitions.Count).ToString())</span>
+                    <div class="cfg-posture-unit">
+                        <strong>@L[attention.Count > 0 ? "Console:State:AttentionLabel" : "StateDesign:Definitions"]</strong>
+                        <small>@L["Console:State:OfRegistered", _definitions.Count]</small>
+                    </div>
                 </div>
-            </Reasons>
-            <ChildContent>
-                <div class="cfg-gates">
-                    <ConfigurationGate Label="@L["Console:State:GateSourceVal"]" Icon="@(_runtimeReport?.IsValid == true ? MoIcons.Success : MoIcons.Warning)"
-                                       Summary="@ValidationSummary" Role="@(_runtimeReport is null ? MoVisualRole.Neutral : _runtimeReport.IsValid ? MoVisualRole.Success : MoVisualRole.Error)"
-                                       OnClick='() => SetQuery("sheet", "validation")' />
-                    <ConfigurationReloadStatusButton ReportChanged="AcceptReloadReport" Reloaded="ReloadSelectionAsync" />
+                <div class="cfg-posture-copy">
+                    <p class="cfg-posture-lede">
+                        @if (invalid is not null) { @Finding(L["StateDesign:FindingValidation"], invalid, MoVisualRole.Error) }
+                        @if (drift is not null) { @Finding(L["StateDesign:FindingDrift"], drift, MoVisualRole.Warning) }
+                        @if (restart is not null) { @Finding(L["StateDesign:FindingRestart"], restart, MoVisualRole.Warning) }
+                        @if (invalid is null && drift is null && restart is null && _observedAt is not null)
+                        {
+                            @(Facade.HasManagedStore ? L["StateDesign:Overview", _definitions.Count(d => d.Kind == ConfigurationKind.Startup)] : L["Console:StartupOnly"])
+                        }
+                    </p>
+                    <div class="cfg-reasons">
+                        <span class="mo-vl-role--error"><i></i>@L["Console:State:Validation"] <b>@issues.Count</b></span>
+                        <span class="mo-vl-role--warning"><i></i>@L["StateDesign:Drift"] <b>@drifted.Count</b></span>
+                        <span class="mo-vl-role--warning"><i></i>@L["Console:State:Restart"] <b>@_restartKeys.Count</b></span>
+                        <span class="mo-vl-role--primary"><i></i>@L["Console:State:Drafts"] <b>@pending.Count</b></span>
+                    </div>
                 </div>
-            </ChildContent>
-        </ConfigurationSignature>
+            </div>
+            <div class="cfg-gates">
+                <ConfigurationGate Label="@L["Console:State:GateSourceVal"]" Icon="@MoIcons.ShieldCheck"
+                                   Summary="@ValidationSummary" Role="@(_runtimeReport is null ? MoVisualRole.Neutral : _runtimeReport.IsValid ? MoVisualRole.Success : MoVisualRole.Error)"
+                                   OnClick='() => SetQuery("sheet", "validation")' />
+                <ConfigurationReloadStatusButton @ref="_reloadStatus" ReportChanged="AcceptReloadReport" Reloaded="ReloadSelectionAsync" />
+            </div>
+        </section>
         @if (Sheet == "validation")
         {
             <ConfigurationValidationSheet RuntimeReport="@_runtimeReport" RuntimeError="@_validationError" Loading="@_loadingCatalog"
@@ -63,14 +92,23 @@
         }
         else
         {
+            @if (_selected is not null)
+            {
+                <button type="button" class="cfg-cat-mobile-toggle" aria-expanded="@(_catalogOpen ? "true" : "false")"
+                        @onclick="() => _catalogOpen = !_catalogOpen">
+                    <MoIcon Icon="@MoIcons.List" Size="15px" />
+                    <span class="cfg-cat-mobile-cur"><b>@_selected.DisplayName</b><code>@_selected.DefinitionKey</code></span>
+                    <span class="cfg-cat-mobile-btn">@L["StateDesign:Browse", _definitions.Count]<MoIcon Icon="@(_catalogOpen ? MoIcons.ChevronUp : MoIcons.ChevronDown)" /></span>
+                </button>
+            }
             <div class="configuration-state-grid @(Docked ? "cfg-is-docked" : null)">
-                <aside class="configuration-state-catalog" aria-label="@L["Workbench:Catalog"]">
-                    <ConfigurationDefinitionList Actions="@PackageActions" Definitions="_definitions" SelectedDefinition="_selected"
+                <aside class="configuration-state-catalog @(_catalogOpen || _selected is null ? "is-mobile-open" : null)" aria-label="@L["Workbench:Catalog"]">
+                    <ConfigurationDefinitionList Actions="@(Facade.HasManagedStore ? PackageActions : null)" Definitions="_definitions" SelectedDefinition="_selected"
                         NodeSearchMatches="_nodeMatches"
-                        DefinitionDetails="_details" DriftedDefinitionKeys="@DriftedKeys" RestartDefinitionKeys="_restartKeys"
+                        DefinitionDetails="_details" DriftedDefinitionKeys="@drifted" AttentionKeys="@attention" ReloadStatuses="@(_reloadReport?.Definitions ?? [])" RestartDefinitionKeys="_restartKeys"
                         IndexingSearch="@_activeIndexIncludesValues.HasValue" IndexedDefinitionCount="@_details.Count" TotalIndexableDefinitions="@_definitions.Count"
                         SearchText="@_search.Text"
-                        PendingCountsByDefinition="@PendingCounts" RuntimeValidationCountsByDefinition="@IssueCounts" />
+                        PendingCountsByDefinition="@PendingCounts" RuntimeValidationCountsByDefinition="@counts" />
                 </aside>
                 <section class="configuration-state-editor" aria-label="@L["Workbench:Editor"]">
                     @if (_selected is null)
@@ -84,19 +122,31 @@
                                 <div class="cfg-editor-top">
                                     <div class="cfg-editor-title">
                                         <h2 class="configuration-definition-name">@_selected.DisplayName</h2>
-                                        @if (_selected.Kind == ConfigurationKind.Startup) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Startup:Kind"]</ConfigurationBadge> }
+                                        @if (_selected.Kind == ConfigurationKind.Startup)
+                                        {
+                                            <ConfigurationBadge Role="MoVisualRole.Info">@L["Startup:Kind"]</ConfigurationBadge>
+                                        }
+                                        else if (_state?.Definition is { } definition)
+                                        {
+                                            <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(definition.ReloadBehavior)">@ConfigurationReloadBehaviorFormatter.Label(definition.ReloadBehavior, L)</ConfigurationBadge>
+                                            @if (_state.EffectiveValueVersion is { } version)
+                                            {
+                                                <ConfigurationBadge>@L["Console:State:StoreDocument", version]</ConfigurationBadge>
+                                            }
+                                            else if (_state.IsUnpersisted)
+                                            {
+                                                <ConfigurationBadge Role="MoVisualRole.Info">@L["StateDesign:Unpersisted"]</ConfigurationBadge>
+                                            }
+                                        }
                                     </div>
                                     <div class="configuration-definition-meta-actions">
-                                        <div class="cfg-editor-capsules">
-                                            @if (_state?.Definition is { Kind: ConfigurationKind.Managed } definition)
-                                            {
-                                <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(definition.ReloadBehavior)">@ConfigurationReloadBehaviorFormatter.Label(definition.ReloadBehavior, L)</ConfigurationBadge>
-                                            }
-                                        </div>
                                         <div class="cfg-editor-icons">
                                             @if (CanEdit)
                                             {
                                                 <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access"><button title="@L["Common:Actions:EditJson"]" type="button" class="mo-icon-button" data-size="small" @onclick="EditRootJsonAsync" aria-label="@L["Common:Actions:EditJson"]"><MoIcon Icon="@MoIcons.Braces" /></button></MoAuthorize>
+                                            }
+                                            @if (Facade.HasManagedStore && _selected.Kind == ConfigurationKind.Managed)
+                                            {
                                                 <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access"><button title="@L["ImportExport:Export:DefinitionAction"]" type="button" class="mo-icon-button" data-size="small" @onclick="() => OpenExportAsync(_selected.DefinitionKey, _selected.DisplayName)" aria-label="@L["ImportExport:Export:DefinitionAction"]"><MoIcon Icon="@MoIcons.Download" /></button></MoAuthorize>
                                             }
                                             @if (_state is not null)
@@ -113,9 +163,8 @@
                                 <div class="cfg-editor-identity">
                                     <code class="configuration-definition-key">@_selected.DefinitionKey</code>
                                     <MoCopyButton Value="@_selected.DefinitionKey" Label="@L["Console:State:CopyDefinition"]" />
-                            @if (_state?.EffectiveValueVersion is { } version)
-                                        { <span class="cfg-store-receipt">@L["Console:State:StoreDocument", version]</span> }
-                            <code class="cfg-type-name">@_selected.ClrTypeName</code>
+                                    <code title="@_selected.ClrTypeName">@ConfigurationCatalogSearch.GetOptionsTypeName(_selected)</code>
+                                    <span>@_selected.FromProject</span>
                                 </div>
                                 @if (_selected.Description is { Length: > 0 } description) { <p class="configuration-definition-description">@description</p> }
                                 @if (_loadingDefinition) { <progress class="mo-progress" data-tone="primary"></progress> }
@@ -128,24 +177,30 @@
                                     { <ConfigurationStartupStatus Candidate="@state.StartupCandidate" Admission="@state.StartupStatus" /> }
                                     @if (state.IsUnpersisted && state.Definition.Kind == ConfigurationKind.Managed)
                                     { <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Manual:UnpersistedDescription"]</div></div> }
-                                    <nav class="configuration-section-navigation" aria-label="@L["State:Sections:Title"]">
-                                        <div class="configuration-section-list">
-                                            @foreach (var node in SectionNodes)
+                                    @if (_sections.Count > 1)
+                                    {
+                                        <nav class="cfg-ed-sections" aria-label="@L["State:Sections:Title"]">
+                                            @foreach (var node in _sections)
                                             {
-                                                var isSelected = _section?.RelativePath.Equals(node.RelativePath) == true;
-                                                <button type="button" class="mo-button @(isSelected ? "configuration-section-button is-selected" : "configuration-section-button")" data-tone="@(isSelected ? "primary" : null)" data-variant="text" @onclick="() => SelectPathAsync(node.RelativePath)" aria-pressed="@(isSelected ? "true" : "false")">
-                                                    <span class="configuration-section-title">@(node.RelativePath.Depth == 0 ? L["State:Tree:Root"].Value : node.DisplayName ?? node.Name)</span>
+                                                var scope = node.RelativePath;
+                                                var dirty = pending.Count(change => ConfigurationNodes.SameDefinition(change.DefinitionKey, state.Definition.DefinitionKey) && ConfigurationNodes.Contains(scope, change.LogicalPath));
+                                                var errors = issues.Count(issue => ConfigurationNodes.SameDefinition(issue.DefinitionKey, state.Definition.DefinitionKey) && (ConfigurationNodes.Contains(scope, issue.LogicalPath) || issue.LogicalPaths.Any(path => ConfigurationNodes.Contains(scope, path))));
+                                                <button type="button" class="cfg-sec-tab" @onclick="() => SelectPathAsync(scope)" aria-pressed="@(_section?.RelativePath.Equals(scope) == true ? "true" : "false")">
+                                                    <span>@(scope.Depth == 0 ? L["State:Tree:Root"].Value : node.DisplayName ?? node.Name)</span>
+                                                    <small>@_fields.Count(field => ConfigurationNodes.Contains(scope, field.RelativePath))</small>
+                                                    @if (dirty > 0) { <ConfigurationBadge Role="MoVisualRole.Primary">+@dirty</ConfigurationBadge> }
+                                                    @if (errors > 0) { <ConfigurationBadge Role="MoVisualRole.Error">@errors</ConfigurationBadge> }
                                                 </button>
                                             }
-                                        </div>
-                                    </nav>
+                                        </nav>
+                                    }
                                     <div class="configuration-values-panel">
                                         @foreach (var node in VisibleNodes)
                                         {
                                             <ConfigurationValueRow @key="(state.Definition.DefinitionKey, node.RelativePath)" DefinitionState="state" Node="node"
                                                 EffectiveValue="@state.EffectiveValues.FirstOrDefault(value => value.LogicalPath.Equals(node.RelativePath))"
                                                 HighlightedPath="@(_highlight is { } path && ConfigurationNodes.Contains(node.RelativePath, path) ? path : null)"
-                                                Issues="@Issues" ReadOnly="@(!CanEdit)" Changed="RefreshDraftsAsync" CommittedChanged="ReloadSelectionAsync" />
+                                                Issues="@issues" ReadOnly="@(!CanEdit)" CanViewSensitive="@_canViewSensitive" Changed="RefreshDraftsAsync" CommittedChanged="ReloadSelectionAsync" />
                                         }
                                     </div>
                                 }
@@ -155,12 +210,12 @@
                 </section>
                 @if (Docked)
                 {
-                    <ConfigurationDockedReview Changes="@Pending" Issues="@Issues" CanReview="@(Pending.Count > 0)"
+                    <ConfigurationDockedReview Changes="@pending" Issues="@issues" CanReview="@(CanStage && pending.Count > 0)"
                         JumpIssue="JumpIssueAsync" JumpChange="JumpChangeAsync" Undo="UndoAsync" UndoAll="UndoAllAsync" Review="ReviewAsync" Closed="ToggleDock" />
                 }
             </div>
         }
-        @if (!Docked && Pending.Count > 0)
+        @if (CanStage && !Docked && pending.Count > 0)
         {
             <section class="configuration-draft-dock" aria-label="@L["Workbench:Pending"]">
                 <div class="configuration-draft-summary"><MoIcon Icon="@MoIcons.NotebookEdit" Size="1.5rem" /><strong>@L["Workbench:PendingCount", Pending.Count]</strong></div>

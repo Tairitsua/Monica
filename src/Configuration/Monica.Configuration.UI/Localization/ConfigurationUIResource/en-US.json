@@ -107,8 +107,7 @@
     },
     "Value": {
       "Sensitive": "Sensitive",
-      "Required": "Required",
-      "RestartNeeded": "Restart needed"
+      "Required": "Required"
     },
     "Editor": {
       "Required": "Value is required.",
@@ -404,11 +403,8 @@
       "OperationError": "Recorded failure detail",
       "NotAvailable": "Not available",
       "ReadOnlyReason": "Read-only reason",
-      "RowsPerPage": "Values per page",
       "Optional": "Optional",
       "Required": "Required",
-      "SearchSources": "Search provider name, key, type, or path",
-      "SourcesShowing": "Showing {0} / {1} loaded sources",
       "NoSourcesMatch": "No sources match this search."
     },
     "Unregistered": "Documents without a local definition",
@@ -426,19 +422,9 @@
       "Subtitle": "Providers are ordered by priority. Supplied values remain inspectable even when a higher source or container barrier prevents them from being effective."
     },
     "Inventory": {
-      "EffectiveCount": "Effective {0}",
-      "ManagedCount": "Managed {0}",
-      "UnmanagedCount": "Unmanaged {0}",
       "UnmanagedDefinition": "Unmanaged configuration",
-      "UnknownDefinition": "Unknown definition",
-      "RuntimeKey": "Runtime configuration key",
       "NoItems": "This source does not supply visible configuration items.",
-      "ItemCount": "{0} items",
-      "FieldColumn": "Field",
-      "ValueColumn": "Value",
-      "StateColumn": "State",
       "Overridden": "Not effective",
-      "OverriddenTooltip": "Overridden by {0} (priority {1}). Source: {2}",
       "OverriddenUnknownTooltip": "This source is not proven effective. A higher value, container barrier, or uninspected alias may determine the runtime value."
     },
     "Definition": {
@@ -653,7 +639,7 @@
     "History": "Change history",
     "Sources": "Runtime sources",
     "Storage": "Storage",
-    "Debug": "Diagnostics",
+    "Debug": "Debug output",
     "Catalog": "Definitions",
     "DefinitionCount": "{0} registered",
     "CatalogHelp": "Search names, definitions, and individual options.",
@@ -688,27 +674,11 @@
     "StartupOnly": "Startup inputs only",
     "Sources": {
       "CopyKey": "Copy source key",
-      "Expand": "Expand",
-      "Collapse": "Collapse",
       "ScopeLabel": "Runtime configuration providers by precedence",
-      "PostureUnit": "runtime providers",
-      "PostureNote": "Higher priority numbers win. Purple shows effective Monica-managed keys, teal shows effective unmanaged host keys, and hatched segments show shadowed values.",
-      "LadderTitle": "Aligned precedence waterfall (shared scale · click or use ↑↓ keys to jump)",
-      "FilterAll": "All providers",
-      "FilterWritable": "Writable",
-      "FilterOverridden": "Has overrides",
-      "FilterManaged": "Managed",
       "ManagedEffective": "Managed effective",
       "UnmanagedEffective": "Unmanaged effective",
       "Shadowed": "Overridden",
-      "Barrier": "Container barrier at {0} · {1}",
-      "Finding": "{0} stacked under highest-precedence {1}: {2}, {3}, and {4}.",
-      "FindingWithStore": "{0} stacked under highest-precedence {1}: {2}, {3}, and {4} ({5} in Monica store).",
-      "FindingProviders": "{0} providers",
-      "FindingManaged": "{0} managed effective",
-      "FindingUnmanaged": "{0} unmanaged effective",
-      "FindingShadowed": "{0} shadowed",
-      "FindingMaskedStore": "{0} overridden"
+      "Barrier": "Container barrier at {0} · {1}"
     },
     "Storage": {
       "CopyKey": "Copy store key",
@@ -717,16 +687,12 @@
       "NotifierChannel": "Broadcast topic / channel",
       "CopyChannel": "Copy notification channel",
       "ScopeLabel": "Configuration store registration",
-      "PostureUnit": "registered store",
       "OverviewAccepted": "Overview accepted at",
-      "OpsAccepted": "Operations accepted at",
-      "Finding": "Store: {0}. Change notifier: {1}."
+      "OpsAccepted": "Operations accepted at"
     },
     "Debug": {
       "Stream": "Raw host configuration debug output",
       "LoadedLines": "Loaded lines",
-      "ScopeLabel": "Raw host configuration debug output",
-      "PostureUnit": "raw debug lines",
       "PolicyTitle": "Application Debug Mode (Application:DebugMode)",
       "PolicyDesc": "Controls detailed client errors, API diagnostics, and expression logs for registered capabilities. Authorization, sensitive reveal, and autonomous work stay independent. Change deployment inputs and restart to apply.",
       "PolicyActual": "Running value (frozen at startup)",
@@ -737,15 +703,11 @@
       "ProviderStripTitle": "Distribution by provider (click to filter debug stream)",
       "FilterAllProviders": "All providers",
       "FilterSensitiveOnly": "Credential-like only",
-      "MatchingLines": "Matching lines",
       "CopySafe": "Copy safe output",
-      "MaskedFinding": "Loaded {0} across {1}. Heuristic masking covers {2}.",
       "Reveal": "Reveal",
       "Hide": "Hide",
-      "FindingLines": "{0} raw lines",
       "FindingProviders": "{0} providers",
-      "CredentialLines": "{0} credential-like lines",
-      "PolicyFinding": " Application:DebugMode · {0}."
+      "CredentialLines": "{0} credential-like lines"
     },
     "History": {
       "AllDefinitions": "All definitions",
@@ -753,7 +715,6 @@
       "PathExample": "e.g. Routing:PreferredRegion",
       "HostDate": "{0} date ({1})",
       "ScopeLabel": "Persisted mutations in current query",
-      "PostureUnit": "persisted mutations",
       "BatchClear": "Clear selection",
       "All": "All dates",
       "Today": "Today",
@@ -769,16 +730,12 @@
       "FindingGroups": "{0} groups"
     },
     "Snapshots": {
-      "SavedComparison": "Saved Snapshot Comparison",
       "Catalog": "Saved Snapshots Catalog",
       "ScopeAndTrigger": "Captured scope & trigger",
       "GroupAndOperator": "Capture group & operator",
       "VsLatest": "vs Latest",
       "VsPreceding": "vs Preceding",
       "Delete": "Delete",
-      "ScopeLabel": "Loaded retained snapshots (200 max)",
-      "PostureUnit": "/ 200 cap",
-      "PostureNote": "Select a snapshot to compare its saved documents with another capture. Use restore preview to check current values.",
       "TimelineTitle": "Snapshot timeline (use the arrow keys or select a snapshot to set the comparison origin)",
       "LatestBadge": "Latest capture",
       "OriginBadge": "Origin",
@@ -786,12 +743,9 @@
       "SwapPair": "Swap direction",
       "DiffFilterAll": "All diffs",
       "Gap": "Missing {0}",
-      "Finding": "Loaded {0} (latest {1}). Each snapshot captures the raw target documents at save time.",
       "RestorePreview": "Restore preview",
       "LatestDossier": "Latest Captured Snapshot (separate from live values)",
       "CopyGroup": "Copy capture group",
-      "FindingWithGaps": "Loaded {0} (latest {1}) with {2} on the ruler. Each snapshot captures raw target documents.",
-      "FindingSnapshots": "{0} newest snapshots",
       "FindingGaps": "{0} gap(s) in the snapshot numbers"
     },
     "State": {
@@ -871,5 +825,162 @@
     "MaskBanner": {
       "JsonDescription": "Values are masked by default. Reveal the editor to view or modify them; re-masking keeps your unapplied edits in memory."
     }
+  },
+  "WorkspaceDesign": {
+    "ReadOnly": "Read only",
+    "Masked": "Editable · Sensitive values masked",
+    "Editable": "Editable"
+  },
+  "StateDesign": {
+    "Definitions": "Local definitions",
+    "FindingValidation": "Check the validation issues in {0}. ",
+    "FindingDrift": "Review the runtime and Store versions for {0}. ",
+    "FindingRestart": "The startup inputs for {0} changed. Check the candidate before restarting.",
+    "Overview": "This host has {0} startup definitions. Managed changes are saved together in one transaction.",
+    "Drift": "Version drift",
+    "Attention": "Attention",
+    "Browse": "Browse ({0})",
+    "Unpersisted": "Not stored",
+    "Removed": "Removed in this draft",
+    "Withheld": "Store value withheld",
+    "Override": "Set an override",
+    "NullHelp": "An explicit null clears lower-priority values.",
+    "Enter": "Enter a value",
+    "Shadow": "{1} supplies {0}, overriding {2} in the Store.",
+    "Trace": "Trace sources",
+    "AbsentContainer": "The Store has no value at this path.",
+    "WholeList": "Replaces the entire list",
+    "EntrySearch": "Search entries",
+    "Atomic": "Save {0} changes across {1} definitions in one transaction.",
+    "RestartCount": "Changes requiring restart · {0}",
+    "Versions": "Expected Store versions",
+    "Create": "New document",
+    "Recheck": "The original Store version is unavailable. Review the changed paths or refresh the definition."
+  },
+  "HistoryDesign": {
+    "MorePaths": "{0} · {1} more",
+    "Selected": "{0} changes selected",
+    "RollbackBatch": "Roll back batch ({0})",
+    "RollbackField": "Roll back field",
+    "RollbackGroup": "Roll back group",
+    "CapturePlaceholder": "Why save this recovery point?",
+    "ManagedScope": "Host-selected managed definitions",
+    "AutoCapture": "Capture on change",
+    "ManualOnly": "Manual capture only",
+    "Protected": "Latest protected",
+    "Timeline": "Snapshot timeline",
+    "Manual": "Manual",
+    "Automatic": "Auto",
+    "SingleTitle": "Recovery point {0}",
+    "SingleHelp": "One snapshot is available. Save another to compare changes, or preview a restore against the current store.",
+    "Withheld": "Viewing these values requires Configuration.ViewSensitive.",
+    "NoMatchingChanges": "No changes match this filter.",
+    "Versions": "Expected store versions",
+    "Expected": "Expected version v{0}",
+    "StoreVersion": "Store version"
+  },
+  "SourcesDesign": {
+    "DetailsUnavailable": "Some definition details are unavailable. Startup changes and explicit nulls could not be verified.",
+    "Finding": {
+      "Shadowed": "Monica Store values shadowed by higher-priority providers ({0})",
+      "Example": "{0} supplies {1} = {2}, overriding the stored value {3}.",
+      "Calm": "No Monica Store values are shadowed by higher-priority providers",
+      "Summary": "Loaded {0} runtime providers in precedence order. Contested keys total {1}.",
+      "Review": "Review contested keys ({0})"
+    },
+    "Metrics": {
+      "Contributions": "Contributions",
+      "Keys": "Distinct keys",
+      "Contested": "Contested",
+      "Shadowed": "Store shadowed"
+    },
+    "Providers": "Provider stack ({0})",
+    "Contested": "Contested keys ({0})",
+    "StoreOnly": "Store shadowed {0}",
+    "Search": "Filter by provider, runtime key or field name",
+    "Filter": {
+      "All": "All",
+      "Overrides": "Overrides others",
+      "Shadowed": "Has shadowed values",
+      "Managed": "Managed keys"
+    },
+    "Stack": "Provider precedence · highest first",
+    "SelectProvider": "Select provider",
+    "ShowStack": "View stack",
+    "Metadata": "Provider metadata",
+    "HideMetadata": "Hide metadata",
+    "Reload": "Reload mode",
+    "File": "File requirement",
+    "EmptyValue": "Empty or null",
+    "Withheld": "Withheld · ViewSensitive required",
+    "Column": {
+      "Key": "Runtime key & definition",
+      "Winner": "Winning layer & value",
+      "Displaced": "Displaced or blocked layers",
+      "Impact": "Runtime impact",
+      "Field": "Option & runtime key",
+      "Value": "Supplied value",
+      "Result": "Resolution"
+    },
+    "Trace": {
+      "Title": "Key precedence trace",
+      "Back": "Back to stack",
+      "Action": "Trace",
+      "Help": "Select a key row to trace its precedence. Press Esc or Back to return to the provider stack.",
+      "Hint": "Select any row to trace the key across all providers",
+      "Absent": "No contribution",
+      "Shadowed": "Shadowed by P{0}",
+      "Blocked": "Blocked by {0}",
+      "Barrier": "Ancestor barrier at {0}",
+      "Root": "Root",
+      "NoWinner": "No winning value · barrier at {0}",
+      "Unknown": "No confirmed winner"
+    },
+    "Impact": {
+      "Shadowed": "Store value shadowed",
+      "Startup": "Startup candidate changed",
+      "Barrier": "Ancestor barrier blocked the key",
+      "Cleared": "Explicit null cleared the lower value",
+      "Store": "Store value effective",
+      "Provider": "Provider override"
+    }
+  },
+  "StorageDesign": {
+    "Summary": "Store type · {0} · Notifier · {1} · Documents unknown to this host · {2}",
+    "Observation": "Each reading reflects a separate observation on this host.",
+    "Snapshots": "Snapshots",
+    "Enabled": "Enabled on host",
+    "Disabled": "Supported, off on host",
+    "Model": "Monica EF Core persistence model",
+    "ConfigurationEffectiveValues": "Current documents",
+    "ConfigurationValueHistories": "Change history",
+    "ConfigurationMutationGroups": "Mutation groups",
+    "ConfigurationSnapshots": "Snapshot catalog",
+    "ConfigurationSnapshotDocuments": "Snapshot documents",
+    "Broadcast": "Request a broadcast in the reload panel. Delivery depends on subscribers on other hosts.",
+    "Local": "No change notifier is registered. Check local versions in the reload panel.",
+    "AllRegistered": "All stored documents are registered on this host.",
+    "Purge": "Purge permanently",
+    "ConfirmTitle": "Purge unregistered document",
+    "Warning": "This cannot be undone. Only purge a definition permanently retired on every host. Never reuse the key.",
+    "TypeKey": "Type the exact definition key to confirm. Case matters.",
+    "Failed": "Could not purge {0}. {1}",
+    "Removed": "Permanently purged {0}."
+  },
+  "Inspection": {
+    "Copy": "Copy logical path",
+    "Effective": "Effective value",
+    "Target": "Store target",
+    "Unavailable": "Target document unavailable",
+    "Shadowed": "Store value shadowed",
+    "Candidate": "Deployment candidate sources",
+    "Barrier": "An empty container or null in {0} blocks the parent path.",
+    "NoLayers": "No individual source value at this path.",
+    "Invalid": "Could not resolve path {0}.",
+    "Other": "Issues on other fields ({0})",
+    "Focused": "The selected field and its sources are shown above."
+  },
+  "AccessNotice": {
+    "Redacted": "Sensitive values, raw documents and source file paths are hidden for this account."
   }
 }

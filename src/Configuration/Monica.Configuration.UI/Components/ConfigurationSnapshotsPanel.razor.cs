@@ -1,6 +1,5 @@
 using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Dialogs;
 using Monica.Configuration.UI.State;
@@ -16,8 +15,11 @@ public partial class ConfigurationSnapshotsPanel
 {
     /// <summary>Reports the timestamp of the evidence displayed under the shared history header.</summary>
     [Parameter] public EventCallback<DateTimeOffset?> ObservedAtChanged { get; set; }
+    /// <summary>Reports the number of loaded snapshots. A failed read does not supply a count.</summary>
+    [Parameter] public EventCallback<int?> LoadedCountChanged { get; set; }
     private string _reason = string.Empty;
     private bool _capturing;
+    private bool _dialogOpen;
     private readonly OperationLifetime _operations = new();
     private ConfigurationSnapshotsState State = default!;
     private long? _originVersion;
@@ -27,8 +29,8 @@ public partial class ConfigurationSnapshotsPanel
     [Parameter] public string? ComparisonView { get; set; }
     [Parameter] public long? RouteOrigin { get; set; }
     [Parameter] public long? RouteTarget { get; set; }
-    private readonly Dictionary<long, ElementReference> _ticks = [];
-    private long Gaps => State.Versions.Count == 0 ? 0 : State.Versions[0].SnapshotId - State.Versions[^1].SnapshotId + 1 - State.Versions.Count;
+    private int GapCount => State.Versions.Zip(State.Versions.Skip(1))
+        .Count(pair => pair.First.SnapshotId - pair.Second.SnapshotId > 1);
     private static string GapLabel(long first, long last) => first == last ? $"#{first}" : $"#{first}–#{last}";
 
     protected override Task OnParametersSetAsync() => ApplyRoutePairAsync();
@@ -51,23 +53,12 @@ public partial class ConfigurationSnapshotsPanel
     private Task ChangeTargetAsync(long? version) { _targetVersion = version; return CompareAsync(); }
     private Task SwapAsync() { (_originVersion, _targetVersion) = (_targetVersion, _originVersion); return CompareAsync(); }
 
-    private async Task RulerKeyAsync(KeyboardEventArgs args, long version)
-    {
-        var offset = args.Key switch { "ArrowLeft" => -1, "ArrowRight" => 1, _ => 0 };
-        if (offset == 0) return;
-        var versions = State.Versions.Reverse().Select(v => v.SnapshotId).ToArray();
-        var next = versions[Math.Clamp(Array.IndexOf(versions, version) + offset, 0, versions.Length - 1)];
-        await SelectOriginAsync(next);
-        if (_ticks.TryGetValue(next, out var tick)) await tick.FocusAsync();
-    }
-
     private void StorePair()
     {
         SynchronizePair();
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
             { ["originId"] = _originVersion, ["targetId"] = _targetVersion }), replace: true);
     }
-    private bool _dialogOpen;
 
     protected override async Task OnInitializedAsync()
     {
@@ -83,6 +74,7 @@ public partial class ConfigurationSnapshotsPanel
         {
             await _operations.RunAsync(async token =>
             {
+                var previous = State.CurrentVersion?.SnapshotId;
                 var result = await Snapshots.CaptureAsync(_reason.Trim(), token);
                 if (_operations.IsRetired) return;
                 if (result.Data is not { } summary)
@@ -94,6 +86,14 @@ public partial class ConfigurationSnapshotsPanel
                 _reason = string.Empty;
                 Notifications.Publish(L["Snapshots:Captured", summary.SnapshotId], MoNoticeKind.Success);
                 await ReloadAsync();
+                if (!_operations.IsRetired && previous is { } before &&
+                    State.Versions.Any(item => item.SnapshotId == before) &&
+                    State.Versions.Any(item => item.SnapshotId == summary.SnapshotId))
+                {
+                    _originVersion = before;
+                    _targetVersion = summary.SnapshotId;
+                    await CompareAsync();
+                }
             });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
@@ -105,11 +105,19 @@ public partial class ConfigurationSnapshotsPanel
         if (_operations.IsRetired) return;
         try
         {
-            await State.LoadAsync();
+            // The masthead invokes this method through a component reference. Its render can
+            // skip the panel when none of the route parameters changed.
+            var load = State.LoadAsync();
+            if (!load.IsCompleted) StateHasChanged();
+            await load;
             if (_operations.IsRetired) return;
             await ObservedAtChanged.InvokeAsync(State.ObservedAt);
+            if (_operations.IsRetired) return;
+            await LoadedCountChanged.InvokeAsync(State.HasLoadedVersions ? State.Versions.Count : null);
+            if (_operations.IsRetired) return;
             _operations.TryApply(SynchronizePair);
             await ApplyRoutePairAsync();
+            if (!_operations.IsRetired) StateHasChanged();
         }
         catch (OperationCanceledException) when (_operations.IsRetired || State.IsDisposed) { }
     }

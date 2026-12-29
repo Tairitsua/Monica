@@ -16,19 +16,29 @@
                              Title="@L["Pages:ConfigurationHistory:Title"]" Subtitle="@L[ShowingSnapshots ? "Snapshots:Subtitle" : "History:Subtitle"]"
                              RefreshRequested="RefreshLedgerAsync" Refreshing="@(ShowingSnapshots ? _refreshingSnapshots : _loading)" />
     <ConfigurationWorkbenchNavigation ActiveRoute="@WorkbenchRoutes.ConfigurationHistory" />
-    @LedgerTabs
+    <div class="cfg-ledger-tabs">
+        @LedgerTabs
+        @if (!ShowingSnapshots && !string.IsNullOrWhiteSpace(GroupId))
+        {
+            <a class="cfg-collapse-chip" href="@NavigationManager.GetUriWithQueryParameter("groupId", (string?)null)">
+                @L["History:Dialog:MutationGroup"] · <code>@GroupId</code> ×
+            </a>
+        }
+    </div>
     @if (ShowingSnapshots)
     {
         <ConfigurationSnapshotsPanel @ref="_snapshots" CatalogSearch="@SnapshotSearch" ChangeFilter="@SnapshotChanges"
                                      ComparisonView="@SnapshotComparison" RouteOrigin="@SnapshotOrigin" RouteTarget="@SnapshotTarget"
-                                     ObservedAtChanged="value => _snapshotObservedAt = value" />
+                                     ObservedAtChanged="value => _snapshotObservedAt = value" LoadedCountChanged="value => _snapshotCount = value" />
     }
     else
     {
     @if (_historyObservedAt is { } accepted && (_historyLoadError is not null && _hasLoadedHistory || _groupLoadError is not null && _hasLoadedGroups))
     { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Console:Stale", TimeDisplay.Format(accepted)]</div></div> }
-    <ConfigurationSignature Label="@L["Console:History:ScopeLabel"]" Value="@(_hasLoadedHistory ? _history.Count.ToString() : "—")" Unit="@L["Console:History:PostureUnit"]">
-        <Finding>@if (_hasLoadedHistory)
+    <section class="cfg-ledger-summary" aria-label="@L["Console:History:ScopeLabel"]">
+        <span class="cfg-ledger-count">@(_hasLoadedHistory ? _history.Count.ToString() : "—")</span>
+        <div>
+        @if (_hasLoadedHistory)
         {
             @if (_history.GroupBy(r => r.DefinitionKey).OrderByDescending(group => group.Count()).FirstOrDefault() is { } top)
             {
@@ -42,16 +52,25 @@
             }
             else { @L["Console:History:EmptyFinding"] }
             @if (_historyHasMore || _groupsHaveMore) { <p>@L["Console:History:More"]</p> }
-        }</Finding>
-    </ConfigurationSignature>
+        }
+        </div>
+    </section>
     <section class="configuration-history-workspace" aria-label="@L["History:Workbench:Records"]">
         <div class="configuration-history-filters" role="search" aria-label="@L["History:Workbench:Filters"]">
             <div class="cfg-ledger-toolbar">
-                @if (!string.IsNullOrWhiteSpace(GroupId)) { <a class="cfg-collapse-chip" href="@NavigationManager.GetUriWithQueryParameter("groupId",(string?)null)">@L["Snapshots:Workbench:CaptureGroup"] · <code>@GroupId</code> ×</a> }
-            <div class="cfg-history-presets" role="group" aria-label="@L["Console:History:All"]">@foreach (var preset in DatePresets)
-            { <button type="button" aria-pressed="@((ActivePreset == preset.Days) ? "true" : "false")" @onclick="() => SetDatePresetAsync(preset.Days)">@L[preset.Key]</button> }</div>
-                @if (_selectedTab == 0)
+                <div class="cfg-history-presets" role="group" aria-label="@L["Console:History:All"]">
+                    @foreach (var preset in DatePresets)
+                    {
+                        <button type="button" aria-pressed="@(ActivePreset == preset.Days ? "true" : "false")" @onclick="() => SetDatePresetAsync(preset.Days)">@L[preset.Key]</button>
+                    }
+                </div>
+                @if (!_loading && _selectedTab == 0 && _hasLoadedHistory)
                 {
+                    <span>@L["History:Workbench:LoadedChanges", _history.Count, _displayHistory.Count]</span>
+                }
+                else if (!_loading && _selectedTab == 1 && _hasLoadedGroups)
+                {
+                    <span>@L["History:Workbench:LoadedGroups", _groups.Count]</span>
                 }
             </div>
             <div class="configuration-history-filter-grid">
@@ -60,7 +79,7 @@
                     <select id="cfg-history-definition" class="mo-input mo-select-compact" @bind="_definitionKey"
                             @bind:after="ApplyScopeAsync" disabled="@_loading">
                         <option value="">@L["Console:History:AllDefinitions"]</option>
-                        @foreach (var definition in _definitions)
+                        @foreach (var definition in _definitions.Where(d => d.Kind == ConfigurationKind.Managed || d.DefinitionKey == _definitionKey))
                         {
                             <option value="@definition.DefinitionKey">@definition.DisplayName</option>
                         }
@@ -106,18 +125,21 @@
                         }
                         else
                         {
-                            @if (SelectedRecords.Length > 0)
+                            var selected = Selection;
+                            var records = _history.Where(row => selected.Contains(row.HistoryId)).ToArray();
+                            if (records.Length > 0)
                             {
                                 <div class="cfg-batch">
+                                    <strong>@L["HistoryDesign:Selected", records.Length]</strong>
                                     <button type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" @onclick="ClearSelection">@L["Console:History:BatchClear"]</button>
                                     <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-                                        <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(!SelectedRecords.All(CanRollbackRow))" @onclick="RollbackSelectionAsync"><MoIcon Icon="@MoIcons.Restore" />@L["Console:History:Batch", SelectedRecords.Length]</button>
+                                        <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(!records.All(CanRollbackRow))" @onclick="() => RollbackRowsAsync(records)"><MoIcon Icon="@MoIcons.Restore" />@L["Console:History:Batch", records.Length]</button>
                                     </MoAuthorize>
                                 </div>
                             }
                             <div class="configuration-history-table">
                                 <table class="mo-table">
-                                    <colgroup><col style="width:3%" /><col style="width:16%" /><col style="width:20%" /><col style="width:7%" /><col style="width:18%" /><col style="width:24%" /><col style="width:12%" /></colgroup>
+                                    <colgroup><col style="width:40px" /><col style="width:16%" /><col style="width:29%" /><col style="width:10%" /><col style="width:22%" /><col /></colgroup>
                                     <thead>
                                         <tr>
                                             <th scope="col"></th>
@@ -129,31 +151,53 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach (var context in VisibleHistory)
+                                        @foreach (var item in VisibleHistory)
                                         {
-                                            <tr @key="context.Id">
-                                                <td><label class="cfg-history-check"><input type="checkbox" disabled="@(!CanRollbackHistory(context))" checked="@context.Rows.All(r => Selection.Contains(r.HistoryId))" aria-label="@L["Console:History:Select", DefinitionDisplay(context.Representative.DefinitionKey)]" @onchange="() => ToggleRow(context)" /></label></td>
+                                            var context = item.Row;
+                                            var isSelected = context.Rows.All(r => selected.Contains(r.HistoryId));
+                                            var label = context.IsCollapsed ? BatchSummary(context) : DisplayPath(context.DisplayPath, context.Representative.DefinitionKey);
+                                            var definitionName = DefinitionDisplay(context.Representative.DefinitionKey);
+                                            var focusPath = context.IsCollapsed ? null : context.DisplayPath;
+                                            <tr @key="context.Id" class="@(isSelected ? "is-selected" : item.IsDetail ? "cfg-sub-row" : null)">
+                                                <td><label class="cfg-history-check"><input type="checkbox" disabled="@(!CanRollbackHistory(context))" checked="@isSelected" aria-label="@L["Console:History:Select", $"{definitionName} · {label}"]" @onchange="() => ToggleRow(context)" /></label></td>
                                                 <td data-label="@L["History:Columns:Time"]"><time class="cfg-audit-time" datetime="@context.ModifiedTime.ToString("O")">@TimeDisplay.Format(context.ModifiedTime)</time></td>
                                                 <td data-label="@L["History:Workbench:Configuration"]">
                                                     <div class="configuration-history-identity">
-                                                        <button title="@string.Join(Environment.NewLine, DefinitionMetadataLines(context.Representative.DefinitionKey))" type="button" class="mo-button configuration-history-definition-link" data-tone="primary" data-variant="text" @onclick="() => NavigateToDefinition(context.Representative.DefinitionKey, context.DisplayPath)">@DefinitionDisplay(context.Representative.DefinitionKey)<MoIcon Icon="@MoIcons.Eye" Size="12px" /></button>
+                                                        <div class="cfg-field-heading">
+                                                            <button title="@string.Join(Environment.NewLine, DefinitionMetadataLines(context.Representative.DefinitionKey))" type="button" class="configuration-history-definition-link" @onclick="() => NavigateToDefinition(context.Representative.DefinitionKey, focusPath)">@definitionName</button>
+                                                            @if (item.BatchSize > 1)
+                                                            {
+                                                                <button type="button" class="cfg-collapse-chip" aria-expanded="@(context.IsCollapsed ? "false" : "true")" @onclick="() => ToggleExpanded(context.Id)">
+                                                                    <MoIcon Icon="@(context.IsCollapsed ? MoIcons.ChevronDown : MoIcons.ChevronUp)" Size="12px" />
+                                                                    @L["History:CollapsedCount", item.BatchSize]
+                                                                </button>
+                                                            }
+                                                        </div>
                                                         @if (context.IsCollapsed)
                                                         {
-                                                            <button type="button" class="cfg-collapse-chip" aria-expanded="@(ExpandedHistory.Contains(context.Id) ? "true" : "false")" @onclick="() => ToggleExpanded(context.Id)">@L["History:CollapsedCount", context.Rows.Count]</button>
+                                                            <code>@label</code>
                                                         }
-                                                        <button title="@string.Join(Environment.NewLine, PathMetadataLines(context))" type="button" class="cfg-audit-path" @onclick="() => NavigateToDefinition(context.Representative.DefinitionKey, context.DisplayPath)">@DisplayPath(context.DisplayPath, context.Representative.DefinitionKey)</button>
-                                                        <small class="cfg-value-preview">
-                                                            <del><ConfigurationSensitiveText Value="@HistoryValue(context.Representative.OldValue)" IsSensitive="@HistorySensitive(context.Representative)" EmptyText="@L["Console:Diff:Absent"]" ResetKey="@($"{context.Representative.HistoryId}:old")" /></del>
-                                                            →
-                                                            <ins><ConfigurationSensitiveText Value="@(context.Representative.MutationKind == ConfigurationMutationKind.Remove ? null : HistoryValue(context.Representative.NewValue))" IsSensitive="@HistorySensitive(context.Representative)" EmptyText="@L["Console:Diff:Absent"]" ResetKey="@($"{context.Representative.HistoryId}:new")" /></ins>
-                                                        </small>
+                                                        else
+                                                        {
+                                                            <button title="@string.Join(Environment.NewLine, PathMetadataLines(context))" type="button" class="cfg-audit-path" @onclick="() => NavigateToDefinition(context.Representative.DefinitionKey, context.DisplayPath)">@label</button>
+                                                            <small class="cfg-value-preview">
+                                                                <del><ConfigurationSensitiveText Value="@HistoryValue(context.Representative.OldValue)" IsSensitive="@HistorySensitive(context.Representative)" EmptyText="@L["Console:Diff:Absent"]" ResetKey="@($"{context.Representative.HistoryId}:old")" /></del>
+                                                                →
+                                                                <ins><ConfigurationSensitiveText Value="@(context.Representative.MutationKind == ConfigurationMutationKind.Remove ? null : HistoryValue(context.Representative.NewValue))" IsSensitive="@HistorySensitive(context.Representative)" EmptyText="@L["Console:Diff:Absent"]" ResetKey="@($"{context.Representative.HistoryId}:new")" /></ins>
+                                                            </small>
+                                                        }
                                                     </div>
                                                 </td>
-                                                <td data-label="@L["History:Columns:Kind"]"><ConfigurationBadge Role="@(context.Representative.MutationKind == ConfigurationMutationKind.Remove ? MoVisualRole.Error : MoVisualRole.Info)">@L[$"Mutation:Kinds:{context.Representative.MutationKind}"]</ConfigurationBadge></td>
+                                                <td data-label="@L["History:Columns:Kind"]">
+                                                    @foreach (var kind in context.Rows.Select(r => r.MutationKind).Distinct())
+                                                    {
+                                                        <ConfigurationBadge Role="@(kind == ConfigurationMutationKind.Remove ? MoVisualRole.Error : MoVisualRole.Info)">@L[$"Mutation:Kinds:{kind}"]</ConfigurationBadge>
+                                                    }
+                                                </td>
                                                 <td data-label="@L["Console:History:RevisionAudit"]">
                                                     <div class="configuration-history-audit">
                                                         <div class="cfg-audit-revision">
-                                    <code>@L["History:Dialog:Version", context.Version]</code><span aria-hidden="true">·</span>
+                                                            <code>@L["History:Dialog:Version", context.Version]</code><span aria-hidden="true">·</span>
                                                             <span>@AuditOperator(context.Representative.ModifierName, context.Representative.ModifierId)</span>
                                                         </div>
                                                         @if (!string.IsNullOrWhiteSpace(context.Representative.MutationGroupId)) { <strong>@GroupLabel(context.Representative.MutationGroupId)</strong> }
@@ -164,7 +208,7 @@
                                                     <div class="configuration-history-row-actions">
                                                         <button title="@L["History:Actions:ViewChange"]" type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="() => ShowHistoryAsync(context)">@L["History:Actions:ViewChange"]</button>
                                                         <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-                                                            <button title="@RollbackTooltip(CanRollbackHistory(context))" type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" disabled="@(!CanRollbackHistory(context))" @onclick="() => RollbackHistoryAsync(context)">@L["Rollback:Confirm"]</button>
+                                                            <button title="@RollbackTooltip(CanRollbackHistory(context))" type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" disabled="@(!CanRollbackHistory(context))" @onclick="() => RollbackHistoryAsync(context)">@(context.IsCollapsed ? L["HistoryDesign:RollbackBatch", context.Rows.Count] : L["HistoryDesign:RollbackField"])</button>
                                                         </MoAuthorize>
                                                     </div>
                                                 </td>
@@ -174,7 +218,7 @@
                                 </table>
                             </div>
                         }
-                        @if (_hasLoadedHistory && !_loading) { <footer class="configuration-history-results-footer"><span>@L["History:Workbench:LoadedChanges", _history.Count, _displayHistory.Count]</span>@if (_historyHasMore) { <button type="button" class="mo-button" data-variant="outlined" disabled="@_loadingMoreHistory" @onclick="LoadMoreHistoryAsync">@L["History:Actions:LoadMore"]</button> }</footer> }
+                        @if (_historyHasMore && !_loading) { <footer class="configuration-history-results-footer"><button type="button" class="mo-button" data-variant="outlined" disabled="@_loadingMoreHistory" @onclick="LoadMoreHistoryAsync">@L["History:Actions:LoadMore"]</button></footer> }
                     </div>
             }
             else
@@ -198,13 +242,13 @@
                         {
                             <div class="configuration-history-table">
                                 <table class="mo-table">
-                                    <colgroup><col style="width:16%" /><col style="width:31%" /><col style="width:23%" /><col style="width:20%" /><col style="width:10%" /></colgroup>
+                                    <colgroup><col style="width:16%" /><col style="width:27%" /><col style="width:23%" /><col style="width:13%" /><col /></colgroup>
                                     <thead>
                                         <tr>
                                             <th scope="col">@L["History:Columns:Time"]</th>
                                             <th scope="col">@L["Group:Label"]</th>
                                             <th scope="col">@L["Group:Definitions"]</th>
-                            <th scope="col">@L["Group:MutationCount"]</th>
+                                            <th scope="col">@L["Group:MutationCount"]</th>
                                             <th scope="col">@L["History:Workbench:Actions"]</th>
                                         </tr>
                                     </thead>
@@ -213,20 +257,30 @@
                                         {
                                             <tr @key="context.GroupId">
                                                 <td data-label="@L["History:Columns:Time"]"><time class="cfg-audit-time" datetime="@context.CreatedTime.ToString("O")">@TimeDisplay.Format(context.CreatedTime)</time></td>
-                                                <td data-label="@L["Group:Label"]"><div class="configuration-history-audit"><strong>@context.Label</strong><ConfigurationAuditIdentity Label="@L["History:Dialog:MutationGroup"]" Value="@context.GroupId" />@if (!string.IsNullOrWhiteSpace(context.Reason)) { <p>@context.Reason</p> }<span>@AuditOperator(context.ModifierName, context.ModifierId)</span></div></td>
+                                                <td data-label="@L["Group:Label"]">
+                                                    <div class="configuration-history-audit">
+                                                        <strong>@context.Label</strong>
+                                                        <div class="cfg-audit-revision">
+                                                            <code>@context.GroupId</code>
+                                                            <MoCopyButton Value="@context.GroupId" Label="@L["Console:Snapshots:CopyGroup"]" />
+                                                            <span>@AuditOperator(context.ModifierName, context.ModifierId)</span>
+                                                        </div>
+                                                        @if (!string.IsNullOrWhiteSpace(context.Reason)) { <p>@context.Reason</p> }
+                                                    </div>
+                                                </td>
                                                 <td data-label="@L["Group:Definitions"]"><ConfigurationDefinitionScope @key="context.GroupId" DefinitionKeys="context.DefinitionKeys" DisplayName="DefinitionDisplay" OnDefinitionSelected="NavigateToGroupDefinition" /></td>
-                                <td data-label="@L["Group:MutationCount"]">
-                                    @context.MutationCount
-                                    @if (context.RevertsGroupId is { } original)
-                                    {
-                                        <div>@L["Group:Reverts", GroupLabel(original)]</div>
-                                    }
-                                </td>
+                                                <td data-label="@L["Group:MutationCount"]">
+                                                    @context.MutationCount
+                                                    @if (context.RevertsGroupId is { } original)
+                                                    {
+                                                        <div><ConfigurationBadge Role="MoVisualRole.Info"><MoIcon Icon="@MoIcons.Restore" Size="12px" />@L["Group:Reverts", GroupLabel(original)]</ConfigurationBadge></div>
+                                                    }
+                                                </td>
                                                 <td data-label="@L["History:Workbench:Actions"]">
                                                     <div class="configuration-history-row-actions">
                                                         <button title="@L["Group:ViewHistory"]" type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="() => ShowGroupHistoryAsync(context)">@L["Group:ViewHistory"]</button>
                                                         <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-                                                            <button title="@RollbackTooltip(CanRollbackGroup(context))" type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" disabled="@(!CanRollbackGroup(context))" @onclick="() => RollbackGroupAsync(context)">@L["Rollback:Confirm"]</button>
+                                                            <button title="@RollbackTooltip(CanRollbackGroup(context))" type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" disabled="@(!CanRollbackGroup(context))" @onclick="() => RollbackGroupAsync(context)">@L["HistoryDesign:RollbackGroup"]</button>
                                                         </MoAuthorize>
                                                     </div>
                                                 </td>
@@ -236,7 +290,7 @@
                                 </table>
                             </div>
                         }
-                        @if (_hasLoadedGroups && !_loading) { <footer class="configuration-history-results-footer"><span>@L["History:Workbench:LoadedGroups", _groups.Count]</span>@if (_groupsHaveMore) { <button type="button" class="mo-button" data-variant="outlined" disabled="@_loadingMoreGroups" @onclick="LoadMoreGroupsAsync">@L["History:Actions:LoadMore"]</button> }</footer> }
+                        @if (_groupsHaveMore && !_loading) { <footer class="configuration-history-results-footer"><button type="button" class="mo-button" data-variant="outlined" disabled="@_loadingMoreGroups" @onclick="LoadMoreGroupsAsync">@L["History:Actions:LoadMore"]</button></footer> }
                     </div>
             }
         </div>
@@ -249,6 +303,7 @@
     private ConfigurationSnapshotsPanel? _snapshots;
     private DateTimeOffset? _snapshotObservedAt;
     private bool _refreshingSnapshots;
+    private int? _snapshotCount;
 
     private async Task RefreshLedgerAsync()
     {
@@ -274,7 +329,10 @@
         <button type="button" aria-pressed="@(!ShowingSnapshots && _selectedTab == 1 ? "true" : "false")" @onclick="() => SelectLedger(1)">@L["History:Tabs:Groups"]</button>
         @if (ModuleOptions.Value.Snapshots is not null)
         {
-            <button type="button" aria-pressed="@(ShowingSnapshots ? "true" : "false")" @onclick="() => SelectLedger(2)">@L["History:Tabs:Snapshots"]</button>
+            <button type="button" aria-pressed="@(ShowingSnapshots ? "true" : "false")" @onclick="() => SelectLedger(2)">
+                @L["History:Tabs:Snapshots"]
+                @if (_snapshotCount is { } count) { <span>(@count)</span> }
+            </button>
         }
     </div>;
 }

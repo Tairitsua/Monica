@@ -16,21 +16,30 @@
             {
                 <div class="configuration-pending-review-item" @key="change.RequestId">
                     <div>
-                        <strong>@change.NodeDisplayName</strong>
-                        <code>@change.LogicalPath.ToCanonicalString()</code>
-                    <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(change.ReloadBehavior)">@ConfigurationReloadBehaviorFormatter.Label(change.ReloadBehavior, L)</ConfigurationBadge>
+                        <div class="cfg-change-path">
+                            @if (JumpChange.HasDelegate)
+                            {
+                                <button type="button" class="cfg-ref-link" disabled="@ActionsDisabled" @onclick="() => JumpChange.InvokeAsync(change)"
+                                        title="@change.NodeDisplayName">@PathLabel(change)</button>
+                            }
+                            else
+                            {
+                                <code>@PathLabel(change)</code>
+                            }
+                            @if (!UndoRequested.HasDelegate)
+                            {
+                                <ConfigurationBadge Role="@(change.MutationKind == ConfigurationMutationKind.Remove ? MoVisualRole.Error : MoVisualRole.Info)">
+                                    @L[change.MutationKind == ConfigurationMutationKind.Remove ? "Mutation:Kinds:Remove" : "Mutation:Kinds:Set"]
+                                </ConfigurationBadge>
+                            }
+                            <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(change.ReloadBehavior)">@ConfigurationReloadBehaviorFormatter.Label(change.ReloadBehavior, L)</ConfigurationBadge>
+                        </div>
                         <ConfigurationPendingChangeValue Change="change" />
                     </div>
-                    <div>
-                        @if (JumpChange.HasDelegate)
-                        {
-                            <button type="button" class="mo-icon-button" data-size="small" disabled="@ActionsDisabled" @onclick="() => JumpChange.InvokeAsync(change)" aria-label="@L["Common:Actions:Jump"]"><MoIcon Icon="@MoIcons.ArrowRight" /></button>
-                        }
-                        @if (UndoRequested.HasDelegate)
-                        {
-                            <button type="button" class="mo-icon-button" data-size="small" disabled="@ActionsDisabled" @onclick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(change))" aria-label="@L["State:Actions:Undo"]"><MoIcon Icon="@MoIcons.Undo" /></button>
-                        }
-                    </div>
+                    @if (UndoRequested.HasDelegate)
+                    {
+                        <button type="button" class="mo-icon-button" data-size="small" disabled="@ActionsDisabled" @onclick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(change))" aria-label="@L["State:Actions:Undo"]"><MoIcon Icon="@MoIcons.Undo" /></button>
+                    }
                 </div>
             }
         </section>
@@ -42,6 +51,9 @@
 </div>
 
 @code {
+    private string PathLabel(PendingChange change) => change.LogicalPath.Depth == 0
+        ? L["State:Tree:Root"].Value : change.LogicalPath.ToCanonicalString();
+
     [Parameter] public IReadOnlyList<PendingChange> Changes { get; set; } = [];
     [Parameter] public bool ActionsDisabled { get; set; }
     [Parameter] public EventCallback<ConfigurationPendingReviewUndoRequest> UndoRequested { get; set; }

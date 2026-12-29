@@ -107,8 +107,7 @@
     },
     "Value": {
       "Sensitive": "敏感",
-      "Required": "必填",
-      "RestartNeeded": "需要重启"
+      "Required": "必填"
     },
     "Editor": {
       "Required": "值不能为空。",
@@ -404,11 +403,8 @@
       "OperationError": "记录的失败信息",
       "NotAvailable": "不可用",
       "ReadOnlyReason": "只读原因",
-      "RowsPerPage": "每页值数量",
       "Optional": "可选",
       "Required": "必需",
-      "SearchSources": "搜索提供程序名称、标识、类型或路径",
-      "SourcesShowing": "显示 {0} / {1} 个已加载来源",
       "NoSourcesMatch": "没有来源匹配此搜索。"
     },
     "Unregistered": "本机未注册的配置文档",
@@ -426,19 +422,9 @@
       "Subtitle": "提供程序按优先级排列。即使更高优先级来源或容器屏障使值不再生效，仍可查看其提供的值。"
     },
     "Inventory": {
-      "EffectiveCount": "生效 {0}",
-      "ManagedCount": "受管 {0}",
-      "UnmanagedCount": "非受管 {0}",
       "UnmanagedDefinition": "非受管配置",
-      "UnknownDefinition": "未知配置定义",
-      "RuntimeKey": "运行时配置 Key",
       "NoItems": "该来源没有提供可见配置项。",
-      "ItemCount": "{0} 项",
-      "FieldColumn": "字段",
-      "ValueColumn": "值",
-      "StateColumn": "状态",
       "Overridden": "未生效",
-      "OverriddenTooltip": "被 {0}（优先级 {1}）覆盖。来源：{2}",
       "OverriddenUnknownTooltip": "无法确认此来源生效。更高优先级值、容器屏障或未检查的别名可能决定运行时值。"
     },
     "Definition": {
@@ -653,7 +639,7 @@
     "History": "变更记录",
     "Sources": "运行时来源",
     "Storage": "存储",
-    "Debug": "诊断",
+    "Debug": "调试输出",
     "Catalog": "配置定义",
     "DefinitionCount": "已注册 {0} 项",
     "CatalogHelp": "搜索名称、配置定义与具体配置项。",
@@ -688,27 +674,11 @@
     "StartupOnly": "仅启动输入",
     "Sources": {
       "CopyKey": "复制来源键",
-      "Expand": "展开",
-      "Collapse": "收起",
       "ScopeLabel": "按优先级排列的运行时提供程序",
-      "PostureUnit": "个运行时提供程序",
-      "PostureNote": "优先级数字越大越优先。紫色表示 Monica 受管配置项生效，青色表示非受管宿主配置项生效，斜纹表示被更高优先级或空容器屏障遮蔽。",
-      "LadderTitle": "优先级瀑布标尺（共享标尺 · 点击或 ↑↓ 键定位提供程序）",
-      "FilterAll": "全部来源",
-      "FilterWritable": "仅可写",
-      "FilterOverridden": "含被覆盖项",
-      "FilterManaged": "仅受管",
       "ManagedEffective": "受管生效",
       "UnmanagedEffective": "非受管生效",
       "Shadowed": "被覆盖",
-      "Barrier": "容器屏障 {0} · {1}",
-      "Finding": "共加载 {0} 提供程序，由最高优先级 {1} 领衔；合计 {2}、{3}、{4}。",
-      "FindingWithStore": "共加载 {0} 提供程序，由最高优先级 {1} 领衔；合计 {2}、{3}、{4}（其中 Monica 有效值存储有 {5}）。",
-      "FindingProviders": "{0} 个",
-      "FindingManaged": "{0} 项受管生效",
-      "FindingUnmanaged": "{0} 项非受管生效",
-      "FindingShadowed": "{0} 项被遮蔽",
-      "FindingMaskedStore": "{0} 项被覆盖"
+      "Barrier": "容器屏障 {0} · {1}"
     },
     "Storage": {
       "CopyKey": "复制存储键",
@@ -717,16 +687,12 @@
       "NotifierChannel": "广播主题 / 通道",
       "CopyChannel": "复制通知通道",
       "ScopeLabel": "配置存储注册",
-      "PostureUnit": "个已注册存储",
       "OverviewAccepted": "注册概览接收于",
-      "OpsAccepted": "操作状态接收于",
-      "Finding": "配置存储：{0}。变更通知器：{1}。"
+      "OpsAccepted": "操作状态接收于"
     },
     "Debug": {
       "Stream": "宿主配置原始诊断输出",
       "LoadedLines": "已加载",
-      "ScopeLabel": "原始宿主配置调试视图",
-      "PostureUnit": "行原始配置",
       "PolicyTitle": "应用调试模式（Application:DebugMode）",
       "PolicyDesc": "统一控制已注册能力的客户端详细错误、API 诊断与表达式日志。授权、敏感值显示与自主执行保持独立；修改部署输入并重启宿主后生效。",
       "PolicyActual": "当前运行值（启动冻结）",
@@ -737,15 +703,11 @@
       "ProviderStripTitle": "按提供程序分布（点击筛选调试流）",
       "FilterAllProviders": "全部提供程序",
       "FilterSensitiveOnly": "仅疑似凭据",
-      "MatchingLines": "匹配行",
       "CopySafe": "复制当前安全输出",
-      "MaskedFinding": "共加载 {0}，覆盖 {1}。启发式遮蔽适用于 {2}。",
       "Reveal": "显示",
       "Hide": "隐藏",
-      "FindingLines": "{0} 行原始配置",
       "FindingProviders": "{0} 个提供程序",
-      "CredentialLines": "{0} 行疑似凭据",
-      "PolicyFinding": " Application:DebugMode · {0}。"
+      "CredentialLines": "{0} 行疑似凭据"
     },
     "History": {
       "AllDefinitions": "全部定义",
@@ -753,7 +715,6 @@
       "PathExample": "例如 Routing:PreferredRegion",
       "HostDate": "{0}日期（{1}）",
       "ScopeLabel": "当前查询范围内的持久化变更",
-      "PostureUnit": "条持久化变更",
       "BatchClear": "取消选择",
       "All": "全部日期",
       "Today": "今天",
@@ -769,16 +730,12 @@
       "FindingGroups": "{0} 个修改组"
     },
     "Snapshots": {
-      "SavedComparison": "已保存快照对比",
       "Catalog": "已保存快照目录",
       "ScopeAndTrigger": "捕获范围与触发定义",
       "GroupAndOperator": "捕获批次与操作人",
       "VsLatest": "与最新对比",
       "VsPreceding": "与上一份对比",
       "Delete": "删除",
-      "ScopeLabel": "已加载保留快照（上限 200）",
-      "PostureUnit": "/ 200 上限",
-      "PostureNote": "选择快照可以比较两份快照保存的文档。使用恢复预览可查看与当前值的差异。",
       "TimelineTitle": "快照时间轴（使用左右方向键或点击快照选择比较起点）",
       "LatestBadge": "最新捕获",
       "OriginBadge": "原始",
@@ -786,12 +743,9 @@
       "SwapPair": "交换方向",
       "DiffFilterAll": "全部变化",
       "Gap": "缺少 {0}",
-      "Finding": "已加载 {0}（最新 {1}）。每个快照保存当次所捕获的原始目标文档。",
       "RestorePreview": "恢复预览",
       "LatestDossier": "最新捕获快照（非实时配置）",
       "CopyGroup": "复制捕获组",
-      "FindingWithGaps": "已加载 {0}（最新 {1}），时间轴存在 {2}。每个快照保存原始目标文档。",
-      "FindingSnapshots": "{0} 个快照",
       "FindingGaps": "{0} 处编号间隔"
     },
     "State": {
@@ -871,5 +825,162 @@
     "MaskBanner": {
       "JsonDescription": "敏感值默认已遮罩。点击下方按钮展开查看或编辑；重新遮罩会保留当前未应用的草稿。"
     }
+  },
+  "WorkspaceDesign": {
+    "ReadOnly": "只读",
+    "Masked": "可编辑 · 敏感值已遮蔽",
+    "Editable": "可编辑"
+  },
+  "StateDesign": {
+    "Definitions": "本机配置定义",
+    "FindingValidation": "请检查 {0} 的校验问题。",
+    "FindingDrift": "请核对 {0} 的运行时版本与 Store 版本。",
+    "FindingRestart": "{0} 的启动输入有变化，请在重启前核对候选值。",
+    "Overview": "本机有 {0} 个启动配置定义。托管配置的变更将在同一事务内保存。",
+    "Drift": "版本漂移",
+    "Attention": "需关注",
+    "Browse": "切换配置（{0}）",
+    "Unpersisted": "未持久化",
+    "Removed": "已在草稿中移除",
+    "Withheld": "Store 值受限",
+    "Override": "设置覆盖值",
+    "NullHelp": "显式空值会清除低优先级来源的值。",
+    "Enter": "输入值",
+    "Shadow": "运行时采用 {1} 的 {0}，覆盖了 Store 中的 {2}。",
+    "Trace": "查看来源链",
+    "AbsentContainer": "Store 中尚未设置该路径的值。",
+    "WholeList": "替换整个列表",
+    "EntrySearch": "搜索条目",
+    "Atomic": "在同一事务内保存 {1} 个配置定义的 {0} 项变更。",
+    "RestartCount": "需重启的变更 · {0}",
+    "Versions": "预期 Store 版本",
+    "Create": "新建文档",
+    "Recheck": "无法获取原始 Store 版本。请查看变更路径或刷新配置定义。"
+  },
+  "HistoryDesign": {
+    "MorePaths": "{0} · 另有 {1} 个字段",
+    "Selected": "已选 {0} 条变更",
+    "RollbackBatch": "回滚本批（{0} 条）",
+    "RollbackField": "回滚字段",
+    "RollbackGroup": "回滚整组",
+    "CapturePlaceholder": "填写本次保存快照的原因",
+    "ManagedScope": "主机指定的托管定义",
+    "AutoCapture": "变更时自动保存",
+    "ManualOnly": "仅手动保存",
+    "Protected": "保护最新快照",
+    "Timeline": "快照时间轴",
+    "Manual": "手动",
+    "Automatic": "自动",
+    "SingleTitle": "恢复点 {0}",
+    "SingleHelp": "当前仅有一份快照。保存另一份后即可对比变更，也可预览恢复对当前存储的影响。",
+    "Withheld": "查看这些值需要 Configuration.ViewSensitive 权限。",
+    "NoMatchingChanges": "此筛选条件下没有变更。",
+    "Versions": "预期存储版本",
+    "Expected": "预期版本 v{0}",
+    "StoreVersion": "存储版本"
+  },
+  "SourcesDesign": {
+    "DetailsUnavailable": "部分配置定义详情不可用，无法核实启动候选值变更和显式 null。",
+    "Finding": {
+      "Shadowed": "{0} 项 Monica 存储值被高优先级提供程序覆盖",
+      "Example": "{0} 提供的 {1} = {2} 覆盖了存储中的 {3}。",
+      "Calm": "未发现 Monica 存储值被高优先级提供程序覆盖",
+      "Summary": "已按优先级加载 {0} 个运行时提供程序，其中 {1} 个键存在多层竞争。",
+      "Review": "查看全部 {0} 个竞争键"
+    },
+    "Metrics": {
+      "Contributions": "层贡献项",
+      "Keys": "独立运行键",
+      "Contested": "多层竞争键",
+      "Shadowed": "存储被覆盖"
+    },
+    "Providers": "提供程序栈 ({0})",
+    "Contested": "冲突与覆盖键 ({0})",
+    "StoreOnly": "存储被覆盖 {0}",
+    "Search": "按提供程序、运行时键或字段名筛选",
+    "Filter": {
+      "All": "全部",
+      "Overrides": "覆盖了低层",
+      "Shadowed": "含被覆盖项",
+      "Managed": "仅受管键"
+    },
+    "Stack": "提供程序优先级栈（从高到低）",
+    "SelectProvider": "切换提供程序",
+    "ShowStack": "查看优先级栈",
+    "Metadata": "提供程序元数据",
+    "HideMetadata": "收起元数据",
+    "Reload": "重载模式",
+    "File": "文件要求",
+    "EmptyValue": "空值或 null",
+    "Withheld": "已脱敏（需 ViewSensitive）",
+    "Column": {
+      "Key": "配置键与所属定义",
+      "Winner": "胜出层与生效值",
+      "Displaced": "被覆盖或阻断的层",
+      "Impact": "运行影响",
+      "Field": "配置项与运行时键",
+      "Value": "提供值",
+      "Result": "仲裁结果"
+    },
+    "Trace": {
+      "Title": "键优先级仲裁轨迹",
+      "Back": "返回提供程序栈",
+      "Action": "追踪",
+      "Help": "点击键行追踪各层仲裁结果。按 Esc 或点击返回即可恢复提供程序总览。",
+      "Hint": "点击任意行，追踪该键在所有提供程序中的仲裁结果",
+      "Absent": "未提供",
+      "Shadowed": "被 P{0} 覆盖",
+      "Blocked": "被屏障 {0} 阻断",
+      "Barrier": "祖先屏障位于 {0}",
+      "Root": "根节点",
+      "NoWinner": "无胜出值 · 屏障位于 {0}",
+      "Unknown": "未确认胜出层"
+    },
+    "Impact": {
+      "Shadowed": "存储值被覆盖",
+      "Startup": "启动候选变更",
+      "Barrier": "祖先屏障阻断",
+      "Cleared": "显式 null 清除低层值",
+      "Store": "存储值生效",
+      "Provider": "普通层覆盖"
+    }
+  },
+  "StorageDesign": {
+    "Summary": "存储类型为 {0}，变更通知器{1}。本机未注册的存储文档共 {2} 份。",
+    "Observation": "两个读数独立采集，仅反映本机上次观测。",
+    "Snapshots": "快照",
+    "Enabled": "宿主已启用",
+    "Disabled": "支持，宿主未启用",
+    "Model": "Monica EF Core 持久化模型",
+    "ConfigurationEffectiveValues": "当前文档",
+    "ConfigurationValueHistories": "变更记录",
+    "ConfigurationMutationGroups": "变更组",
+    "ConfigurationSnapshots": "快照目录",
+    "ConfigurationSnapshotDocuments": "快照文档",
+    "Broadcast": "可以在重载面板中请求广播。接收结果取决于其他宿主的订阅状态。",
+    "Local": "此宿主未注册变更通知器。可在重载面板中核对本机版本。",
+    "AllRegistered": "存储中的文档均已在本机注册。",
+    "Purge": "永久清理",
+    "ConfirmTitle": "永久清理未注册文档",
+    "Warning": "此操作不可撤销。仅当所有宿主都已永久弃用此定义时才可清理。清理后切勿复用该定义键。",
+    "TypeKey": "输入完整定义键以确认，区分大小写。",
+    "Failed": "清理 {0} 失败。{1}",
+    "Removed": "已永久清理 {0}。"
+  },
+  "Inspection": {
+    "Copy": "复制逻辑路径",
+    "Effective": "当前有效值",
+    "Target": "存储目标",
+    "Unavailable": "目标文档不可用",
+    "Shadowed": "存储值被覆盖",
+    "Candidate": "部署候选来源",
+    "Barrier": "上级路径被 {0} 的空值或空容器截断。",
+    "NoLayers": "该路径没有单独的来源值。",
+    "Invalid": "无法定位路径 {0}。",
+    "Other": "其他字段的校验问题 ({0})",
+    "Focused": "已在上方显示当前字段的值和来源。"
+  },
+  "AccessNotice": {
+    "Redacted": "当前权限下，敏感值、原始文档和来源文件路径已隐藏。"
   }
 }

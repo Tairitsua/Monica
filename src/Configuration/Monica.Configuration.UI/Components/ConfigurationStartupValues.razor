@@ -30,9 +30,10 @@
             {
                 @RenderDisplayValue(_actualRendered, L["Startup:ActualValue"].Value)
             }
+            @if (Value?.EffectiveSource is { } source) { <small>@source.DisplayName</small> }
         </dd>
     </div>
-    <div>
+    <div class="@(Value?.StartupCandidate?.RequiresRestart == true ? "is-changed" : null)">
         <dt>@L["Startup:CandidateValue"]</dt>
         <dd>
             @if (Value?.StartupCandidate is not null)
@@ -43,6 +44,7 @@
             {
                 <pre>@L["Startup:CandidateUnavailable"]</pre>
             }
+            @if (Value?.StartupCandidate?.EffectiveSource is { } candidateSource) { <small>@candidateSource.DisplayName</small> }
         </dd>
     </div>
 </dl>
@@ -90,7 +92,8 @@
     private RenderedStartupValue FormatValue(string? snapshotOrRaw, string? displayFallback)
     {
         var raw = snapshotOrRaw ?? displayFallback;
-        if (raw is null) return new(null, false, false);
+        if (raw is null) return Value?.IsSensitive == true
+            ? new(ConfigurationDisplayValue.Mask, false, false) : new(null, false, false);
         if (Node is { NodeKind: not ConfigurationNodeKind.Scalar })
             return new(ConfigurationJsonDisplayFormatter.Format(raw, Node, ConfigurationDisplayValue.Mask, _revealSensitive),
                 true, ConfigurationNodes.ContainsSensitiveValue(Node));

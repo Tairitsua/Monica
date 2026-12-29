@@ -1,5 +1,16 @@
-.cfg-workbench-rail { margin-block-start: -6px; }
+.cfg-workbench-rail { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 6px; margin-block-start: -6px; min-width: 0; }
 .cfg-draft-count { border-radius: 99px; background: var(--mo-color-accent); color: var(--mo-color-on-accent); padding: 1px 6px; font: 600 11px var(--mo-font-family-mono); }
 
 .cfg-mode-note { display:flex; align-items:flex-start; gap:10px; padding:12px 16px; border:1px solid var(--mo-color-divider); border-radius:var(--mo-card-border-radius,12px); background:var(--mo-color-surface); }
 .cfg-mode-note strong { font-size:13px; } .cfg-mode-note p { margin:2px 0 0; font-size:12px; color:var(--mo-color-text-muted); }
+
+.cfg-rail-separator { display: inline-flex; color: var(--mo-color-text-muted); }
+.cfg-mode-note[role="note"] {
+    padding: 8px 14px; font-size: 12px;
+    color: color-mix(in srgb, var(--mo-vl-role) 40%, var(--mo-color-text));
+    background: color-mix(in srgb, var(--mo-vl-role) 6%, var(--mo-color-surface));
+}
+@container page (max-width: 740px) {
+    .cfg-rail-separator { display: none; }
+    .cfg-workbench-rail { row-gap: 0; }
+}

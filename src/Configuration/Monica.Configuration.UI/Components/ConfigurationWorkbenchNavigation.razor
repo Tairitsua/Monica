@@ -4,31 +4,41 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <div class="cfg-workbench-rail">
-<MoWorkbenchNavigation Compact="true" Label="@L["Workbench:Navigation"]">
-    <a href="@WorkbenchRoutes.ConfigurationState.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationState ? "page" : null)"><MoIcon Icon="@MoIcons.Sliders" Size="1.25rem" /><span>@L["Workbench:State"]</span>@if (Drafts.GetPending().Count is > 0 and var count) { <span class="cfg-draft-count">@count</span> }</a>
-    <a href="@WorkbenchRoutes.ConfigurationHistory.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationHistory ? "page" : null)"><MoIcon Icon="@MoIcons.History" Size="1.25rem" /><span>@L["Workbench:History"]</span></a>
-    <a href="@WorkbenchRoutes.ConfigurationSources.TrimStart('/')" aria-current="@(IsDiagnostics ? "page" : null)"><MoIcon Icon="@MoIcons.Workflow" Size="1.25rem" /><span>@L["Workbench:Diagnostics"]</span></a>
-</MoWorkbenchNavigation>
-</div>
-@if (IsDiagnostics)
-{
-    <MoWorkbenchNavigation Compact="true" Label="@L["Workbench:Diagnostics"]">
-        <a href="@WorkbenchRoutes.ConfigurationSources.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationSources ? "page" : null)"><MoIcon Icon="@MoIcons.Workflow" Size="1.25rem" /><span>@L["Workbench:Sources"]</span></a>
-        <a href="@WorkbenchRoutes.ConfigurationStorage.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationStorage ? "page" : null)"><MoIcon Icon="@MoIcons.Database" Size="1.25rem" /><span>@L["Workbench:Storage"]</span></a>
-        <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive">
-            <a href="@WorkbenchRoutes.ConfigurationDebug.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationDebug ? "page" : null)"><MoIcon Icon="@MoIcons.Bug" Size="1.25rem" /><span>@L["Workbench:Debug"]</span></a>
-        </MoAuthorize>
+    <MoWorkbenchNavigation Compact="true" Label="@L["Workbench:Navigation"]">
+        <a href="@WorkbenchRoutes.ConfigurationState.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationState ? "page" : null)"><MoIcon Icon="@MoIcons.Sliders" Size="1rem" /><span>@L["Workbench:State"]</span>@if (Drafts.GetPending().Count is > 0 and var count) { <span class="cfg-draft-count">@count</span> }</a>
+        <a href="@WorkbenchRoutes.ConfigurationHistory.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationHistory ? "page" : null)"><MoIcon Icon="@MoIcons.History" Size="1rem" /><span>@L["Workbench:History"]</span></a>
+        <a href="@WorkbenchRoutes.ConfigurationSources.TrimStart('/')" aria-current="@(IsDiagnostics ? "page" : null)"><MoIcon Icon="@MoIcons.Workflow" Size="1rem" /><span>@L["Workbench:Diagnostics"]</span></a>
     </MoWorkbenchNavigation>
-}
+    @if (IsDiagnostics)
+    {
+        <span class="cfg-rail-separator" aria-hidden="true"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></span>
+        <MoWorkbenchNavigation Compact="true" Label="@L["Workbench:Diagnostics"]">
+            <a href="@WorkbenchRoutes.ConfigurationSources.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationSources ? "page" : null)"><MoIcon Icon="@MoIcons.Workflow" Size="1rem" /><span>@L["Workbench:Sources"]</span></a>
+            <a href="@WorkbenchRoutes.ConfigurationStorage.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationStorage ? "page" : null)"><MoIcon Icon="@MoIcons.Database" Size="1rem" /><span>@L["Workbench:Storage"]</span></a>
+            <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive">
+                <a href="@WorkbenchRoutes.ConfigurationDebug.TrimStart('/')" aria-current="@(ActiveRoute == WorkbenchRoutes.ConfigurationDebug ? "page" : null)"><MoIcon Icon="@MoIcons.Bug" Size="1rem" /><span>@L["Workbench:Debug"]</span></a>
+            </MoAuthorize>
+        </MoWorkbenchNavigation>
+    }
+</div>
 @if (Facade.MaintenanceReadOnlyReason is not null)
 {
     <div role="status" class="cfg-mode-note mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Lock" Size="18px" />
         <div><strong>@L["Console:Manual"]</strong><p>@L["Console:ManualNote"]</p></div></div>
 }
 
+<MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive">
+    <NotAuthorized>
+        <div class="cfg-mode-note mo-vl-role--info" role="note">
+            <MoIcon Icon="@MoIcons.ShieldCheck" Size="16px" />
+            <span>@L["AccessNotice:Redacted"]</span>
+        </div>
+    </NotAuthorized>
+</MoAuthorize>
+
 @if (!string.IsNullOrWhiteSpace(InspectDefinition))
 {
-    <ConfigurationDefinitionQuickView @key="InspectDefinition" DefinitionKey="@InspectDefinition" FocusPath="@InspectPath" />
+    <ConfigurationDefinitionQuickView @key="(InspectDefinition, InspectPath)" DefinitionKey="@InspectDefinition" FocusPath="@InspectPath" />
 }
 
 @code {

@@ -1,21 +1,22 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @inject ConfigurationFacade Facade
+@inject PermissionViewState Permissions
 
 <div class="cfg-masthead"><MoPageMasthead Title="@Title" Icon="@Icon" Crumb="@L["Console:Crumb"]">
+    <TitleContent>
+        <span>@Title</span>
+        <span class="mo-vl-status mo-vl-status--pill @Status.Role.ToCssClass()" title="@Subtitle"><i class="mo-vl-status-dot"></i>@Status.Label</span>
+    </TitleContent>
     <Meta>
-        @if (Facade.MaintenanceReadOnlyReason is not null || !Facade.HasManagedStore)
+        <span class="cfg-host" title="@L["Console:Host"]">@Environment.MachineName</span>
+        <span class="cfg-clock" title="@L["Console:Zone"]">@TimeDisplay.FormatZoneLabel(ObservedAt ?? DateTimeOffset.UtcNow)</span>
+        @if (ObservedAt is { } accepted)
         {
-            <span class="mo-vl-status mo-vl-status--pill @StatusRole.ToCssClass()" title="@Subtitle"><i class="mo-vl-status-dot"></i>@StatusLabel</span>
+            <span class="cfg-capture">@L["Console:Captured"] <time datetime="@accepted.ToString("O")">@TimeDisplay.FormatTime(accepted)</time></span>
         }
-        <span class="mo-vl-capsule mo-vl-capsule--outline cfg-meta-chip cfg-meta-chip--host">@L["Console:Host"] · @Environment.MachineName</span>
-        <span class="mo-vl-capsule mo-vl-capsule--outline cfg-meta-chip">@L["Console:Zone"] · @TimeDisplay.FormatZoneLabel(ObservedAt ?? DateTimeOffset.UtcNow)</span>
         @TitleAccessory
     </Meta>
     <Actions>
-        @if (ObservedAt is { } accepted)
-        {
-            <span class="cfg-capture">@L["Console:Captured"]<time datetime="@accepted.ToString("O")">@TimeDisplay.FormatTime(accepted)</time></span>
-        }
         <button type="button" class="mo-button mo-vl-button cfg-refresh" data-tone="@(RefreshIsSecondary ? null : "primary")" data-variant="@(RefreshIsSecondary ? "outlined" : "filled")" disabled="@Refreshing" @onclick="RefreshRequested" aria-busy="@(Refreshing ? "true" : "false")"><MoIcon Icon="@MoIcons.Refresh" />
             @L[Refreshing ? "Console:Refreshing" : "Common:Actions:Refresh"]
         </button>
@@ -38,9 +39,19 @@
     /// <summary>Uses the outlined refresh treatment when the route offers a primary action.</summary>
     [Parameter] public bool RefreshIsSecondary { get; set; }
 
-    private MoVisualRole StatusRole => Facade.MaintenanceReadOnlyReason is not null ? MoVisualRole.Neutral
-        : MoVisualRole.Info;
+    private bool _canEdit;
+    private bool _canViewSensitive;
 
-    private string StatusLabel => Facade.MaintenanceReadOnlyReason is not null ? L["Console:Manual"]
-        : L["Console:StartupOnly"];
+    protected override async Task OnInitializedAsync()
+    {
+        _canEdit = (await Permissions.EvaluateAsync(ConfigurationPermissions.Edit)).IsAllowed;
+        _canViewSensitive = (await Permissions.EvaluateAsync(ConfigurationPermissions.ViewSensitive)).IsAllowed;
+    }
+
+    private (MoVisualRole Role, string Label) Status =>
+        Facade.MaintenanceReadOnlyReason is not null ? (MoVisualRole.Warning, L["Console:Manual"]) :
+        !Facade.HasManagedStore ? (MoVisualRole.Info, L["Console:StartupOnly"]) :
+        !_canEdit ? (MoVisualRole.Neutral, L["WorkspaceDesign:ReadOnly"]) :
+        !_canViewSensitive ? (MoVisualRole.Info, L["WorkspaceDesign:Masked"]) :
+        (MoVisualRole.Success, L["WorkspaceDesign:Editable"]);
 }

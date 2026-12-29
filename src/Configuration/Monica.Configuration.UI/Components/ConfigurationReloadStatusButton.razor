@@ -188,7 +188,11 @@
         finally
         {
             _loading = false;
-            if (!_operations.IsRetired) await ReportChanged.InvokeAsync(_report);
+            if (!_operations.IsRetired)
+            {
+                StateHasChanged();
+                await ReportChanged.InvokeAsync(_report);
+            }
         }
     }
 
@@ -212,7 +216,8 @@
 
             _report = report;
             Notifications.Publish(L["State:ReloadStatus:ReloadSuccess"], MoNoticeKind.Success);
-            await Reloaded.InvokeAsync();
+            await ReportChanged.InvokeAsync(_report);
+            if (!_operations.IsRetired) await Reloaded.InvokeAsync();
         }
         finally
         {

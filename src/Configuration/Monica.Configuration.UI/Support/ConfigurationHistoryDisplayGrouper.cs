@@ -5,18 +5,33 @@ namespace Monica.Configuration.UI.Support;
 internal static class ConfigurationHistoryDisplayGrouper
 {
     public static IReadOnlyList<ConfigurationHistoryDisplayRow> Collapse(IReadOnlyList<ConfigurationValueHistory> rows) =>
-        rows.GroupBy(row => row.LogicalPath.Depth > 1
-            ? (row.MutationGroupId, row.DefinitionKey.ToUpperInvariant(),
-                new LogicalPath([row.LogicalPath.Segments[0]]).ToCanonicalString(), Unique: (string?)null)
-            : (null, null, null, Unique: row.HistoryId))
+        rows.GroupBy(row => (row.MutationGroupId, Definition: row.DefinitionKey.ToUpperInvariant(),
+                Unique: string.IsNullOrEmpty(row.MutationGroupId) ? row.HistoryId : null))
             .Select(group =>
             {
                 var ordered = group.OrderByDescending(row => row.ModifiedTime).ThenByDescending(row => row.HistoryId, StringComparer.Ordinal).ToArray();
                 return new ConfigurationHistoryDisplayRow(ordered[0].HistoryId,
-                    ordered.Length > 1 ? new LogicalPath([ordered[0].LogicalPath.Segments[0]]) : ordered[0].LogicalPath,
+                    CommonPath(ordered),
                     ordered, ordered.Length > 1);
             })
             .OrderByDescending(row => row.ModifiedTime).ThenByDescending(row => row.Id, StringComparer.Ordinal).ToArray();
+
+    private static LogicalPath CommonPath(ConfigurationValueHistory[] rows)
+    {
+        var first = rows[0].LogicalPath;
+        if (rows.Length == 1) return first;
+        var depth = first.Depth;
+        foreach (var row in rows.AsSpan(1))
+        {
+            var length = 0;
+            while (length < depth && length < row.LogicalPath.Depth &&
+                first.Segments[length].Equals(row.LogicalPath.Segments[length])) length++;
+            depth = length;
+            if (depth == 0) return LogicalPath.Root;
+        }
+
+        return new LogicalPath(first.Segments.Take(depth).ToArray());
+    }
 }
 
 internal sealed record ConfigurationHistoryDisplayRow(string Id, LogicalPath DisplayPath, IReadOnlyList<ConfigurationValueHistory> Rows, bool IsCollapsed)

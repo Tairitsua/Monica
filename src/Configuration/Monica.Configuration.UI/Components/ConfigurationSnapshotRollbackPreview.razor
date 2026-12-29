@@ -13,21 +13,32 @@
     }
     @foreach (var target in Preview.Targets)
     {
-        var reveal = _revealed.Contains(target.DefinitionKey);
-        var pair = ConfigurationJsonDisplayFormatter.Compare(target.CurrentRawJson, target.TargetRawJson,
-            Definitions.GetValueOrDefault(target.DefinitionKey)?.Root, L, reveal);
         <div class="mo-card" @key="target.DefinitionKey">
-            <div class="mo-vl-actions">
+            <div class="cfg-restore-heading">
                 <strong>@target.DisplayName</strong><code>@target.DefinitionKey</code>
-                @if (pair.HasSensitiveFields)
+                @if (Preview.ExpectedVersions.TryGetValue(target.DefinitionKey, out var expected))
                 {
-                    <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                        <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="() => Toggle(target.DefinitionKey)"><MoIcon Icon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)" />@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</button>
-                    </MoAuthorize>
+                    <code>@L["HistoryDesign:Expected", expected]</code>
                 }
             </div>
-            <ConfigurationJsonDiff OriginText="@pair.OriginText" NewText="@pair.TargetText"
-                                   OriginalLabel="@L["State:Target:CurrentTarget"]" UpdatedLabel="@L["Rollback:TargetLabel"]" MaxBodyHeight="320px" />
+            <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="viewer">
+                <Authorized>
+                    @{
+                        var reveal = _revealed.Contains(target.DefinitionKey);
+                        var pair = ConfigurationJsonDisplayFormatter.Compare(target.CurrentRawJson, target.TargetRawJson,
+                            Definitions.GetValueOrDefault(target.DefinitionKey)?.Root, L, reveal);
+                    }
+                    @if (pair.HasSensitiveFields)
+                    {
+                        <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="() => Toggle(target.DefinitionKey)"><MoIcon Icon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)" />@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</button>
+                    }
+                    <ConfigurationJsonDiff OriginText="@pair.OriginText" NewText="@pair.TargetText"
+                                           OriginalLabel="@L["State:Target:CurrentTarget"]" UpdatedLabel="@ConfigurationSnapshotDisplayFormatter.VersionLabel(Preview.SnapshotId)" MaxBodyHeight="20rem" />
+                </Authorized>
+                <NotAuthorized>
+                    <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Lock" /><div>@L["HistoryDesign:Withheld"]</div></div>
+                </NotAuthorized>
+            </MoAuthorize>
         </div>
     }
 </div>

@@ -1,8 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.Extensions.Localization;
 using Monica.Configuration.Models;
-using Monica.Configuration.UI.Localization;
 
 namespace Monica.Configuration.UI.Support;
 
@@ -11,22 +9,20 @@ internal static class ConfigurationScalarCollectionDiff
     public static IReadOnlyList<ConfigurationScalarListDiffItem> BuildListItems(
         string? currentJson,
         string? originalJson,
-        ConfigurationNodeDefinition itemNode,
-        IStringLocalizer<ConfigurationUIResource> localizer)
+        ConfigurationNodeDefinition itemNode)
     {
-        var originalEntries = ReadListEntries(originalJson, itemNode, localizer);
-        var currentEntries = ReadListEntries(currentJson, itemNode, localizer);
+        var originalEntries = ReadListEntries(originalJson, itemNode);
+        var currentEntries = ReadListEntries(currentJson, itemNode);
         return BuildListItems(currentEntries, originalEntries);
     }
 
     public static IReadOnlyList<ConfigurationScalarDictionaryDiffItem> BuildDictionaryItems(
         string? currentJson,
         string? originalJson,
-        ConfigurationNodeDefinition valueNode,
-        IStringLocalizer<ConfigurationUIResource> localizer)
+        ConfigurationNodeDefinition valueNode)
     {
-        var originalEntries = ReadDictionaryEntries(originalJson, valueNode, localizer);
-        var currentEntries = ReadDictionaryEntries(currentJson, valueNode, localizer);
+        var originalEntries = ReadDictionaryEntries(originalJson, valueNode);
+        var currentEntries = ReadDictionaryEntries(currentJson, valueNode);
         var originalByKey = originalEntries.ToDictionary(static entry => entry.Key, StringComparer.Ordinal);
         var currentKeys = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<ConfigurationScalarDictionaryDiffItem>();
@@ -52,45 +48,32 @@ internal static class ConfigurationScalarCollectionDiff
         return result;
     }
 
-    public static string? TryConvertDisplayValue(
-        ConfigurationNodeDefinition node,
-        string value,
-        IStringLocalizer<ConfigurationUIResource> localizer)
-    {
-        var conversion = ConfigurationScalarValueCodec.ConvertDisplayValue(node, value, localizer);
-        return conversion.IsValid ? conversion.StoredValue?.Json : null;
-    }
-
-    public static bool StoredJsonEquals(string left, string right)
-    {
-        try
-        {
-            return JsonNode.DeepEquals(JsonNode.Parse(left), JsonNode.Parse(right));
-        }
-        catch (JsonException)
-        {
-            return string.Equals(left, right, StringComparison.Ordinal);
-        }
-    }
-
     private static IReadOnlyList<ConfigurationScalarListDiffItem> BuildListItems(
         IReadOnlyList<ScalarCollectionEntry> currentEntries,
         IReadOnlyList<ScalarCollectionEntry> originalEntries)
     {
         var result = new List<ConfigurationScalarListDiffItem>();
-        var matches = BuildListMatches(originalEntries, currentEntries);
-        var originalCursor = 0;
-        var currentCursor = 0;
-
-        foreach (var match in matches)
+        // Lists have no persistent item keys. Keep matching ends and compare the edited range by position.
+        var commonLength = Math.Min(originalEntries.Count, currentEntries.Count);
+        var start = 0;
+        while (start < commonLength && currentEntries[start].StoredJson == originalEntries[start].StoredJson)
         {
-            AddListGapItems(result, currentEntries, originalEntries, originalCursor, match.OriginalIndex, currentCursor, match.CurrentIndex);
-            result.Add(CreateCurrentListItem(currentEntries[match.CurrentIndex], originalEntries[match.OriginalIndex]));
-            originalCursor = match.OriginalIndex + 1;
-            currentCursor = match.CurrentIndex + 1;
+            result.Add(CreateCurrentListItem(currentEntries[start], originalEntries[start]));
+            start++;
         }
 
-        AddListGapItems(result, currentEntries, originalEntries, originalCursor, originalEntries.Count, currentCursor, currentEntries.Count);
+        var suffix = 0;
+        while (suffix < commonLength - start &&
+               originalEntries[^(suffix + 1)].StoredJson == currentEntries[^(suffix + 1)].StoredJson)
+        {
+            suffix++;
+        }
+
+        AddListGapItems(result, currentEntries, originalEntries, start, originalEntries.Count - suffix, start, currentEntries.Count - suffix);
+        for (var i = suffix; i > 0; i--)
+        {
+            result.Add(CreateCurrentListItem(currentEntries[^i], originalEntries[^i]));
+        }
         return result;
     }
 
@@ -131,49 +114,9 @@ internal static class ConfigurationScalarCollectionDiff
         return new ConfigurationScalarListDiffItem(currentEntry.DisplayValue, originalEntry.StoredJson, IsDeleted: false);
     }
 
-    private static IReadOnlyList<ListMatch> BuildListMatches(
-        IReadOnlyList<ScalarCollectionEntry> originalEntries,
-        IReadOnlyList<ScalarCollectionEntry> currentEntries)
-    {
-        var lengths = new int[originalEntries.Count + 1, currentEntries.Count + 1];
-        for (var originalIndex = originalEntries.Count - 1; originalIndex >= 0; originalIndex--)
-        {
-            for (var currentIndex = currentEntries.Count - 1; currentIndex >= 0; currentIndex--)
-            {
-                lengths[originalIndex, currentIndex] = EntriesHaveSameStoredJson(originalEntries[originalIndex], currentEntries[currentIndex])
-                    ? lengths[originalIndex + 1, currentIndex + 1] + 1
-                    : Math.Max(lengths[originalIndex + 1, currentIndex], lengths[originalIndex, currentIndex + 1]);
-            }
-        }
-
-        var matches = new List<ListMatch>();
-        var i = 0;
-        var j = 0;
-        while (i < originalEntries.Count && j < currentEntries.Count)
-        {
-            if (EntriesHaveSameStoredJson(originalEntries[i], currentEntries[j]))
-            {
-                matches.Add(new ListMatch(i, j));
-                i++;
-                j++;
-            }
-            else if (lengths[i + 1, j] >= lengths[i, j + 1])
-            {
-                i++;
-            }
-            else
-            {
-                j++;
-            }
-        }
-
-        return matches;
-    }
-
     private static IReadOnlyList<ScalarCollectionEntry> ReadListEntries(
         string? json,
-        ConfigurationNodeDefinition itemNode,
-        IStringLocalizer<ConfigurationUIResource> localizer)
+        ConfigurationNodeDefinition itemNode)
     {
         if (ParseJson(json) is not JsonArray array)
         {
@@ -183,14 +126,13 @@ internal static class ConfigurationScalarCollectionDiff
         return array.Select(item =>
         {
             var displayValue = ReadScalarDisplayValue(item, itemNode);
-            return new ScalarCollectionEntry(displayValue, TryConvertDisplayValue(itemNode, displayValue, localizer));
+            return new ScalarCollectionEntry(displayValue, item?.ToJsonString() ?? "null");
         }).ToList();
     }
 
     private static IReadOnlyList<ScalarDictionaryEntry> ReadDictionaryEntries(
         string? json,
-        ConfigurationNodeDefinition valueNode,
-        IStringLocalizer<ConfigurationUIResource> localizer)
+        ConfigurationNodeDefinition valueNode)
     {
         if (ParseJson(json) is not JsonObject jsonObject)
         {
@@ -200,15 +142,8 @@ internal static class ConfigurationScalarCollectionDiff
         return jsonObject.Select(pair =>
         {
             var displayValue = ReadScalarDisplayValue(pair.Value, valueNode);
-            return new ScalarDictionaryEntry(pair.Key, displayValue, TryConvertDisplayValue(valueNode, displayValue, localizer));
+            return new ScalarDictionaryEntry(pair.Key, displayValue, pair.Value?.ToJsonString() ?? "null");
         }).ToList();
-    }
-
-    private static bool EntriesHaveSameStoredJson(ScalarCollectionEntry left, ScalarCollectionEntry right)
-    {
-        return left.StoredJson is not null
-               && right.StoredJson is not null
-               && StoredJsonEquals(left.StoredJson, right.StoredJson);
     }
 
     private static JsonNode? ParseJson(string? json)
@@ -251,8 +186,6 @@ internal static class ConfigurationScalarCollectionDiff
     private sealed record ScalarCollectionEntry(string DisplayValue, string? StoredJson);
 
     private sealed record ScalarDictionaryEntry(string Key, string DisplayValue, string? StoredJson);
-
-    private sealed record ListMatch(int OriginalIndex, int CurrentIndex);
 }
 
 internal sealed record ConfigurationScalarListDiffItem(string DisplayValue, string? OriginalStoredJson, bool IsDeleted);

@@ -9,9 +9,9 @@
         <div class="cfg-rollback-preview">
             @if (_loading) { <progress class="mo-progress"></progress> }
             @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
-            @if (_preview is { } preview)
+            @if (!_loading && _preview is { } preview)
             {
-                <ConfigurationSnapshotRollbackPreview Preview="preview" Definitions="_definitions" />
+                <ConfigurationSnapshotRollbackPreview @key="preview" Preview="preview" Definitions="_definitions" />
                 <ConfigurationValidationIssueList Issues="@(_writeIssues.Count > 0 ? _writeIssues : preview.Issues)" />
             }
             <label class="mo-field">

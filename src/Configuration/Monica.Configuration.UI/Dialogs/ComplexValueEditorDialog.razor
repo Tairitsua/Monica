@@ -42,9 +42,11 @@
                         @L["Dialogs:ComplexEditor:Modes:Patch"] @if (_patches.Count > 0) { <span class="configuration-complex-count">@_patches.Count</span> }
                     </button>
                 </div>
-                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(_validationErrors.Count > 0)" @onclick="SwitchToJson"><MoIcon Icon="@MoIcons.Braces" />
-                    @L["Dialogs:ComplexEditor:Actions:EditAsJson"]
-                </button>
+                <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(_validationErrors.Count > 0)" @onclick="SwitchToJson"><MoIcon Icon="@MoIcons.Braces" />
+                        @L["Dialogs:ComplexEditor:Actions:EditAsJson"]
+                    </button>
+                </MoAuthorize>
             </div>
         </div>
     </TitleContent>
@@ -54,7 +56,7 @@
             {
                 var entries = CurrentEntries;
                 var visible = FilteredEntries;
-                var isNullFocus = ReadNode(_focusPath) is null && _focusNode.NodeKind is ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List or ConfigurationNodeKind.Object;
+                var container = ReadContainer(_focusPath);
                 <nav class="configuration-complex-breadcrumb" aria-label="@L["Dialogs:ComplexEditor:Breadcrumb"]">
                     <ol>
                         @for (var index = 0; index <= _navigationStack.Count; index++)
@@ -105,9 +107,10 @@
                     </div>
                 </nav>
                 <div class="configuration-complex-mobile">
+                    @EntrySearch
                     <select class="mo-input" aria-label="@L["Dialogs:ComplexEditor:SelectEntry"]" value="@SelectedEntryDomKey"
-                            disabled="@(entries.Count == 0)" @onchange="e => ActivateAnchorByDomKey(e.Value?.ToString() ?? string.Empty)">
-                        @foreach (var entry in entries) { <option value="@entry.DomKey">@entry.Title</option> }
+                            disabled="@(visible.Count == 0)" @onchange="e => ActivateAnchorByDomKey(e.Value?.ToString() ?? string.Empty)">
+                        @foreach (var entry in visible) { <option value="@entry.DomKey">@entry.Title</option> }
                     </select>
                     <button type="button" class="configuration-complex-text-action" aria-expanded="@Pressed(_showMobilePatch)" @onclick="() => _showMobilePatch = !_showMobilePatch">
                         <MoIcon Icon="@MoIcons.ListChecks" Size="14px" /> @L["Dialogs:ComplexEditor:PatchPreview"] <span class="configuration-complex-count">@_patches.Count</span>
@@ -120,15 +123,16 @@
                             <div><h3>@DisplayName(_focusNode)</h3><span class="configuration-complex-count">@entries.Count</span></div>
                             @if (!string.IsNullOrEmpty(CollectionKindLabel)) { <ConfigurationBadge Outline="true">@CollectionKindLabel</ConfigurationBadge> }
                             @if (!string.IsNullOrWhiteSpace(_focusNode.Description)) { <p>@_focusNode.Description</p> }
+                            @EntrySearch
                         </header>
                         @EntryAdder
                         <nav class="configuration-complex-anchors">
-                            @foreach (var entry in entries)
+                            @foreach (var entry in visible)
                             {
                                 var dirty = ChangesUnder(entry.Path);
                                 var errors = ErrorsUnder(entry.Path);
                                 <button type="button" data-cfg-anchor="@entry.DomKey" aria-current="@Pressed(entry.IsSelected)"
-                                        data-filtered="@Pressed(!MatchesEntryFilter(entry))" data-error="@Pressed(errors > 0)"
+                                        data-error="@Pressed(errors > 0)"
                                         @onclick="() => ActivateAnchor(entry.SelectionKey)" @key="entry.InstanceKey">
                                     <span><code>@entry.Title</code>@Counts(dirty, errors)</span>
                                     @if (!string.IsNullOrWhiteSpace(entry.Subtitle)) { <small>@entry.Subtitle</small> }
@@ -137,10 +141,10 @@
                         </nav>
                     </aside>
                     <section class="configuration-entry-editor-scroll" data-cfg-scroll="true" tabindex="0" aria-label="@L["Dialogs:ComplexEditor:Modes:Visual"]">
-                        @if (isNullFocus)
+                        @if (container.Json is null)
                         {
                             <div class="configuration-complex-empty">
-                                <p>@L["Dialogs:ComplexEditor:NullContainer"]</p>
+                                <p>@L[container.Exists ? "Dialogs:ComplexEditor:NullContainer" : "StateDesign:AbsentContainer"]</p>
                                 <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="InitializeEmptyFocusContainer"><MoIcon Icon="@MoIcons.Add" />
                                     @L["Dialogs:ComplexEditor:InitializeEmpty"]
                                 </button>
@@ -179,7 +183,10 @@
                                         </div>
                                         <div class="configuration-complex-entry-path">
                                             <code>@pathDisplay</code>
-                                            <MoCopyButton Value="@entry.Path.ToCanonicalString()" Label="@L["Common:Actions:Copy"]" />
+                                            @if (!MaskIdentity(entry.Path))
+                                            {
+                                                <MoCopyButton Value="@entry.Path.ToCanonicalString()" Label="@L["Common:Actions:Copy"]" />
+                                            }
                                         </div>
                                     </div>
                                     <div class="configuration-complex-tools">
@@ -232,6 +239,10 @@
                             {
                                 <button type="button" class="configuration-complex-patch-card" @onclick="() => RevealPath(patch.Path)" @key="patch.Path">
                                     <span>@PatchKind(patch)<code>@FormatPathForDisplay(patch.Path)</code></span>
+                                    @if (patch.Schema.ListTemplate?.SupportsPerItemMutation == true && patch.Before.Exists && patch.After.Exists)
+                                    {
+                                        <ConfigurationBadge Role="MoVisualRole.Warning">@L["StateDesign:WholeList"]</ConfigurationBadge>
+                                    }
                                     @PatchValues(patch)
                                 </button>
                             }
@@ -307,6 +318,9 @@
 </div>
 
 @code {
+    private RenderFragment EntrySearch =>
+        @<ConfigurationSearchBox Value="@_entrySearch" ValueChanged="SearchEntries" Label="@L["StateDesign:EntrySearch"]" />;
+
     private RenderFragment EntryAdder => @<div class="configuration-complex-adder">
         @if (_focusNode.NodeKind is ConfigurationNodeKind.List or ConfigurationNodeKind.Dictionary)
         {
@@ -363,7 +377,7 @@
                                                      ResetScopeKey="@ActiveDefinition.DefinitionKey"
                                                      RevealResetVersion="@_revealResetEpoch"
                                                      PendingChange="@ScalarCollectionPendingChange(field, path)"
-                                                     ValidationIssue="@error"
+                                                     ValidationIssue="@error" Issues="@Issues"
                                                      ValueChanged="result => OnScalarCollectionChanged(field, path, result)" />
             </div>
         }
@@ -384,12 +398,14 @@
                 {
                     var path = ownerPath.Append(new PropertySegment(child.Name));
                     var keys = ChildEntryLabels(child, path);
+                    var nested = ReadContainer(path);
                     <div class="configuration-complex-nested-card" id="@FieldElementId(path)" @key="path">
                         <div>
                             <header>
                                 <MoIcon Icon="@(child.NodeKind == ConfigurationNodeKind.Dictionary ? MoIcons.Layers : MoIcons.ListTree)" Size="15px" />
                                 @FieldLabel(child, false, false)
-                                <ConfigurationBadge Outline="true">@L["State:Collections:ItemCount", keys.Count]</ConfigurationBadge>
+                                <ConfigurationBadge Outline="true">@(!nested.Exists ? L["Console:Diff:Absent"] : nested.Json is null
+                                    ? L["Value:States:Null"] : L["State:Collections:ItemCount", keys.Count])</ConfigurationBadge>
                                 @Counts(ChangesUnder(path), ErrorsUnder(path))
                             </header>
                             @if (!string.IsNullOrWhiteSpace(child.Description)) { <p>@child.Description</p> }

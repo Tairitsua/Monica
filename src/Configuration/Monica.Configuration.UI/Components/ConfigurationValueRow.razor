@@ -7,112 +7,173 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<section @ref="_row" tabindex="-1" class="configuration-value-row-shell @(HasPending ? "is-staged" : null) @(Issue is not null ? "cfg-row-invalid" : null) @(HighlightedPath is not null ? "jump-highlight" : null)">
-    <div class="configuration-value-row">
-        <header class="configuration-value-identity">
-            <div class="configuration-value-name">
-                <h3>@(Node.DisplayName ?? Node.Name)</h3>
-                @if (Node.ValidationRules.OfType<RequiredRule>().Any()) { <ConfigurationBadge>@L["State:Value:Required"]</ConfigurationBadge> }
-                @if (Node.IsSensitive) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:Sensitive"]</ConfigurationBadge> }
-                @if (Definition.Kind == ConfigurationKind.Managed && Node.ResolveEffectiveReloadBehavior(Definition).RequiresProcessRestart())
-                { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:RestartNeeded"]</ConfigurationBadge> }
-                @if (HasPending) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:State:Staged"]</ConfigurationBadge> }
-                @if (Issue is not null) { <ConfigurationBadge Role="MoVisualRole.Error">@L["Console:InvalidField"]</ConfigurationBadge> }
-            </div>
-            <code class="configuration-value-path">@Node.RelativePath.ToCanonicalString()</code>
-            @if (!string.IsNullOrWhiteSpace(Node.Description))
+@{
+    var reload = Node.ResolveEffectiveReloadBehavior(Definition);
+    var issue = Issue;
+    var target = ExactChange?.Value ?? TargetValue;
+    var source = EffectiveValue?.EffectiveSource;
+    var sensitive = TargetSensitive || EffectiveValue?.IsSensitive == true;
+}
+<section @ref="_row" tabindex="-1" class="cfg-row @(HasPending ? "is-staged" : null) @(issue is not null ? "is-invalid" : null) @(HighlightedPath is not null ? "is-flash" : null)">
+    <header class="cfg-row-id">
+        <div class="cfg-row-name-line">
+            <h3>
+                @(Node.DisplayName ?? Node.Name)
+                @if (Node.ValidationRules.OfType<RequiredRule>().Any())
+                { <span class="cfg-req-star" title="@L["State:Value:Required"]">*</span> }
+            </h3>
+            @if (Node.IsSensitive) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:Sensitive"]</ConfigurationBadge> }
+            @if (Definition.Kind == ConfigurationKind.Managed && reload != Definition.ReloadBehavior)
             {
-                <p class="configuration-value-description">@Node.Description</p>
+                <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(reload)">@ConfigurationReloadBehaviorFormatter.Label(reload, L)</ConfigurationBadge>
             }
-            @if (Definition.Kind == ConfigurationKind.Managed)
+            @if (HasPending) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:State:Staged"]</ConfigurationBadge> }
+            @if (issue is not null) { <ConfigurationBadge Role="MoVisualRole.Error">@L["Console:InvalidField"]</ConfigurationBadge> }
+        </div>
+        <code class="cfg-row-path">@Node.RelativePath.ToCanonicalString()</code>
+        @if (!string.IsNullOrWhiteSpace(Node.Description))
+        {
+            <p class="cfg-row-desc">@Node.Description</p>
+        }
+    </header>
+    <div class="cfg-row-work">
+        @if (Definition.Kind == ConfigurationKind.Startup)
+        {
+            <ConfigurationStartupValues Definition="@Definition" Node="@Node" Value="@EffectiveValue" />
+        }
+        else if (IsRemoved)
+        {
+            <div class="cfg-removed-plate"><MoIcon Icon="@MoIcons.Undo" Size="14px" />@L["StateDesign:Removed"]</div>
+        }
+        else if (Node.NodeKind == ConfigurationNodeKind.Scalar)
+        {
+            @if (!CanEdit || (target is null && !_enterValue))
             {
-                <div class="configuration-value-description configuration-effective-value">
-                    <span>@L["State:Target:CurrentEffective"]</span>
-                    @if (Node.NodeKind == ConfigurationNodeKind.Scalar)
-                    {
-                        <ConfigurationSensitiveText Value="@EffectiveValue?.DisplayValue" IsSensitive="@(Node.IsSensitive || EffectiveValue?.IsSensitive == true)"
-                                                    EmptyText="@L["Value:States:Empty"]" ResetKey="@Node.RelativePath.ToCanonicalString()" />
-                    }
-                    @if (EffectiveValue?.EffectiveSource is { } source)
-                    {
-                        <ConfigurationBadge Role="MoVisualRole.Info">@source.DisplayName</ConfigurationBadge>
-                    }
+                <div class="@(CanEdit ? "cfg-inherit-band" : "cfg-ro-plate")">
+                    <div class="cfg-inherit-head">
+                        @if (target is null)
+                        {
+                            <ConfigurationBadge>@L[TargetWithheld ? "StateDesign:Withheld" : "Console:Diff:Absent"]</ConfigurationBadge>
+                        }
+                        else if (target == ConfigurationStoredValue.Null)
+                        {
+                            <ConfigurationBadge Role="MoVisualRole.Info">@L["Value:States:Null"]</ConfigurationBadge>
+                        }
+                        <span>@(source?.DisplayName ?? L["State:Target:CurrentEffective"].Value)</span>
+                        @if (CanEdit)
+                        {
+                            <button type="button" class="cfg-inline-btn" @onclick="StartValueAsync">@L["StateDesign:Override"]</button>
+                        }
+                    </div>
+                    <div class="cfg-ro-main">
+                        <ConfigurationSensitiveText Value="@EffectiveValue?.DisplayValue" IsSensitive="@sensitive"
+                            ResetKey="@Node.RelativePath.ToCanonicalString()" EmptyText="@EffectiveEmptyLabel" />
+                        @if (!sensitive && EffectiveValue?.DisplayValue is { Length: > 0 } copy)
+                        {
+                            <MoCopyButton Value="@copy" Label="@L["Common:Actions:Copy"]" />
+                        }
+                    </div>
                 </div>
             }
-        </header>
-        <div class="configuration-value-work">
-            <div class="configuration-value-control">
-                @if (Definition.Kind == ConfigurationKind.Startup)
-                {
-                    <ConfigurationStartupValues Definition="@Definition" Node="@Node" Value="@EffectiveValue" />
-                }
-                else
-                {
-                    <div class="configuration-value-description">
-                        @L["State:Target:WriteTarget"]
-                        @if (TargetValue is null && ExactChange is null) { <ConfigurationBadge>@L["Console:Diff:Absent"]</ConfigurationBadge> }
-                    </div>
-                    @if (Node.NodeKind == ConfigurationNodeKind.Scalar)
-                    {
-                        <ConfigurationScalarEditor Node="Node" TargetValue="TargetValue" IsSensitive="@TargetSensitive"
-                                                   ResetScopeKey="@Definition.DefinitionKey" IsModified="@HasPending"
-                                                   PendingChange="ExactChange" Disabled="@(!CanEdit)" ValidationIssue="Issue" ValueChanged="StageScalarAsync" />
-                    }
-                    else if (Node.IsScalarCollection())
-                    {
-                        <ConfigurationScalarCollectionEditor Node="Node" TargetValue="@CollectionDraftValue" PendingChange="ExactChange"
-                            IsSensitive="@TargetSensitive" ResetScopeKey="@Definition.DefinitionKey"
-                            Disabled="@(!CanEdit)" ValidationIssue="Issue" Issues="FieldIssues" ValueChanged="StageCollectionAsync" />
-                    }
-                    else
-                    {
-                        <div class="configuration-value-complex">
-                            @if (CollectionDraftValue is { } value && JsonNode.Parse(value.Json) is JsonArray array)
-                            {
-                                <span>@L["Console:State:CollectionSummary", array.Count]</span>
-                            }
-                            <div class="configuration-value-complex-actions">
-                                @if (CanEdit && Node.NodeKind is ConfigurationNodeKind.List or ConfigurationNodeKind.Dictionary)
-                                {
-                                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="OpenComplexAsync"><MoIcon Icon="@MoIcons.Layers" />@L["State:Actions:EditComplex"]</button>
-                                }
-                                <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="OpenPreviewAsync"><MoIcon Icon="@MoIcons.Eye" />@L["State:Actions:PreviewValue"]</button>
-                                @if (CanEdit)
-                                {
-                                    <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="OpenJsonAsync"><MoIcon Icon="@MoIcons.Braces" />@L["Common:Actions:EditJson"]</button>
-                                }
-                            </div>
-                        </div>
-                    }
-                    @if (Issue is not null)
-                    {
-                        <p class="configuration-value-readonly" role="alert">@Issue.Message</p>
-                    }
-                }
+            else if (target == ConfigurationStoredValue.Null && !_enterValue)
+            {
+                <div class="cfg-null-plate">
+                    <span class="cfg-null-token">@L["Value:States:Null"]</span>
+                    <span>@L["StateDesign:NullHelp"]</span>
+                    <button type="button" class="cfg-inline-btn" @onclick="StartValueAsync">@L["StateDesign:Enter"]</button>
+                </div>
+            }
+            else
+            {
+                <ConfigurationScalarEditor Node="Node" TargetValue="TargetValue" IsSensitive="@sensitive"
+                    ResetScopeKey="@Definition.DefinitionKey" IsModified="@HasPending"
+                    PendingChange="ExactChange" ValidationIssue="issue" ValueChanged="StageScalarAsync" />
+            }
+            @if (TargetValue is { } stored && source is { Kind: not ConfigurationSourceKind.MonicaEffectiveStore })
+            {
+                <div class="cfg-shadow-strip">
+                    <MoIcon Icon="@MoIcons.Warning" Size="13px" />
+                    <span class="cfg-shadow-text">
+                        @L["StateDesign:Shadow", sensitive ? ConfigurationDisplayValue.Mask : EffectiveValue?.DisplayValue ?? EffectiveEmptyLabel,
+                            source.DisplayName, sensitive ? ConfigurationDisplayValue.Mask : ConfigurationDisplayValue.Scalar(stored) ?? L["Value:States:Null"].Value]
+                    </span>
+                    <button type="button" class="cfg-inline-btn" @onclick="OpenSourceChainAsync">@L["StateDesign:Trace"] →</button>
+                </div>
+            }
+        }
+        else if (TargetWithheld)
+        {
+            <div class="cfg-ro-plate">
+                <ConfigurationBadge>@L["StateDesign:Withheld"]</ConfigurationBadge>
+                <ConfigurationSensitiveText Value="@EffectiveValue?.DisplayValue" IsSensitive="@sensitive"
+                    EmptyText="@EffectiveEmptyLabel" ResetKey="@Node.RelativePath.ToCanonicalString()" />
             </div>
-            <div class="configuration-value-actions">
-                @if (CanEdit)
-                {
-                    @if (Node.IsNullable)
+        }
+        else if (Node.IsScalarCollection())
+        {
+            <ConfigurationScalarCollectionEditor Node="Node" TargetValue="@CollectionDraftValue" PendingChange="ExactChange"
+                IsSensitive="@TargetSensitive" ResetScopeKey="@Definition.DefinitionKey"
+                Disabled="@(!CanEdit)" ValidationIssue="issue" Issues="FieldIssues" ValueChanged="StageCollectionAsync" />
+        }
+        else
+        {
+            var draft = CollectionDraft;
+            var count = draft.Json switch { JsonArray list => list.Count, JsonObject dict => dict.Count, _ => 0 };
+            <div class="cfg-complex-card @(!draft.Exists ? "is-absent" : draft.Json is null ? "is-null" : null)">
+                <div class="cfg-complex-top">
+                    <MoIcon Icon="@MoIcons.Layers" Size="15px" />
+                    <strong>@(!draft.Exists ? L["Console:Diff:Absent"] : draft.Json is null ? L["Value:States:Null"]
+                        : count == 0 ? L["Dialogs:ComplexEditor:EmptyCollection"] : L["Console:State:CollectionSummary", count])</strong>
+                    @if (!TargetSensitive)
                     {
-                        <button title="@L["State:Target:SetNull"]" type="button" class="mo-icon-button" data-size="small" @onclick="SetNullAsync" aria-label="@L["State:Target:SetNull"]"><MoIcon Icon="@MoIcons.Minus" /></button>
+                        @foreach (var key in PreviewKeys(draft.Json))
+                        {
+                            <code>@key</code>
+                        }
+                        @if (count > 4) { <small>+@(count - 4)</small> }
                     }
-                    @if (TargetValue is not null || HasPending)
+                </div>
+                <div class="cfg-complex-actions">
+                    @if (CanEdit && Node.NodeKind is ConfigurationNodeKind.List or ConfigurationNodeKind.Dictionary)
                     {
-                        <button title="@L["State:Target:Remove"]" type="button" class="mo-icon-button" data-size="small" @onclick="RemoveAsync" aria-label="@L["State:Target:Remove"]"><MoIcon Icon="@MoIcons.Delete" /></button>
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="OpenComplexAsync">
+                            <MoIcon Icon="@(draft.Json is null ? MoIcons.Add : MoIcons.Layers)" />@L[draft.Json is null ? "Dialogs:ComplexEditor:InitializeEmpty" : "State:Actions:EditComplex"]
+                        </button>
                     }
-                }
-                <button title="@L["Sources:Chain:Title"]" type="button" class="mo-icon-button" data-size="small" @onclick="OpenSourceChainAsync" aria-label="@L["Sources:Chain:Title"]"><MoIcon Icon="@MoIcons.Workflow" /></button>
-                @if (Definition.Kind == ConfigurationKind.Managed)
-                {
-                    <button title="@L["History:Title"]" type="button" class="mo-icon-button" data-size="small" @onclick="OpenHistoryAsync" aria-label="@L["History:Title"]"><MoIcon Icon="@MoIcons.History" /></button>
-                }
-                @if (HasPending || StateStore.GetValidationIssue(Definition.DefinitionKey, Node.RelativePath) is not null)
-                {
-                    <button title="@L["State:Actions:Undo"]" type="button" class="mo-icon-button configuration-value-undo" data-size="small" @onclick="UndoAsync" aria-label="@L["State:Actions:Undo"]"><MoIcon Icon="@MoIcons.Undo" /></button>
-                }
+                    @if (CanEdit && CanViewSensitive)
+                    {
+                        <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="OpenJsonAsync"><MoIcon Icon="@MoIcons.Braces" />@L["Common:Actions:EditJson"]</button>
+                    }
+                    <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="OpenPreviewAsync"><MoIcon Icon="@MoIcons.FileCode" />@L["State:Actions:PreviewValue"]</button>
+                </div>
             </div>
-        </div>
+        }
+        @if (issue is not null && !Node.IsScalarCollection())
+        {
+            <p class="cfg-field-err" role="alert">@issue.Message</p>
+        }
+    </div>
+    <div class="configuration-value-actions">
+        @if (CanEdit && !IsRemoved)
+        {
+            @if (Node.IsNullable)
+            {
+                <button title="@L["State:Target:SetNull"]" type="button" class="mo-icon-button" data-size="small" @onclick="SetNullAsync" aria-label="@L["State:Target:SetNull"]"><MoIcon Icon="@MoIcons.Minus" /></button>
+            }
+            @if (TargetValue is not null || HasPending)
+            {
+                <button title="@L["State:Target:Remove"]" type="button" class="mo-icon-button" data-size="small" @onclick="RemoveAsync" aria-label="@L["State:Target:Remove"]"><MoIcon Icon="@MoIcons.Delete" /></button>
+            }
+        }
+        <button title="@L["Sources:Chain:Title"]" type="button" class="mo-icon-button" data-size="small" @onclick="OpenSourceChainAsync" aria-label="@L["Sources:Chain:Title"]"><MoIcon Icon="@MoIcons.Workflow" /></button>
+        @if (Definition.Kind == ConfigurationKind.Managed)
+        {
+            <button title="@L["History:Title"]" type="button" class="mo-icon-button" data-size="small" @onclick="OpenHistoryAsync" aria-label="@L["History:Title"]"><MoIcon Icon="@MoIcons.History" /></button>
+        }
+        @if (_enterValue || HasPending || StateStore.GetValidationIssue(Definition.DefinitionKey, Node.RelativePath) is not null)
+        {
+            <button title="@L["State:Actions:Undo"]" type="button" class="mo-icon-button configuration-value-undo" data-size="small" @onclick="UndoAsync" aria-label="@L["State:Actions:Undo"]"><MoIcon Icon="@MoIcons.Undo" /></button>
+        }
     </div>
 </section>
 
@@ -122,6 +183,8 @@
     [Parameter] public ConfigurationEffectiveValue? EffectiveValue { get; set; }
     [Parameter] public LogicalPath? HighlightedPath { get; set; }
     [Parameter] public IReadOnlyList<ConfigurationValidationIssue> Issues { get; set; } = [];
+    /// <summary>Whether this caller can inspect raw documents and use the JSON editor.</summary>
+    [Parameter] public bool CanViewSensitive { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
     [Parameter] public EventCallback CommittedChanged { get; set; }
@@ -134,35 +197,79 @@
     private PendingChange? ExactChange => StateStore.Get(Definition.DefinitionKey, Node.RelativePath);
     private IReadOnlyList<PendingChange> ScopeChanges => StateStore.GetScope(Definition.DefinitionKey, Node.RelativePath);
     private bool TargetSensitive => ConfigurationNodes.ContainsSensitiveValue(ConfigurationNodes.Resolve(Definition.Root, Node.RelativePath));
-    private bool HasPending => ScopeChanges.Count > 0;
+    private bool HasPending => ExactChange is not null || Node.NodeKind != ConfigurationNodeKind.Scalar && ScopeChanges.Count > 0;
     private bool CanEdit => !ReadOnly && Definition.Kind == ConfigurationKind.Managed
         && StateStore.CanEditScope(Definition.DefinitionKey, Node.RelativePath);
-    private ConfigurationStoredValue? TargetValue => ConfigurationNodes.ReadTarget(DefinitionState, Node.RelativePath);
+    private bool IsRemoved => ExactChange?.MutationKind == ConfigurationMutationKind.Remove;
+    private bool TargetWithheld => DefinitionState.TargetJson is null && !DefinitionState.IsUnpersisted;
+    private bool _enterValue;
+    private ConfigurationDefinitionState? _loadedState;
+    private ConfigurationStoredValue? TargetValue { get; set; }
+    private string EffectiveEmptyLabel => EffectiveValue?.IsSensitive == true && !CanViewSensitive
+        ? ConfigurationDisplayValue.Mask : L[EffectiveValue?.SnapshotValue == ConfigurationStoredValue.Null ? "Value:States:Null" : "Value:States:Empty"].Value;
+    private ConfigurationDraftValue CollectionDraft => ConfigurationPendingValueDocumentBuilder.Apply(
+        Node, Definition.DefinitionKey, TargetValue?.Json, ScopeChanges);
+
     private ConfigurationStoredValue? CollectionDraftValue
     {
         get
         {
-            var draft = ConfigurationPendingValueDocumentBuilder.Apply(Node, Definition.DefinitionKey, TargetValue?.Json, ScopeChanges);
+            if (ExactChange is not null || !HasPending) return TargetValue;
+            var draft = CollectionDraft;
             return draft.Exists ? ConfigurationStoredValue.FromJson(draft.Json?.ToJsonString() ?? "null") : null;
         }
     }
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_loadedState, DefinitionState)) return;
+        _loadedState = DefinitionState;
+        _enterValue = false;
+        TargetValue = ConfigurationNodes.ReadTarget(DefinitionState, Node.RelativePath);
+    }
+
+    private IEnumerable<string> PreviewKeys(JsonNode? draft)
+    {
+        if (draft is JsonObject obj) return obj.Take(4).Select(item => item.Key);
+        if (draft is not JsonArray list) return [];
+        var key = Node.ListTemplate?.ItemKeyPropertyName;
+        return list.Take(4).Select((item, index) =>
+            key is not null && item is JsonObject row && row[key] is { } id ? id.ToString() : $"@{index}");
+    }
+
+    private Task StartValueAsync()
+    {
+        if (!TargetWithheld && TargetValue is null && ExactChange is null
+            && (EffectiveValue?.IsSensitive != true || CanViewSensitive)
+            && EffectiveValue?.SnapshotValue is { Json: not "null" } value)
+            return StageAsync(true, value, null);
+        _enterValue = true;
+        return Task.CompletedTask;
+    }
+
     private IReadOnlyList<ConfigurationValidationIssue> FieldIssues => Issues.Where(issue => ConfigurationNodes.SameDefinition(issue.DefinitionKey, Definition.DefinitionKey)
         && (ConfigurationNodes.Contains(Node.RelativePath, issue.LogicalPath) || issue.LogicalPaths.Any(path => ConfigurationNodes.Contains(Node.RelativePath, path)))).ToArray();
     private ConfigurationValidationIssue? Issue => StateStore.GetValidationIssue(Definition.DefinitionKey, Node.RelativePath) ?? FieldIssues.FirstOrDefault();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (HighlightedPath is null || HighlightedPath == _lastHighlight || _operations.IsRetired) return;
+        if (HighlightedPath == _lastHighlight || _operations.IsRetired) return;
         _lastHighlight = HighlightedPath;
+        if (HighlightedPath is null) return;
         try { await _operations.RunAsync(_ => _row.FocusAsync().AsTask()); }
-        catch (JSDisconnectedException) { }
-        catch (OperationCanceledException) when (_operations.IsRetired) { }
+        catch (JSDisconnectedException) { return; }
+        catch (OperationCanceledException) when (_operations.IsRetired) { return; }
+        if (CanEdit && !TargetWithheld && !IsRemoved && HighlightedPath is { } focus
+            && focus.Depth > Node.RelativePath.Depth && Node.NodeKind is ConfigurationNodeKind.List or ConfigurationNodeKind.Dictionary
+            && !Node.IsScalarCollection())
+            await OpenComplexAsync();
     }
 
-    private Task StageScalarAsync(ConfigurationScalarEditResult result) => StageAsync(result.IsValid, result.StoredValue, result.ValidationError);
+    private Task StageScalarAsync(ConfigurationScalarEditResult result) =>
+        StageAsync(result.IsValid, result.StoredValue, result.ValidationError, keepEditor: result.StoredValue == ConfigurationStoredValue.Null);
     private Task StageCollectionAsync(ConfigurationScalarCollectionEditResult result) => StageAsync(result.IsValid, result.StoredValue, result.ValidationError);
 
-    private async Task StageAsync(bool valid, ConfigurationStoredValue? value, string? error)
+    private async Task StageAsync(bool valid, ConfigurationStoredValue? value, string? error, bool keepEditor = false)
     {
         if (!CanEdit || _operations.IsRetired) return;
         if (!valid || value is null)
@@ -175,6 +282,7 @@
         }
         else
         {
+            _enterValue = keepEditor;
             var original = TargetValue;
             if (original is not null && JsonNode.DeepEquals(JsonNode.Parse(original.Json), JsonNode.Parse(value.Json)))
                 StateStore.UndoScope(Definition.DefinitionKey, Node.RelativePath);
@@ -196,6 +304,7 @@
 
     private async Task UndoAsync()
     {
+        _enterValue = false;
         StateStore.UndoScope(Definition.DefinitionKey, Node.RelativePath);
         await Changed.InvokeAsync();
     }
@@ -204,6 +313,7 @@
 
     private async Task OpenJsonCoreAsync(ConfigurationDefinitionState state, ConfigurationNodeDefinition node)
     {
+        if (!CanEdit || !CanViewSensitive) return;
         var parameters = new Dictionary<string, object?>
         {
             [nameof(ConfigurationJsonEditDialog.DefinitionState)] = state,
@@ -243,7 +353,7 @@
             [nameof(ConfigurationCurrentValuePreviewDialog.Node)] = node,
             [nameof(ConfigurationCurrentValuePreviewDialog.EffectiveValue)] = EffectiveValue,
             [nameof(ConfigurationCurrentValuePreviewDialog.PendingChanges)] = ScopeChanges,
-            [nameof(ConfigurationCurrentValuePreviewDialog.AllowJsonEdit)] = CanEdit
+            [nameof(ConfigurationCurrentValuePreviewDialog.AllowJsonEdit)] = CanEdit && CanViewSensitive
         };
         var result = await _operations.ShowDialogAsync(() => Dialogs.Open<ConfigurationCurrentValuePreviewDialog>(
             L["State:Actions:PreviewValue"], parameters));

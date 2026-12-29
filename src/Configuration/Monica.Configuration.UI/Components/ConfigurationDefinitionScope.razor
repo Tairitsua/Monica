@@ -2,10 +2,6 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <div class="configuration-definition-scope" data-compact="@(Compact ? "true" : "false")">
-    @if (!Compact && (DefinitionCount ?? DefinitionKeys.Count) != 1)
-    {
-        <strong class="configuration-definition-scope-count">@L["Snapshots:Current:DefinitionCount", DefinitionCount ?? DefinitionKeys.Count]</strong>
-    }
     @if (DefinitionKeys.Count == 0)
     {
         <span class="configuration-definition-scope-empty">@L["Snapshots:Definitions:Empty"]</span>
@@ -19,7 +15,7 @@
                 {
                     @if (OnDefinitionSelected.HasDelegate)
                     {
-                        <button type="button" class="mo-button configuration-definition-scope-link" data-tone="primary" data-variant="text" @onclick="() => OnDefinitionSelected.InvokeAsync(key)">@DefinitionLabel(key)</button>
+                        <button type="button" class="configuration-definition-scope-link" @onclick="() => OnDefinitionSelected.InvokeAsync(key)">@DefinitionLabel(key)</button>
                     }
                     else
                     {
@@ -28,38 +24,41 @@
                 }
             </div>
         }
-        <details class="configuration-definition-scope-details">
-            <summary title="@L["Snapshots:Definitions:ViewAll"]"><span>@(Compact ? L["Snapshots:Current:DefinitionCount", DefinitionCount ?? DefinitionKeys.Count] : L["Snapshots:Definitions:ViewAll"])</span><MoIcon Icon="@MoIcons.ChevronDown" Size="1rem" /></summary>
-            <div class="configuration-definition-scope-content">
-                <label class="mo-field">
-                    <span>@L["Snapshots:Definitions:Search"]</span>
-                    <input class="mo-input" type="search" @bind="_search" @bind:event="oninput" />
-                </label>
-                @if (VisibleKeys.Count == 0)
-                {
-                    <p>@L["Snapshots:Definitions:NoMatches"]</p>
-                }
-                else
-                {
-                    <ul>
-                        @foreach (var key in VisibleKeys)
-                        {
-                            <li>
-                                @if (OnDefinitionSelected.HasDelegate)
-                                {
-                                    <button type="button" class="mo-button configuration-definition-scope-link" data-tone="primary" data-variant="text" @onclick="() => OnDefinitionSelected.InvokeAsync(key)">@DefinitionLabel(key)</button>
-                                }
-                                else
-                                {
-                                    <a href="@Navigation.Inspect(key)">@DefinitionLabel(key)</a>
-                                }
-                                <code>@key</code>
-                            </li>
-                        }
-                    </ul>
-                }
-            </div>
-        </details>
+        @if (Compact || DefinitionKeys.Count > 3)
+        {
+            <details class="configuration-definition-scope-details">
+                <summary title="@L["Snapshots:Definitions:ViewAll"]"><span>@(Compact ? L["Snapshots:Current:DefinitionCount", DefinitionCount ?? DefinitionKeys.Count] : L["Snapshots:Definitions:ViewAll"])</span><MoIcon Icon="@MoIcons.ChevronDown" Size="1rem" /></summary>
+                <div class="configuration-definition-scope-content">
+                    <label class="mo-field">
+                        <span>@L["Snapshots:Definitions:Search"]</span>
+                        <input class="mo-input" type="search" @bind="_search" @bind:event="oninput" />
+                    </label>
+                    @if (VisibleKeys.Count == 0)
+                    {
+                        <p>@L["Snapshots:Definitions:NoMatches"]</p>
+                    }
+                    else
+                    {
+                        <ul>
+                            @foreach (var key in VisibleKeys)
+                            {
+                                <li>
+                                    @if (OnDefinitionSelected.HasDelegate)
+                                    {
+                                        <button type="button" class="configuration-definition-scope-link" @onclick="() => OnDefinitionSelected.InvokeAsync(key)">@DefinitionLabel(key)</button>
+                                    }
+                                    else
+                                    {
+                                        <a href="@Navigation.Inspect(key)">@DefinitionLabel(key)</a>
+                                    }
+                                    <code>@key</code>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </details>
+        }
     }
 </div>
 

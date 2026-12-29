@@ -58,7 +58,7 @@
     overflow-wrap: anywhere;
 }
 .cfg-original del {
-    color: color-mix(in srgb, var(--mo-color-error) 64%, var(--mo-color-text-muted));
+    color: color-mix(in srgb, var(--mo-color-error) 76%, var(--mo-color-text));
     font: 400 11.5px/1.5 var(--mo-font-family-mono);
     text-decoration-thickness: 1px;
 }
@@ -68,7 +68,9 @@
     width: 100%;
     min-width: 0;
     font-family: var(--mo-font-family-mono);
-    font-size: 13px;
+    font-size: 12.5px;
+    min-height: 34px;
+    height: 34px;
 }
 .cfg-bool-segment {
     justify-self: start;

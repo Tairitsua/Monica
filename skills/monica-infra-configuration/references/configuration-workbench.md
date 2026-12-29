@@ -33,7 +33,10 @@ State search matches definition and field metadata. The Values switch includes e
 - Managed rows show the effective value, winning provider and stored value. A draft retains the original document version. The review lists each change and its restart behavior.
 - Numeric drafts use invariant decimal notation. A blank numeric field requests JSON null, while **Remove** removes the property. An incomplete number or ambiguous separator preserves the draft and blocks saving until corrected or undone.
 - JSON export/import operates on target JSON and stages changes for normal review. Export defaults the editable author field to the current caller's name, or leaves it empty for an unnamed caller. Treat this field as package metadata, never as proof of identity. Shareable packages skip sensitive fields; explicitly including sensitive data requires deliberate selection.
-- Storage lists keys and versions without a local definition. Check the other hosts before any permanent maintenance.
+- In Sources, trace contested keys to see the winner and any ancestor barrier. Open a field to compare effective and stored values with its history.
+- Snapshot support in Storage requires host opt-in through `UseSnapshots` for activation.
+- Before purging a locally unregistered document, confirm permanent retirement on every host. Enter the exact key. Recheck the version after a conflict. Never reuse purged keys.
+- Debug search and safe copy retain heuristic masking after reveal. Review output before sharing.
 - Runtime validation and reload status are independent observations. Refresh after a missed notification. The host application can estimate which services use a definition from its deployment topology.
 - The [snapshot policy](runtime-changes.md#capture-and-restore-snapshots) controls the Snapshots tab and whether the newest snapshot can be deleted. Compare saved snapshots to each other. Restore preview compares a snapshot with current raw targets, distinguishes absent documents from explicit JSON null and lists skipped definitions.
 

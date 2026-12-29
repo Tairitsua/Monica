@@ -93,7 +93,10 @@ public sealed class ConfigurationDiagnosticsFacade
             new ConfigurationNotifierDescriptor(notifier.GetType().Name, notifier.Channel)).ToArray();
         return Task.FromResult(new ConfigurationStorageOverview
         {
-            Store = Store.Descriptor, HasChangeNotifier = notifiers.Length > 0, Notifiers = notifiers
+            Store = Store.Descriptor,
+            SupportsSnapshots = Store is IConfigurationSnapshotStore,
+            HasChangeNotifier = notifiers.Length > 0,
+            Notifiers = notifiers
         });
     }, ct: cancellationToken);
 

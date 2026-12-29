@@ -3,6 +3,14 @@
 <div class="configuration-history-diff-preview">
     @foreach (var row in Rows)
     {
+        if (RollbackPreview is not null && !RollbackPreview.CurrentValuesByHistoryId.ContainsKey(row.HistoryId))
+        {
+            <div class="mo-card" @key="row.HistoryId">
+                <strong>@row.DefinitionKey</strong> <code>@row.LogicalPath</code>
+                <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Lock" /><div>@L["HistoryDesign:Withheld"]</div></div>
+            </div>
+            continue;
+        }
         var schema = Definitions.GetValueOrDefault(row.DefinitionKey);
         var revealed = _revealed.Contains(row.HistoryId);
         var pair = RollbackPreview is null
@@ -23,7 +31,7 @@
             {
                 <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["State:Target:SensitiveMasked"]</div></div>
             }
-            <ConfigurationJsonDiff @key="(revealed, RollbackPreview is not null)" OriginText="@pair.OriginText" NewText="@pair.TargetText" MaxBodyHeight="280px"
+            <ConfigurationJsonDiff @key="(revealed, RollbackPreview is not null)" OriginText="@pair.OriginText" NewText="@pair.TargetText" MaxBodyHeight="24rem"
                                    OriginalLabel="@L[RollbackPreview is null ? "Console:Diff:Before" : "State:Target:CurrentTarget"]"
                                    UpdatedLabel="@L[RollbackPreview is null ? "Console:Diff:After" : "Rollback:TargetLabel"]" />
         </div>

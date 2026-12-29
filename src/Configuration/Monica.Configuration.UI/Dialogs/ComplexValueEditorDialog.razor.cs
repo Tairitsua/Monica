@@ -39,6 +39,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
     private bool _openingExists;
 
     private string _entryFilter = "All";
+    private string _entrySearch = string.Empty;
     private bool _singleFocus;
     private bool _showMobilePatch;
     private bool _revealSensitive;
@@ -53,7 +54,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
     private IReadOnlyList<ConfigurationComplexDraftPatch> _patches = [];
 
     private bool ScopeHasSensitiveNodes =>
-        ConfigurationNodes.ContainsSensitiveValue(ActiveNode);
+        ConfigurationNodes.ContainsSensitiveValue(ConfigurationNodes.Resolve(ActiveDefinition.Root, ActiveNode.RelativePath));
 
     private string EyeLabel => L[_revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"].Value;
 
@@ -68,7 +69,12 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         _revealResetEpoch++;
     }
 
-    private bool MatchesEntryFilter(CollectionEntry entry) => _entryFilter switch
+    private bool MatchesEntryFilter(CollectionEntry entry) =>
+        (_entrySearch.Length == 0 || entry.Title.Contains(_entrySearch, StringComparison.OrdinalIgnoreCase)
+            || entry.Subtitle?.Contains(_entrySearch, StringComparison.OrdinalIgnoreCase) == true)
+        && MatchesFacet(entry);
+
+    private bool MatchesFacet(CollectionEntry entry) => _entryFilter switch
     {
         "Modified" => ChangesUnder(entry.Path) > 0,
         "Issues" => ErrorsUnder(entry.Path) > 0,
@@ -85,11 +91,26 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
     private void ApplyEntryFilter(string filter)
     {
         _entryFilter = filter;
-        if (!FilteredEntries.Any(entry => entry.IsSelected)) _selectedEntryKey = FilteredEntries.FirstOrDefault()?.SelectionKey;
+        var visible = FilteredEntries;
+        if (!visible.Any(entry => entry.IsSelected)) _selectedEntryKey = visible.FirstOrDefault()?.SelectionKey;
         _pendingScrollEntryKey = _selectedEntryKey;
     }
 
-    private void ResetEntryFilter() => ApplyEntryFilter("All");
+    private void SearchEntries(string? value)
+    {
+        _entrySearch = value ?? string.Empty;
+        ApplyEntryFilter(_entryFilter);
+    }
+
+    private void ResetEntryFilter()
+    {
+        _entrySearch = string.Empty;
+        ApplyEntryFilter("All");
+    }
+
+    private ConfigurationDraftValue ReadContainer(LogicalPath path) => path.Equals(ActiveNode.RelativePath)
+        ? new(_documentExists, _documentNode)
+        : ConfigurationComplexDraftDiff.Read(_documentNode, ActiveNode, path);
 
     private void OnAddEntryKeyDown(KeyboardEventArgs args)
     {
@@ -105,7 +126,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
     private void ActivateAnchor(string key)
     {
         if (CurrentEntries.FirstOrDefault(entry => entry.SelectionKey == key) is not { } entry) return;
-        if (!MatchesEntryFilter(entry)) _entryFilter = "All";
+        if (!MatchesEntryFilter(entry)) ResetEntryFilter();
         _collapsedEntries.Remove(entry.Path);
         _revealedPath = null;
         SelectEntry(key);
@@ -228,6 +249,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         ResetSensitiveRevealState();
         _mode = EditorMode.Visual;
         _showMobilePatch = false;
+        _entrySearch = string.Empty;
         _entryFilter = "All";
         _navigationStack.Clear();
         _focusNode = ActiveNode;
@@ -345,19 +367,37 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
     private ConfigurationSnapshotJsonDisplayPair JsonComparison() =>
         ConfigurationJsonDisplayFormatter.Compare(
             _originalValue?.Json, _documentExists ? _documentNode?.ToJsonString() ?? "null" : null,
-            ActiveNode, L, revealSensitive: _revealSensitive);
+            ConfigurationNodes.Resolve(ActiveDefinition.Root, ActiveNode.RelativePath), L, revealSensitive: _revealSensitive);
 
     private bool IsPatchValueMasked(ConfigurationComplexDraftPatch patch) =>
-        ConfigurationNodes.ContainsSensitiveValue(patch.Schema) && !_revealSensitive;
+        ConfigurationNodes.ContainsSensitiveValue(ConfigurationNodes.Resolve(ActiveDefinition.Root, patch.Path)) && !_revealSensitive;
 
     private string PatchValue(ConfigurationComplexDraftPatch patch, ConfigurationDraftValue value) =>
-        !value.Exists ? L["Value:States:Empty"] : DisplayJson(value.Json, patch.Schema, _revealSensitive);
+        !value.Exists ? L["Console:Diff:Absent"] : IsPatchValueMasked(patch) ? ConfigurationDisplayValue.Mask
+            : DisplayJson(value.Json, patch.Schema, _revealSensitive);
 
-    private static bool IsIdentitySensitive(ConfigurationNodeDefinition node, LogicalPath path) =>
-        node.IsSensitive || node.ListTemplate?.ItemTemplate.Children.Any(child =>
+    private bool IsIdentitySensitive(ConfigurationNodeDefinition node, LogicalPath path) =>
+        ConfigurationNodes.Resolve(ActiveDefinition.Root, path)?.IsSensitive == true || node.IsSensitive || node.ListTemplate?.ItemTemplate.Children.Any(child =>
             child.IsSensitive && string.Equals(child.Name, node.ListTemplate.ItemKeyPropertyName, StringComparison.OrdinalIgnoreCase)) == true;
 
-    private static string FormatPathForDisplay(LogicalPath path) => path.ToCanonicalString();
+    private bool MaskIdentity(LogicalPath path)
+    {
+        if (_revealSensitive || !ScopeHasSensitiveNodes) return false;
+        var schema = ActiveDefinition.Root;
+        var prefix = LogicalPath.Root;
+        foreach (var segment in path.Segments)
+        {
+            if (segment is DictionaryKeySegment or ListItemKeySegment && IsIdentitySensitive(schema, prefix))
+                return true;
+            if (ConfigurationNodes.Child(schema, segment) is not { } child) return false;
+            schema = child;
+            prefix = prefix.Append(segment);
+        }
+        return false;
+    }
+
+    private string FormatPathForDisplay(LogicalPath path) =>
+        MaskIdentity(path) ? ConfigurationDisplayValue.Mask : path.ToCanonicalString();
 
     private string FieldElementId(LogicalPath path) =>
         $"configuration-complex-field-{_domId}-{Convert.ToHexString(Encoding.UTF8.GetBytes(path.ToCanonicalString()))}";
@@ -513,7 +553,6 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
             return;
         }
 
-        var wasNull = ReadNode(_focusPath) is null;
         EnsureNodeExists(_focusPath, _focusNode);
         var dictionary = ReadNode(_focusPath) as JsonObject;
         if (dictionary is null)
@@ -535,13 +574,14 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         ResetSensitiveRevealState();
         _selectedEntryKey = key;
         _pendingScrollEntryKey = key;
+        _entrySearch = string.Empty;
+        _entryFilter = "All";
         _newEntryKey = string.Empty;
         RefreshPatches();
     }
 
     private void AddListEntry(string key)
     {
-        var wasNull = ReadNode(_focusPath) is null;
         EnsureNodeExists(_focusPath, _focusNode);
         var list = ReadNode(_focusPath) as JsonArray;
         if (list is null)
@@ -576,6 +616,8 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         ResetSensitiveRevealState();
         _selectedEntryKey = selectionKey;
         _pendingScrollEntryKey = selectionKey;
+        _entrySearch = string.Empty;
+        _entryFilter = "All";
         _newEntryKey = string.Empty;
         RefreshPatches();
     }
@@ -641,6 +683,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         _navigationStack.Add(new FocusFrame(_focusNode, _focusPath, owner?.SelectionKey ?? _selectedEntryKey));
         _focusNode = child;
         _focusPath = path;
+        _entrySearch = string.Empty;
         _entryFilter = "All";
         SelectFirstEntry();
     }
@@ -653,6 +696,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         _navigationStack.RemoveRange(index, _navigationStack.Count - index);
         _focusNode = frame.Node;
         _focusPath = frame.Path;
+        _entrySearch = string.Empty;
         _entryFilter = "All";
         _revealedPath = null;
         SelectFirstEntry();
@@ -776,6 +820,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         _validationErrors.Clear();
         _navigationStack.Clear();
         _collapsedEntries.Clear();
+        _entrySearch = string.Empty;
         _entryFilter = "All";
         _revealedPath = null;
         _focusNode = ActiveNode;

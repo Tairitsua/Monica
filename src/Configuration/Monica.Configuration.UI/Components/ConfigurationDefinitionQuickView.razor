@@ -7,7 +7,7 @@
 
 <MoSideSheet Open="true" DismissRequested="Dismiss" Width="760px" Compact="true" FocusHeadingOnOpen="true">
     <TitleContent>
-        <ConfigurationEvidenceHeading Eyebrow="@L["Console:QuickView:Heading"]" Title="@(_state?.Definition.DisplayName ?? DefinitionKey)" Icon="@MoIcons.Sliders">
+        <ConfigurationEvidenceHeading Eyebrow="@L["Console:QuickView:Heading"]" Title="@(_fieldTitle ?? _state?.Definition.DisplayName ?? DefinitionKey)" Icon="@MoIcons.Sliders">
             <Identity><code>@DefinitionKey</code></Identity>
         </ConfigurationEvidenceHeading>
     </TitleContent>
@@ -25,6 +25,66 @@
                         <div><dt>@L["Console:QuickView:Project"]</dt><dd>@state.Definition.FromProject</dd></div>
                         <div><dt>@L["Console:QuickView:Category"]</dt><dd>@state.Definition.Category</dd></div>
                     </dl>
+                    @if (_focusedPath is { } focus)
+                    {
+                        <section class="cfg-qv-focus">
+                            <header><code>@focus</code><MoCopyButton Value="@focus.ToCanonicalString()" Label="@L["Inspection:Copy"]" /></header>
+                            @if (_focusedValue is { } current)
+                            {
+                                var node = ConfigurationNodes.Resolve(state.Definition.Root, focus);
+                                var sensitive = current.IsSensitive || ConfigurationNodes.ContainsSensitiveValue(node);
+                                @if (state.Definition.Kind == ConfigurationKind.Startup && node is not null)
+                                {
+                                    <ConfigurationStartupValues Definition="state.Definition" Node="node" Value="current" />
+                                }
+                                else
+                                {
+                                    <dl class="cfg-qv-comparison">
+                                        <div>
+                                            <dt>@L["Inspection:Effective"]</dt>
+                                            <dd><ConfigurationSensitiveText Value="@(current.DisplayValue ?? current.SnapshotValue?.Json)" IsSensitive="@sensitive"
+                                                EmptyText="@(sensitive ? ConfigurationDisplayValue.Mask : null)" ResetKey="@focus.ToCanonicalString()" /></dd>
+                                            @if (current.EffectiveSource is { } winner) { <dd>@winner.DisplayName</dd> }
+                                        </div>
+                                        <div>
+                                            <dt>@L["Inspection:Target"] @(state.EffectiveValueVersion is { } version ? $"v{version}" : null)</dt>
+                                            <dd><ConfigurationSensitiveText Value="@_target?.Json" IsSensitive="@sensitive"
+                                                EmptyText="@L[state.TargetJson is null ? "Inspection:Unavailable" : "Console:Diff:Absent"]" ResetKey="@focus.ToCanonicalString()" /></dd>
+                                            @if (_chain?.Values.Any(v => v.Source.Kind == ConfigurationSourceKind.MonicaEffectiveStore && !v.IsEffective && !v.IsUnpersisted) == true)
+                                            {
+                                                <dd><ConfigurationBadge Role="MoVisualRole.Warning">@L["Inspection:Shadowed"]</ConfigurationBadge></dd>
+                                            }
+                                        </div>
+                                    </dl>
+                                }
+                            }
+                            @if (_chain is { } chain)
+                            {
+                                <h3>@L[chain.Kind == ConfigurationKind.Startup ? "Inspection:Candidate" : "Console:QuickView:Sources"]</h3>
+                                @if (chain.AncestorBarrierSource is { } barrier)
+                                {
+                                    <MoSemanticCallout Severity="MoVisualRole.Warning" Compact="true">@L["Inspection:Barrier", barrier.DisplayName]</MoSemanticCallout>
+                                }
+                                @foreach (var layer in chain.Values)
+                                {
+                                    <div class="cfg-qv-layer">
+                                        <code>P@(layer.Source.PriorityIndex)</code>
+                                        <strong>@layer.Source.DisplayName</strong>
+                                        @if (layer.IsEffective) { <ConfigurationBadge Role="MoVisualRole.Success">@L["Sources:Effective"]</ConfigurationBadge> }
+                                        <ConfigurationSensitiveText Value="@layer.DisplayValue" IsSensitive="@layer.IsSensitive"
+                                            EmptyText="@(layer.IsSensitive ? ConfigurationDisplayValue.Mask : null)" ResetKey="@layer.Source.SourceKey" />
+                                    </div>
+                                }
+                                @if (chain.Values.Count == 0 && chain.AncestorBarrierSource is null) { <p>@L["Inspection:NoLayers"]</p> }
+                            }
+                            @if (_focusError is not null) { <div class="mo-alert" data-tone="warning" role="status">@_focusError</div> }
+                            <ConfigurationValidationIssueList Issues="_pathIssues" />
+                        </section>
+                    }
+                    else if (FocusPath is not null)
+                    {
+                        <MoSemanticCallout Severity="MoVisualRole.Warning">@L["Inspection:Invalid", FocusPath]</MoSemanticCallout>
+                    }
                     <MoTabs Class="cfg-qv-tabs">
                         <MoTab Label="@L["Console:QuickView:Live"]" PanelKey="@("Live")">
                             @foreach (var value in Fields(state))
@@ -40,7 +100,20 @@
                                     { <ConfigurationStartupValues Definition="state.Definition" Node="node" Value="value" /> }
                                 </div>
                             }
-                            <ConfigurationValidationIssueList Issues="_issues" />
+                            @if (_focusedPath is null)
+                            {
+                                <ConfigurationValidationIssueList Issues="_issues" />
+                            }
+                            else if (_otherIssues.Count > 0)
+                            {
+                                <details><summary>@L["Inspection:Other", _otherIssues.Count]</summary>
+                                    <ConfigurationValidationIssueList Issues="_otherIssues" />
+                                </details>
+                            }
+                            @if (_focusedPath is not null && !Fields(state).Any() && _otherIssues.Count == 0)
+                            {
+                                <p>@L["Inspection:Focused"]</p>
+                            }
                         </MoTab>
                         <MoTab Label="@L["Console:QuickView:Sources"]" PanelKey="@("Sources")">
                             @foreach (var source in _sources)
@@ -64,7 +137,10 @@
     </ChildContent>
     <FooterContent>
         <div class="mo-vl-actions">
-            <a href="@ConfigurationUiRoutes.State(DefinitionKey, _focusedPath).TrimStart('/')" class="mo-button" data-tone="primary" data-variant="filled">@L["Console:QuickView:OpenEditor"]</a>
+            @if (_state is not null)
+            {
+                <a href="@ConfigurationUiRoutes.State(DefinitionKey, _focusedPath).TrimStart('/')" class="mo-button" data-tone="primary" data-variant="filled">@L["Console:QuickView:OpenEditor"]</a>
+            }
             <a href="@ConfigurationUiRoutes.History(DefinitionKey, _focusedPath).TrimStart('/')" class="mo-button" data-variant="outlined">@L["Console:QuickView:OpenHistory"]</a>
         </div>
     </FooterContent>
@@ -79,38 +155,62 @@
     private IReadOnlyList<ConfigurationValueHistory> _history = [];
     private IReadOnlyList<ConfigurationValidationIssue> _issues = [];
     private LogicalPath? _focusedPath;
+    private ConfigurationEffectiveValue? _focusedValue;
+    private ConfigurationStoredValue? _target;
+    private ConfigurationSourceChain? _chain;
+    private IReadOnlyList<ConfigurationValidationIssue> _pathIssues = [];
+    private IReadOnlyList<ConfigurationValidationIssue> _otherIssues = [];
+    private string? _fieldTitle;
+    private string? _focusError;
     private string? _error;
     private bool _loading = true;
-    private long _generation;
 
-    protected override async Task OnParametersSetAsync()
+    // The parent keys the sheet by both definition and path. A new selection retires all reads and reveals.
+    protected override async Task OnInitializedAsync()
     {
-        var generation = ++_generation;
         var definitionKey = DefinitionKey;
         var focus = FocusPath;
         try
         {
             await _operations.RunAsync(async token =>
             {
-                var result = await Facade.GetDefinitionStateAsync(definitionKey);
-                if (_operations.IsRetired || generation != _generation) return;
+                var result = await Facade.GetDefinitionStateAsync(definitionKey, token);
+                if (_operations.IsRetired) return;
                 _state = result.Data;
                 _error = result.IsFailure() ? result.Message : null;
-                _focusedPath = null;
-                if (focus is not null)
+                if (focus is not null && _state is not null)
                 {
-                    try { _focusedPath = LogicalPath.Parse(focus); }
-                    catch (FormatException) { }
-                    _focusedPath = _state?.EffectiveValues.FirstOrDefault(value => string.Equals(value.ConfigurationPath, focus, StringComparison.OrdinalIgnoreCase))?.LogicalPath ?? _focusedPath;
+                    _focusedPath = ConfigurationNodes.InspectionPath(_state, focus);
+                    if (_focusedPath is { } path && ConfigurationNodes.Resolve(_state.Definition.Root, path) is { } focusedNode)
+                    {
+                        _fieldTitle = focusedNode.DisplayName ?? focusedNode.Name;
+                        _focusedValue = _state.EffectiveValues.FirstOrDefault(value => value.LogicalPath == path);
+                        if (_focusedValue is null)
+                        {
+                            var current = await Facade.GetEffectiveValueAsync(definitionKey, path, token);
+                            _focusedValue = current.Data;
+                            _focusError = current.IsFailure() ? current.Message : null;
+                        }
+                        _target = ConfigurationNodes.ReadTarget(_state, path);
+                        var chain = await Diagnostics.GetSourceChainAsync(definitionKey, path, token);
+                        _chain = chain.Data;
+                        if (chain.IsFailure()) _focusError ??= chain.Message ?? L["Common:Errors:LoadFailed"];
+                    }
+                    else _focusError = L["Inspection:Invalid", focus];
                 }
-
-                var sources = _state is null ? null : await Diagnostics.GetDefinitionSourceContributionsAsync(definitionKey);
+                var sources = _state is null ? null : await Diagnostics.GetDefinitionSourceContributionsAsync(definitionKey, token);
                 var report = await Diagnostics.GetRuntimeValidationReportAsync(token);
                 var history = _state?.Definition.Kind == ConfigurationKind.Startup ? null : await HistoryApi.QueryHistoryPageAsync(
-                    new() { DefinitionKey = definitionKey, LogicalPath = _focusedPath });
-                if (_operations.IsRetired || generation != _generation) return;
+                    new() { DefinitionKey = definitionKey, LogicalPath = _focusedPath }, token);
+                if (_operations.IsRetired) return;
                 _sources = sources?.Data ?? [];
                 _issues = report.Data?.Issues.Where(issue => ConfigurationNodes.SameDefinition(issue.DefinitionKey, definitionKey)).ToArray() ?? [];
+                if (_focusedPath is { } scope)
+                {
+                    bool Related(LogicalPath location) => ConfigurationNodes.Contains(scope, location) || ConfigurationNodes.Contains(location, scope);
+                    _pathIssues = _issues.Where(issue => Related(issue.LogicalPath) || issue.LogicalPaths.Any(Related)).ToArray();
+                    _otherIssues = _issues.Except(_pathIssues).ToArray();
+                }
                 _history = history?.Data?.Items ?? [];
                 _loading = false;
             });
@@ -119,7 +219,7 @@
     }
 
     private IEnumerable<ConfigurationEffectiveValue> Fields(ConfigurationDefinitionState state) => state.EffectiveValues
-        .Where(value => _focusedPath is null || ConfigurationNodes.Contains(_focusedPath, value.LogicalPath));
+        .Where(value => _focusedPath is null || value.LogicalPath != _focusedPath && ConfigurationNodes.Contains(_focusedPath, value.LogicalPath));
 
     private RenderFragment HistoryList => @<div>
         @foreach (var row in _history)

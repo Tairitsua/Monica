@@ -1,15 +1,15 @@
 .configuration-debug-page { display: grid; gap: 20px; min-width: 0; color: var(--mo-color-text); }
-.cfg-dbg-strip { display: grid; gap: 8px; padding: 14px 28px 18px; box-shadow: inset 0 1px 0 var(--mo-color-divider); }
+.cfg-dbg-strip { display: grid; gap: 8px; padding: 12px 0 0; box-shadow: inset 0 1px 0 var(--mo-color-divider); }
 .cfg-dbg-strip-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 12px; color: var(--mo-color-text-muted); }
 .cfg-dbg-strip-caption code { font-family: var(--mo-font-family-mono); }
 .cfg-dbg-meter { display: flex; height: 9px; gap: 2px; border-radius: 5px; background: var(--mo-color-surface-muted); }
-.cfg-dbg-meter button { min-width: 2px; height: 100%; background: var(--mo-vl-role, var(--mo-color-text-muted)); cursor: pointer; }
+.cfg-dbg-meter button { border: 0; padding: 0; min-width: 2px; height: 100%; background: var(--mo-vl-role, var(--mo-color-text-muted)); cursor: pointer; }
 .cfg-dbg-meter button:first-child { border-start-start-radius: 5px; border-end-start-radius: 5px; }
 .cfg-dbg-meter button:last-child { border-start-end-radius: 5px; border-end-end-radius: 5px; }
-.cfg-dbg-meter button:hover { filter: brightness(1.12); }
+.cfg-dbg-meter button:hover, .cfg-dbg-meter button[aria-pressed="true"] { background: var(--mo-color-accent); }
+.cfg-dbg-chips code { color: var(--mo-color-text-muted); font-size: 11px; }
 .cfg-dbg-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .cfg-dbg-chips button { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px; border: 1px solid var(--mo-color-divider); border-radius: 999px; font: 500 12px/1.45 var(--mo-font-family-body); overflow-wrap: anywhere; text-align: start; cursor: pointer; }
-.cfg-dbg-chips button i { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--mo-vl-role, var(--mo-color-text-muted)); }
 .cfg-dbg-chips button b { color: var(--mo-color-text-muted); font: 500 11px/1.4 var(--mo-font-family-mono); }
 .cfg-dbg-chips button[aria-pressed="true"] { background: color-mix(in srgb, var(--mo-color-accent) 9%, var(--mo-color-surface)); border-color: color-mix(in srgb, var(--mo-color-accent) 40%, var(--mo-color-divider)); color: var(--mo-color-accent); }
 .cfg-dbg-chips button:hover { box-shadow: inset 0 0 0 1px var(--mo-color-divider); }
@@ -56,11 +56,21 @@
 .configuration-debug-empty { display: grid; justify-items: center; gap: 8px; padding: 30px 16px; color: var(--mo-color-text-muted); text-align: center; }
 .configuration-debug-empty p { margin: 0; }
 @container page (max-width: 720px) {
-    .cfg-dbg-strip { padding-inline: 16px; }
     .cfg-policy-card, .configuration-debug-ledger { padding-inline: 14px; }
     .cfg-policy-header { grid-template-columns: auto minmax(0, 1fr); }
     .cfg-policy-verdict { grid-column: 2; justify-self: start; }
-    .cfg-policy-pair { grid-template-columns: minmax(0,1fr); }
+
     .debug-line { grid-template-columns: 26px minmax(0,1fr) auto; gap: 3px 6px; padding-inline: 7px; }
     .cfg-debug-provider { grid-column: 2; text-align: start; }
+}
+
+@container page (max-width: 470px) {
+    .cfg-policy-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@container page (min-width: 1000px) {
+    .cfg-policy-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; }
+    .cfg-policy-header { grid-template-columns: auto 1fr; }
+    .cfg-policy-verdict { grid-column: 2; justify-self: start; }
+    .cfg-policy-header p { font-size: 12px; }
+    .cfg-policy-cell { padding: 10px 14px; }
 }

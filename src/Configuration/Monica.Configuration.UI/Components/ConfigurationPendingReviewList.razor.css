@@ -11,4 +11,17 @@
 .configuration-pending-review-item { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 6px; min-width: 0; border-top: 1px solid var(--mo-color-border); padding: 8px 10px; font-size: 13px; }
 .configuration-pending-review-item > div:first-child { display: grid; justify-items: start; gap: 4px; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
 .configuration-pending-review-item code { color: var(--mo-color-text-muted); font: 400 11.5px/1.45 var(--mo-font-family-mono); overflow-wrap: anywhere; }
-.configuration-pending-review-item > div:last-child { display: flex; flex: none; }
+.cfg-change-path { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.cfg-ref-link {
+    min-width: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+    color: color-mix(in srgb, var(--mo-color-accent) 72%, var(--mo-color-text));
+    font: 500 12px/1.6 var(--mo-font-family-mono);
+    text-align: start;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    cursor: pointer;
+}
+.cfg-ref-link:hover, .cfg-ref-link:focus-visible { text-decoration-color: currentColor; }

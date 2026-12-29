@@ -9,20 +9,34 @@ public partial class ConfigurationHistoryPage
 
     private void NavigateToGroupDefinition(string definitionKey) => NavigateToDefinition(definitionKey, null);
 
-
     private readonly HashSet<string> ExpandedHistory = new(StringComparer.Ordinal);
-    private IEnumerable<ConfigurationHistoryDisplayRow> VisibleHistory
+    private IEnumerable<(ConfigurationHistoryDisplayRow Row, int BatchSize, bool IsDetail)> VisibleHistory
     {
         get
         {
-            foreach (var row in _displayHistory)
+            foreach (var batch in _displayHistory)
             {
-                yield return row;
-                if (!row.IsCollapsed || !ExpandedHistory.Contains(row.Id)) continue;
-                foreach (var detail in row.Rows.Skip(1))
-                    yield return new(detail.HistoryId, detail.LogicalPath, [detail], false);
+                if (!batch.IsCollapsed || !ExpandedHistory.Contains(batch.Id))
+                {
+                    yield return (batch, batch.Rows.Count, false);
+                    continue;
+                }
+
+                // Expanded rows always inspect, select and revert a single field, including the first one.
+                foreach (var detail in batch.Rows)
+                {
+                    var first = detail.HistoryId == batch.Id;
+                    yield return (new ConfigurationHistoryDisplayRow(detail.HistoryId, detail.LogicalPath, [detail], false),
+                        first ? batch.Rows.Count : 1, !first);
+                }
             }
         }
+    }
+
+    private string BatchSummary(ConfigurationHistoryDisplayRow batch)
+    {
+        var paths = string.Join(" · ", batch.Rows.Take(2).Select(row => DisplayPath(row.LogicalPath, row.DefinitionKey)));
+        return batch.Rows.Count <= 2 ? paths : L["HistoryDesign:MorePaths", paths, batch.Rows.Count - 2].Value;
     }
 
     private void ToggleExpanded(string id)
@@ -35,7 +49,6 @@ public partial class ConfigurationHistoryPage
 
     private string? HistoryValue(ConfigurationStoredValue? value) =>
         value?.Json == "null" ? L["Value:States:Null"] : ConfigurationDisplayValue.Scalar(value);
-
 
     private string DisplayPath(LogicalPath path, string? definitionKey) => path.Depth == 0 ? L["History:Workbench:Root"].Value
         : path.ToCanonicalString();

@@ -8,14 +8,19 @@
 <section class="configuration-captured-version" aria-label="@L["Snapshots:Current:Title"]">
     <header class="cfg-latest-head">
         <span class="cfg-latest-icon"><MoIcon Icon="@MoIcons.Restore" Size="18px" /></span>
-        <div><h2>@L["Console:Snapshots:LatestDossier"]</h2><code>@ConfigurationSnapshotDisplayFormatter.VersionLabel(Snapshot) · @TimeDisplay.Format(Snapshot.CreatedTime)</code></div>
+        <div><h2>@(Single ? L["HistoryDesign:SingleTitle", ConfigurationSnapshotDisplayFormatter.VersionLabel(Snapshot)] : L["Console:Snapshots:LatestDossier"])</h2><code>@ConfigurationSnapshotDisplayFormatter.VersionLabel(Snapshot) · @TimeDisplay.Format(Snapshot.CreatedTime)</code></div>
         @if (RestoreRequested.HasDelegate)
         {
             <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="() => RestoreRequested.InvokeAsync(Snapshot)"><MoIcon Icon="@MoIcons.Restore" />@L["Console:Snapshots:RestorePreview"]</button>
+                <button type="button" class="mo-button mo-vl-button" data-variant="@(Single ? "filled" : "outlined")" data-tone="primary" data-size="small" @onclick="() => RestoreRequested.InvokeAsync(Snapshot)"><MoIcon Icon="@MoIcons.Restore" />@L["Console:Snapshots:RestorePreview"]</button>
             </MoAuthorize>
         }
+        @ChildContent
     </header>
+    @if (Single)
+    {
+        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["HistoryDesign:SingleHelp"]</div></div>
+    }
     <dl>
         <div><dt>@L["Snapshots:Workbench:CapturedAt"]</dt><dd><time datetime="@Snapshot.CreatedTime.ToString("O")">@TimeDisplay.Format(Snapshot.CreatedTime)</time></dd></div>
         <div><dt>@L["History:Dialog:Operator"]</dt><dd>@ConfigurationSnapshotDisplayFormatter.OperatorText(Snapshot, L["Common:States:Empty"])
@@ -32,7 +37,7 @@
                 <dd class="cfg-captured-triggers">
                     @foreach (var key in Snapshot.TriggerDefinitionKeys)
                     {
-                        <a href="@Navigation.Inspect(key)"><ConfigurationBadge Outline="true">@key</ConfigurationBadge></a>
+                        <a href="@Navigation.Inspect(key)">@key</a>
                     }
                 </dd>
             </div>
@@ -89,6 +94,10 @@
 </section>
 
 @code {
+    /// <summary>Displays the only saved recovery point without comparison controls.</summary>
+    [Parameter] public bool Single { get; set; }
+    /// <summary>Optional actions owned by the snapshot catalog.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     private string GroupUrl => Navigation.GetUriWithQueryParameters(Navigation.ToAbsoluteUri(WorkbenchRoutes.ConfigurationHistory.TrimStart('/')).ToString(),
         new Dictionary<string, object?> { ["groupId"] = Snapshot.MutationGroupId });
     /// <summary>Opens a fresh restore preview for the current snapshot. Omitted for stale evidence.</summary>

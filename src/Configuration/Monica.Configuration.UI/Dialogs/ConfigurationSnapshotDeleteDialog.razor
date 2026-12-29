@@ -3,7 +3,7 @@
 <MoDialog Width="34rem">
     <TitleContent><MoDialogHeading Text="@L["Snapshots:Delete:ConfirmTitle", ConfigurationSnapshotDisplayFormatter.VersionLabel(Snapshot)]" /></TitleContent>
     <ChildContent><div class="configuration-saved-version-delete">
-        <p>@L["Snapshots:Delete:ConfirmMessage", ConfigurationSnapshotDisplayFormatter.VersionLabel(Snapshot)]</p>
+        <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Snapshots:Delete:ConfirmMessage", ConfigurationSnapshotDisplayFormatter.VersionLabel(Snapshot)]</div></div>
         <dl><div><dt>@L["Snapshots:Workbench:CapturedAt"]</dt><dd>@TimeDisplay.Format(Snapshot.CreatedTime)</dd></div>
             <div><dt>@L["Snapshots:Workbench:CaptureGroup"]</dt><dd><code>@ConfigurationSnapshotDisplayFormatter.ValueOrEmpty(Snapshot.MutationGroupId, L["Common:States:Empty"])</code></dd></div>
             @if (!string.IsNullOrWhiteSpace(Snapshot.Reason)) { <div><dt>@L["Group:Reason"]</dt><dd>@Snapshot.Reason</dd></div> }

@@ -47,6 +47,12 @@
                     </div>
                 </div>
             </div>
+            <div class="cfg-facets" role="group" aria-label="@L["Workbench:Catalog"]">
+                @FacetButton(CatalogFacet.All, L["Console:State:All"], Definitions.Count)
+                @FacetButton(CatalogFacet.Attention, L["StateDesign:Attention"], AttentionKeys.Count)
+                @FacetButton(CatalogFacet.Startup, L["Startup:Kind"], Definitions.Count(d => d.Kind == ConfigurationKind.Startup))
+                @FacetButton(CatalogFacet.Modified, L["Console:State:Modified"], PendingCountsByDefinition.Count)
+            </div>
             @if (IsSearching)
             {
                 var hitCount = _filteredDefinitions.Sum(d => GetNodeMatches(d).Count);
@@ -149,6 +155,17 @@
                                                             {
                                                                 <span title="@L["State:Footer:PendingCount"]"><ConfigurationBadge Role="MoVisualRole.Primary">+@pendingCount</ConfigurationBadge></span>
                                                             }
+                                                            @if (_versions.TryGetValue(definition.DefinitionKey, out var receipt) && receipt.HasVersionDrift)
+                                                            {
+                                                                @if (receipt is { RuntimeLoadedVersion: { } loaded, EffectiveStoreVersion: { } stored })
+                                                                {
+                                                                    <ConfigurationBadge Role="MoVisualRole.Warning">v@(loaded)→v@(stored)</ConfigurationBadge>
+                                                                }
+                                                                else if (receipt.Status == ConfigurationReloadVersionStatus.MissingEffectiveValue)
+                                                                {
+                                                                    <ConfigurationBadge>@L["StateDesign:Unpersisted"]</ConfigurationBadge>
+                                                                }
+                                                            }
                                                             @if (definition.Kind == ConfigurationKind.Startup)
                                                             {
                                                                 <ConfigurationBadge Role="MoVisualRole.Info">@L["Startup:Kind"]</ConfigurationBadge>
@@ -215,7 +232,37 @@
     private const int MAX_VISIBLE_NODE_MATCHES = 4;
 
     [SupplyParameterFromQuery(Name = "group")] private string? Group { get; set; }
-    [SupplyParameterFromQuery(Name = "values")] private bool? MatchValues { get; set; }
+    [SupplyParameterFromQuery(Name = "values")] private string? Values { get; set; }
+    private bool MatchValues => Values == "1" || string.Equals(Values, "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Definition keys affected by validation, drift or a pending Startup restart.</summary>
+    [Parameter] public IReadOnlySet<string> AttentionKeys { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Observed runtime and Store versions. An unknown version is not displayed as zero.</summary>
+    [Parameter] public IReadOnlyList<ConfigurationDefinitionReloadStatus> ReloadStatuses { get; set; } = [];
+    private IReadOnlyDictionary<string, ConfigurationDefinitionReloadStatus> _versions =
+        new Dictionary<string, ConfigurationDefinitionReloadStatus>(StringComparer.OrdinalIgnoreCase);
+
+    private enum CatalogFacet { All, Attention, Startup, Modified }
+    private CatalogFacet _facet;
+
+    private RenderFragment FacetButton(CatalogFacet facet, string label, int count) =>
+        @<button type="button" aria-pressed="@(_facet == facet ? "true" : "false")" @onclick="() => ChangeFacet(facet)">
+            @label <b>@count</b>
+        </button>;
+
+    private void ChangeFacet(CatalogFacet facet)
+    {
+        _facet = facet;
+        FilterDefinitions();
+    }
+
+    private bool MatchesFacet(ConfigurationDefinitionSummary definition) => _facet switch
+    {
+        CatalogFacet.Attention => AttentionKeys.Contains(definition.DefinitionKey),
+        CatalogFacet.Startup => definition.Kind == ConfigurationKind.Startup,
+        CatalogFacet.Modified => GetPendingCount(definition) > 0,
+        _ => true
+    };
 
     [Parameter] public RenderFragment? Actions { get; set; }
     [Parameter] public IReadOnlyList<ConfigurationDefinitionSummary> Definitions { get; set; } = [];
@@ -272,8 +319,14 @@
         }
 
         _searchTerms = ConfigurationCatalogSearch.Tokenize(SearchText);
-        _filteredDefinitions = Definitions.Where(d => !IsSearching ||
-            ConfigurationCatalogSearch.MatchesDefinition(d, _searchTerms) || GetNodeMatches(d).Count > 0).ToArray();
+        _versions = ReloadStatuses.ToDictionary(status => status.DefinitionKey, StringComparer.OrdinalIgnoreCase);
+        FilterDefinitions();
+    }
+
+    private void FilterDefinitions()
+    {
+        _filteredDefinitions = Definitions.Where(d => MatchesFacet(d) && (!IsSearching ||
+            ConfigurationCatalogSearch.MatchesDefinition(d, _searchTerms) || GetNodeMatches(d).Count > 0)).ToArray();
         _groups = _filteredDefinitions.GroupBy(GetGroupName, StringComparer.OrdinalIgnoreCase)
             .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
             .Select(g => new CatalogGroup(g.Key, g.OrderBy(d => d.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray())).ToArray();

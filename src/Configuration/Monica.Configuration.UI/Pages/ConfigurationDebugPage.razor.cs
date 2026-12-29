@@ -29,24 +29,15 @@ public partial class ConfigurationDebugPage
     {
         MoVisualRole.Error => "Console:Debug:PolicyInvalid", MoVisualRole.Warning => "Console:Debug:PolicyRestart", _ => "Console:Debug:PolicySynced"
     };
-    private sealed record ProviderCount(ConfigurationSourceDescriptor Source, int Count, MoVisualRole Role);
-    private IReadOnlyList<ProviderCount> ProviderGroups => _lines.Where(l => l.Source is not null)
-        .GroupBy(l => l.Source!.SourceKey).OrderByDescending(g => g.Count())
-        .Select(g => new ProviderCount(g.First().Source!, g.Count(), g.First().Source!.Kind switch
-        {
-            ConfigurationSourceKind.MonicaEffectiveStore => MoVisualRole.Primary,
-            ConfigurationSourceKind.JsonFile => MoVisualRole.Info,
-            ConfigurationSourceKind.EnvironmentVariables => MoVisualRole.Warning,
-            ConfigurationSourceKind.CommandLine => MoVisualRole.Success,
-            _ => MoVisualRole.Neutral
-        })).ToArray();
+    private sealed record ProviderCount(ConfigurationSourceDescriptor Source, int Count);
+    private IReadOnlyList<ProviderCount> ProviderGroups { get; set; } = [];
     private string SafeOutput => string.Join(Environment.NewLine, FilteredLines.Select(line => line.GetDisplayText(revealed: false) + (line.Source is null ? string.Empty : $" ({line.Source.DisplayName})")));
     private ApplicationDebugModeState? _debugModeState;
     private string? _debugModeError;
 
     private IReadOnlyList<ConfigurationDebugLine> _lines => _state?.Read.Value ?? _state?.Read.StaleValue ?? [];
     private IReadOnlySet<int> _revealedLines => _state?.RevealedLines ?? EmptyRevealedLines;
-    private bool _loading => _state?.Read.Loading ?? true;
+    private bool _loading;
     private bool _hasLoadedDebugView => _state?.Read.HasLoaded == true || _state?.Read.StaleValue is not null;
     private string? _loadError => _state?.Read.Error;
     private DateTimeOffset? _debugObservedAtUtc => _state?.Read.ObservedAtUtc ?? _state?.Read.StaleAt;
@@ -62,17 +53,29 @@ public partial class ConfigurationDebugPage
 
     private async Task LoadAsync()
     {
-        if (_operations.IsRetired || _state is null) return;
+        if (_operations.IsRetired || _state is null || _loading) return;
+        _loading = true;
         try
         {
-            var policy = await Diagnostics.GetDebugModeStateAsync();
-            var failure = policy;
-            _debugModeState = policy.Data;
-            _debugModeError = policy.IsFailure() || _debugModeState is null
-                ? failure.Message ?? L["Common:Errors:LoadFailed"] : null;
-            await _state.LoadAsync();
+            await _operations.RunAsync(async token =>
+            {
+                // Start the stream read first so a refresh closes every reveal immediately.
+                await _state.LoadAsync();
+                if (_operations.IsRetired) return;
+                ProviderGroups = _lines.Where(line => line.Source is not null)
+                    .GroupBy(line => line.Source!.SourceKey)
+                    .Select(group => new ProviderCount(group.First().Source!, group.Count()))
+                    .OrderByDescending(group => group.Source.PriorityIndex).ToArray();
+
+                var policy = await Diagnostics.GetDebugModeStateAsync(token);
+                if (_operations.IsRetired) return;
+                _debugModeState = policy.Data;
+                _debugModeError = policy.IsFailure() || _debugModeState is null
+                    ? policy.Message ?? L["Common:Errors:LoadFailed"] : null;
+            });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
+        finally { _loading = false; }
     }
 
     private string FormatDebugMode(bool? enabled) => enabled switch
