@@ -3,36 +3,50 @@
 @using Monica.Core.UI.SystemInfo.State
 @inject IStringLocalizer<SystemInfoResource> L
 
-<section class="system-info-hero" aria-label="@L["Page:Pulse:AriaLabel"]">
+<section class="system-info-hero rt-panel" aria-label="@L["Page:Pulse:AriaLabel"]">
     <SystemInfoUptime Snapshot="@Snapshot" Session="@Session" />
-    <SystemInfoLifeline Snapshot="@Snapshot" Session="@Session" />
     @if (Snapshot.ApplicationModel is { } roles)
     {
-        var issues = roles.Local.Where(role => role.Status is RoleHealthStatus.Unhealthy or RoleHealthStatus.Degraded)
-            .OrderByDescending(role => role.Status);
-        <div class="si-band">
-            <div class="si-band-title">
-                <h2><MoIcon Icon="@MoIcons.ShieldCheck" Size="17px" /> @L["Page:Roles:Local"]</h2>
-                <span>@L["Page:Roles:Summary", roles.ObservedCount, roles.Local.Count()]</span>
-            </div>
-            <div class="si-issues">
-                @foreach (var role in issues)
+        var groups = roles.Local.GroupBy(role => role.Status).OrderByDescending(group => group.Key).ToArray();
+        var localCount = groups.Sum(group => group.Count());
+        <section class="si-roles-band" aria-label="@L["Page:Roles:Local"]">
+            <div class="si-roles-head">
+                <div class="si-roles-title">
+                    <MoIcon Icon="@MoIcons.ShieldCheck" Size="16px" />
+                    <h2>@L["Page:Roles:Local"]</h2>
+                    <span class="rt-sub">@L["Page:Roles:Summary", roles.ObservedCount, localCount]</span>
+                </div>
+                @if (RoleHealthUrl is not null)
                 {
-                    var failed = role.Status == RoleHealthStatus.Unhealthy;
-                    <a class="si-role-item @(failed ? "failed" : "degraded")"
+                    <a class="rt-link" href="@RoleHealthUrl">@L["Page:Roles:All"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+                }
+            </div>
+            @if (localCount > 0)
+            {
+                <div class="si-roles-bar" role="img" aria-label="@string.Join(", ", groups.Select(group => Describe(group)))">
+                    @foreach (var group in groups)
+                    {
+                        <span class="@Tone(group.Key).ToCssClass()" style="flex:@group.Count()" title="@Describe(group)"></span>
+                    }
+                </div>
+            }
+            <div class="si-roles-items">
+                @if (roles.AttentionCount == 0)
+                {
+                    <span class="rt-sub">@L[localCount == 0 ? "Page:Roles:Empty" : "Page:Roles:Calm"]</span>
+                }
+                @foreach (var role in groups.Where(g => g.Key is RoleHealthStatus.Unhealthy or RoleHealthStatus.Degraded).SelectMany(g => g))
+                {
+                    <a class="si-role-chip @Tone(role.Status).ToCssClass()"
                        href="@(RoleHealthUrl is null ? null : $"{RoleHealthUrl}?role={Uri.EscapeDataString(role.Id)}")">
-                        <MoIcon Icon="@(failed ? MoIcons.Error : MoIcons.Warning)" Size="15px" />
+                        <MoIcon Icon="@(role.Status == RoleHealthStatus.Unhealthy ? MoIcons.Error : MoIcons.Warning)" Size="13px" />
                         <b>@role.Id</b>
-                        <span>@L[failed ? "Page:Roles:Unhealthy" : "Page:Roles:Degraded"]</span>
-                        @if (RoleHealthUrl is not null) { <MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" /> }
+                        <span>@L[$"Page:Roles:{role.Status}"]</span>
+                        @if (RoleHealthUrl is not null) { <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /> }
                     </a>
                 }
             </div>
-            @if (RoleHealthUrl is not null)
-            {
-                <a class="si-all" href="@RoleHealthUrl">@L["Page:Roles:All"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
-            }
-        </div>
+        </section>
     }
 </section>
 
@@ -40,4 +54,16 @@
     [Parameter, EditorRequired] public SystemInfoSnapshot Snapshot { get; set; } = null!;
     [Parameter, EditorRequired] public SystemInfoPageSession Session { get; set; } = null!;
     [Parameter] public string? RoleHealthUrl { get; set; }
+
+    private string Describe(IGrouping<RoleHealthStatus, SystemInfoRole> group) =>
+        $"{L[$"Page:Roles:{group.Key}"]} · {group.Count()}";
+
+    private static MoVisualRole Tone(RoleHealthStatus state) => state switch
+    {
+        RoleHealthStatus.Unhealthy => MoVisualRole.Error,
+        RoleHealthStatus.Degraded => MoVisualRole.Warning,
+        RoleHealthStatus.Initializing => MoVisualRole.Info,
+        RoleHealthStatus.Healthy => MoVisualRole.Success,
+        _ => MoVisualRole.Neutral
+    };
 }

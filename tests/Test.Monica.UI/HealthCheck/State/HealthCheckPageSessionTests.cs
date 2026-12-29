@@ -8,6 +8,29 @@ namespace Test.Monica.HealthCheck.UI.State;
 
 public sealed class HealthCheckPageSessionTests
 {
+    [Theory]
+    [InlineData(ResultStatus.Forbidden)]
+    [InlineData(ResultStatus.Unauthorized)]
+    public async Task RefreshAsync_WhenFacadeDeniesAfterPageCheck_ShouldHideEvidenceUntilNextSuccess(ResultStatus status)
+    {
+        var calls = 0;
+        await using var session = CreateSession((_, _) => Task.FromResult(++calls switch
+        {
+            2 => Result.Failure<HealthCheckSnapshot>("Denied", status),
+            3 => Result.Failure<HealthCheckSnapshot>("Unavailable"),
+            _ => Result.Success(CreateSnapshot())
+        }));
+
+        await session.InitializeAsync();
+        session.Snapshot.Should().NotBeNull();
+        (await session.RefreshAsync()).Should().BeFalse();
+        session.IsAccessDenied.Should().BeTrue();
+        (await session.RefreshAsync()).Should().BeFalse();
+        session.IsAccessDenied.Should().BeTrue();
+        (await session.RefreshAsync()).Should().BeTrue();
+        session.IsAccessDenied.Should().BeFalse();
+    }
+
     [Fact]
     public async Task InitializeAsync_ShouldExposeReadinessCountsAndComposableFilters()
     {

@@ -29,14 +29,19 @@
                 <section><h3>@L["Roles:Placement"]</h3><dl>
                     <div><dt>@L["Roles:Role"]</dt><dd>@role.RoleId</dd></div>
                     <div><dt>@L["Roles:Select:domain"]</dt><dd>@role.DomainId</dd></div>
-                    <div><dt>@L["Roles:AssignedApp"]</dt><dd>@role.AssignedAppId</dd></div>
-                    <div><dt>@L["Roles:Workload"]</dt><dd>@role.WorkloadOwner</dd></div>
-                    <div><dt>@L["Roles:Coverage"]</dt><dd>@L["Roles:Observed", role.ObservedCount, role.ResourceCount]</dd></div>
-                </dl></section>
+                    <div><dt>@L["Roles:AssignedApp"]</dt><dd>@role.AssignedAppId <MoCopyButton Value="@role.AssignedAppId" Label="@L["Details:CopyValue"]" /></dd></div>
+                    <div><dt>@L["Roles:Workload"]</dt><dd>@role.WorkloadOwner <MoCopyButton Value="@role.WorkloadOwner" Label="@L["Details:CopyValue"]" /></dd></div>
+                    @if (role.IsActiveOnCurrentHost)
+                    {
+                        <div><dt>@L["Roles:Coverage"]</dt><dd><RoleHealthCoverage Role="@role" /></dd></div>
+                    }
+                </dl>
+                <p>@L[!role.IsActiveOnCurrentHost ? "Roles:RemoteNote" : role.ObservedCount == 0 ? "Roles:UnobservedNote" : "Roles:LocalNote"]</p>
+                </section>
                 @if (role.IsActiveOnCurrentHost)
                 {
                     <section>
-                        <h3>@L["Roles:Probe"]</h3>
+                        <h3>@L["Roles:Attributed"]</h3>
                         @if (Snapshot.LastReadinessProbe is { } probe)
                         {
                             var expired = RoleHealthDisplay.Expired(Snapshot);
@@ -45,7 +50,9 @@
                             <dl>
                                 @foreach (var entry in probe.Entries.Where(check => check.RoleId == role.RoleId))
                                 {
-                                    <div><dt>@entry.Name</dt><dd>@L[$"Status:{entry.Status}"]</dd></div>
+                                    <div><dt>@entry.Name</dt><dd class="mo-vl-status mo-vl-status--pill @RoleHealthDisplay.Color(entry.Status, expired).ToCssClass()">
+                                        <MoIcon Icon="@RoleHealthDisplay.Icon(entry.Status)" Size="13px" />@L[$"Status:{entry.Status}"]
+                                    </dd></div>
                                 }
                             </dl>
                         }
@@ -55,9 +62,10 @@
                 <section><div class="rh-section-head"><h3>@L["Roles:Resources"]</h3><small>@(Snapshot.Resources.GetValueOrDefault(role.RoleId)?.Count ?? 0)</small></div>
                     @if (Snapshot.Resources.TryGetValue(role.RoleId, out var resources))
                     {
+                        <p>@L["Roles:DeclarationsNote"]</p>
                         <ul>@foreach (var resource in resources)
                         {
-                            <li><div class="rh-resource-head"><small>@L[$"Roles:Kinds:{resource.Kind}"]</small><span class="mo-vl-capsule @(resource.Mode == ActivationMode.Disabled ? "mo-vl-role--neutral" : "mo-vl-role--info")">@L["Roles:RegisteredMode", L[$"Roles:Modes:{resource.Mode}"]]</span></div>
+                            <li><div class="rh-resource-head"><small>@L[$"Roles:Kinds:{resource.Kind}"]</small><span class="mo-vl-capsule @(resource.Mode switch { ActivationMode.Automatic => "mo-vl-role--success", ActivationMode.Manual => "mo-vl-role--warning", _ => "mo-vl-role--neutral" })">@L["Roles:RegisteredMode", L[$"Roles:Modes:{resource.Mode}"]]</span></div>
                                 <code>@resource.Key</code></li>
                         }</ul>
                     }
@@ -73,10 +81,13 @@
                     <MoCopyButton AsCommand="true" Value="@ToJson(role)" Label="@L["Design:CopyJson"]" />
                     @if (RoleHealthDisplay.InstanceLink(role, CanViewInstances) is { } instances)
                     {
-                        <a href="@instances" class="mo-button" data-variant="text" data-size="small">@L["Roles:Instances"] <MoIcon Icon="@MoIcons.ArrowRight" /></a>
+                        <a href="@instances" class="mo-button" data-tone="primary" data-variant="filled" data-size="small">@L["Roles:Instances"] <MoIcon Icon="@MoIcons.ArrowRight" /></a>
                     }
                 }
-                <a href="@WorkbenchRoutes.RuntimeHealth.TrimStart('/')" class="mo-button" data-variant="text" data-size="small"><MoIcon Icon="@MoIcons.HeartPulse" />@L["Roles:HostHealth"]</a>
+                @if (CanViewHealth)
+                {
+                    <a href="@WorkbenchRoutes.RuntimeHealth.TrimStart('/')" class="mo-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.HeartPulse" />@L["Roles:HostHealth"]</a>
+                }
             </div>
         </FooterContent>
     </MoSideSheet>
@@ -84,6 +95,8 @@
 
 @code {
     [Parameter, EditorRequired] public RoleHealthDashboardSnapshot Snapshot { get; set; } = default!;
+    /// <summary>Whether the host health workbench is available to this viewer.</summary>
+    [Parameter] public bool CanViewHealth { get; set; }
     [Parameter] public bool CanViewInstances { get; set; }
     [Parameter] public string? RoleId { get; set; }
     private void Close(bool open) { if (!open) Nav.NavigateTo(Nav.GetUriWithQueryParameter("role", (string?)null)); }

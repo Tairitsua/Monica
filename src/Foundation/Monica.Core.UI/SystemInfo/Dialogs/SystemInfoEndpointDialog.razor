@@ -14,7 +14,7 @@
             <dl>
                 <div><dt>@L["Page:Dialogs:Endpoint:ExactAddress"]</dt><dd><SystemInfoCopyValue Value="@Endpoint.Address" Class="is-path" /></dd></div>
                 <div><dt>@L["Page:Dialogs:Endpoint:Transport"]</dt><dd><span class="endpoint-transport">@Transport</span></dd></div>
-                <div><dt>@L["Page:Dialogs:Endpoint:Captured"]</dt><dd>@UiTime.Format(CapturedAtUtc)</dd></div>
+                <div><dt>@L["Page:Dialogs:Endpoint:Captured"]</dt><dd>@UiTime.Format(CapturedAtUtc) · @UiTime.FormatZoneLabel(CapturedAtUtc)</dd></div>
             </dl>
         </div>
     </ChildContent>

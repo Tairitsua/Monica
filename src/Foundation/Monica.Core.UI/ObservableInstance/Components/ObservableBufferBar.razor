@@ -1,5 +1,4 @@
 <span class="oi-buf-track @Role.ToCssClass() @(Tall ? "is-tall" : null)" aria-hidden="true">
-    @if (Evicted > 0) { <span class="oi-buf-evicted"></span> }
     <span class="oi-buf-fill" style="@FormattableString.Invariant($"width:{Fill}%")"></span>
 </span>
 
@@ -9,7 +8,6 @@
     /// <summary>Uses the detail sheet's larger meter when true.</summary>
     [Parameter] public bool Tall { get; set; }
 
-    private long Evicted => Snapshot.Window?.Evicted ?? 0;
     private double Fill => Snapshot.Window is { Capacity: > 0 } window ? 100d * window.Retained / window.Capacity : 0;
-    private MoVisualRole Role => Evicted > 0 ? MoVisualRole.Warning : Fill == 0 ? MoVisualRole.Neutral : MoVisualRole.Info;
+    private MoVisualRole Role => Fill >= 100 ? MoVisualRole.Error : Fill > 0 ? MoVisualRole.Warning : MoVisualRole.Neutral;
 }

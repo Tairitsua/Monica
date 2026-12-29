@@ -2,6 +2,7 @@
 @inject NavigationManager Nav
 
 @{
+    var remote = Snapshot.Host.Roles.Count(role => !role.IsActiveOnCurrentHost);
     var expired = RoleHealthDisplay.Expired(Snapshot);
     var probe = Snapshot.LastReadinessProbe;
     var attributed = probe?.Entries.Where(entry => entry.RoleId is not null).ToLookup(entry => entry.RoleId!, StringComparer.Ordinal);
@@ -13,15 +14,15 @@
             @L["Roles:Registry"]
             <small aria-live="polite">@L["Filters:Results", _rows.Length, _population.Length]</small>
         </h2>
-        @if (Snapshot.Host.Roles.Any(role => !role.IsActiveOnCurrentHost))
+        @if (remote > 0)
         {
-            <label class="rt-toggle"><input type="checkbox" checked="@IncludesRemote" @onchange="ToggleRemote" />@L["Roles:ShowRemote"]</label>
+            <label class="rt-toggle"><input type="checkbox" checked="@IncludesRemote" @onchange="ToggleRemote" />@L["Roles:ShowRemote", remote]</label>
         }
     </header>
     <div class="rt-filters">
         <MoQuerySearch Query="@Search" Label="@L["Roles:Search"]" ClearLabel="@L["Filters:ClearSearch"]" />
         @Select("domain", Domain, _population.Select(role => role.DomainId).Distinct().Order(), value => value, L["Roles:AllDomains"])
-        @Select("status", Status, States, value => L[$"Roles:States:{value}"].Value, L["Roles:Current"])
+        @Select("status", Status, States, value => L[$"Roles:States:{value}"].Value, L["Roles:AllStatuses"])
         @Select("sort", Sort ?? "severity", ["severity", "domain"], value => L[$"Roles:Sorts:{value}"].Value)
         @if (!string.IsNullOrEmpty(Search) || Status is not null || Domain is not null)
         {
@@ -30,7 +31,7 @@
     </div>
     @if (_rows.Length == 0)
     {
-        <MoContentState><h3>@L["Design:NoMatchTitle"]</h3><a href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')">@L["Actions:ClearFilters"]</a></MoContentState>
+        <MoContentState><h3>@L["Roles:NoMatch"]</h3><a href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')">@L["Actions:ClearFilters"]</a></MoContentState>
     }
     else
     {
@@ -51,7 +52,10 @@
                     var selected = string.Equals(Role, role.RoleId, StringComparison.OrdinalIgnoreCase);
                     <tr @key="role.RoleId" class="@(selected ? "is-current" : null)">
                         <td>
-                            <a class="rt-name" href="@inspect" data-mo-preserve-query="q status domain sort inactive" aria-haspopup="dialog">@role.RoleId<MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a>
+                            <div class="hr-name">
+                                <a class="rt-name" href="@inspect" data-mo-preserve-query="q status domain sort inactive" aria-haspopup="dialog">@role.RoleId<MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a>
+                                @if (Drift.Contains(role.RoleId)) { <RoleHealthDrift /> }
+                            </div>
                             <span class="rt-subline">@role.DomainId@(IncludesRemote ? $" · {role.AssignedAppId}" : null)</span>
                         </td>
                         <td data-label="@L["Roles:Current"]">
@@ -60,27 +64,7 @@
                             </span>
                         </td>
                         <td data-label="@L["Roles:Reported"]">
-                            @if (role.ResourceCount > 0)
-                            {
-                                <span class="hr-coverage">
-                                    <span aria-hidden="true">
-                                        @if (role.ResourceCount <= 12)
-                                        {
-                                            @for (var i = 0; i < role.ResourceCount; i++)
-                                            {
-                                                <i class="@(i < role.ObservedCount ? "is-seen" : null)"></i>
-                                            }
-                                        }
-                                        else
-                                        {
-                                            <i class="is-seen" style="@($"flex:{role.ObservedCount}")"></i>
-                                            <i style="@($"flex:{role.ResourceCount - role.ObservedCount}")"></i>
-                                        }
-                                    </span>
-                                    <b>@role.ObservedCount / @role.ResourceCount</b>
-                                </span>
-                            }
-                            else { <span class="rt-sub">@(role.IsActiveOnCurrentHost ? L["Roles:NoneHere"].Value : "—")</span> }
+                            <RoleHealthCoverage Role="@role" />
                         </td>
                         <td data-label="@L["Roles:LastChecks"]">
                             <div class="hr-last">
@@ -117,10 +101,13 @@
             </tbody>
         </table>
     }
+    <footer>@L["Roles:Footnote"]</footer>
 </section>
 
 @code {
     [Parameter, EditorRequired] public RoleHealthDashboardSnapshot Snapshot { get; set; } = default!;
+    /// <summary>Roles with fresh probe passes and current resource issues.</summary>
+    [Parameter] public IReadOnlySet<string> Drift { get; set; } = new HashSet<string>();
     [Parameter] public bool CanViewInstances { get; set; }
     [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
     [SupplyParameterFromQuery] public string? Status { get; set; }

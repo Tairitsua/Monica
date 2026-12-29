@@ -22,6 +22,10 @@
                     <p>@L["Page:Recovery:Interrupted", deployment.Local.Count()]</p>
                 </section>
             }
+            @if (Stale)
+            {
+                <MoSemanticCallout Severity="MoVisualRole.Warning" Compact="true">@L["Page:Dialogs:Restart:Stale"]</MoSemanticCallout>
+            }
             <div class="system-info-restart-dialog__delay">
                 <MoIcon Icon="@MoIcons.Clock" Size="1.25rem" />
                 @L["Page:Dialogs:Restart:DelayNotice", DelaySeconds]
@@ -46,6 +50,8 @@
 
 @code {
     [CascadingParameter] private MoDialogSession Session { get; set; } = null!;
+    /// <summary>Warns when the last attempted refresh failed and the retained evidence is stale.</summary>
+    [Parameter] public bool Stale { get; set; }
     [Parameter] public double DelaySeconds { get; set; }
     [Parameter] public SystemInfoSnapshot? Snapshot { get; set; }
 }

@@ -17,6 +17,25 @@
             </button>
         </div>
     </header>
+    @if (Evidence.Groups.Length > 1)
+    {
+        <div class="oi-groups" role="group" aria-label="@L["Design:AllGroups"]">
+            @foreach (var group in Evidence.Groups.OrderBy(group => group.First().Group ?? "\uffff", StringComparer.OrdinalIgnoreCase))
+            {
+                <button type="button" class="oi-group-pill" @key="group.Key" data-mo-query-key="group" value="@group.Key"
+                        data-mo-toggle data-mo-reset-keys="section" aria-pressed="@Pressed(Query["group"] == group.Key)">
+                    <span>@GroupLabel(group.First())</span>
+                    <span class="oi-dots" aria-hidden="true">
+                        @foreach (var member in group.Take(6))
+                        {
+                            <i class="@member.HealthRole.ToCssClass()"></i>
+                        }
+                    </span>
+                    <b>@group.Count()</b>
+                </button>
+            }
+        </div>
+    }
     <div class="rt-filters">
         <MoQuerySearch Query="@Query["q"]" ResetKeys="section" Label="@L["Design:SearchInstances"]" ClearLabel="@L["Design:ClearSearch"]" />
         <div class="rt-select">
@@ -31,7 +50,7 @@
         </div>
         <button type="button" class="mo-button oi-more" data-variant="outlined" data-size="small"
                 aria-expanded="@Pressed(Advanced)" @onclick="@(() => _expanded = !Advanced)">
-            <MoIcon Icon="@MoIcons.Filter" Size="15px" /> @L["Design:MoreFilters"]
+            <MoIcon Icon="@MoIcons.Filter" Size="15px" /> @L[Advanced ? "Design:FewerFilters" : "Design:MoreFilters"]
         </button>
     </div>
     @if (Advanced)
@@ -74,7 +93,7 @@
             <button type="button" class="rt-facet mo-vl-role--primary" data-mo-reset-keys="health section" aria-pressed="@Pressed(Query["health"] is null)">
                 @L["Design:AllRegistrations"] <b>@_healthBase.Length</b>
             </button>
-            @foreach (var (state, role) in HealthFacets)
+            @foreach (var (state, role) in ResourceEvidence.HealthFacets)
             {
                 <button type="button" class="rt-facet @role.ToCssClass()" aria-pressed="@Pressed(Query["health"] == state.ToString())"
                         data-mo-query-key="health" value="@state" data-mo-toggle data-mo-reset-keys="section">
@@ -127,8 +146,14 @@
                         var inspect = Query.Inspect(item.Snapshot.Identity);
                         <tr @key="item.Snapshot.Identity" class="@(item.Id == Query.Inspector ? "is-current" : null)">
                             <td>
-                                <a class="rt-name" href="@inspect" aria-haspopup="dialog" data-mo-preserve-query="@Preserved">@item.Name</a>
-                                <span class="rt-subline">@(resource.RoleId ?? L["Design:Focus:Host"].Value)@(!Grouped && item.Group is not null ? $" · {item.Group}" : null)</span>
+                                <div class="rt-line">
+                                    <a class="rt-name mo-vl-mono" href="@inspect" aria-haspopup="dialog" data-mo-preserve-query="@Preserved">@item.Name</a>
+                                    @if (resource.Kind == "DataChannel")
+                                    {
+                                        <span class="mo-vl-capsule mo-vl-role--info">@L["Design:Channel"]</span>
+                                    }
+                                </div>
+                                <span class="rt-subline">@(resource.RoleId ?? L["Design:Focus:Host"].Value)@(!Grouped && item.Group is not null ? $" · {item.Group}" : null)@(resource.InstanceKey is { Length: > 0 } key ? $" · {key}" : null)</span>
                             </td>
                             <td data-label="@L["Design:Cols:State"]">
                                 <span class="rt-state @item.HealthRole.ToCssClass()" title="@resource.State">
@@ -146,8 +171,16 @@
                                 @if (item.Snapshot.Window is { } window)
                                 {
                                     <a class="oi-count" href="@Query.Inspect(item.Snapshot.Identity, "exceptions")" aria-haspopup="dialog" data-mo-preserve-query="@Preserved">
-                                        <b>@window.Retained</b><span>@L["Design:TotalCount", window.Total]</span>
-                                        @if (window.Incomplete) { <MoIcon Icon="@MoIcons.Warning" Label="@L["Design:Incomplete"]" Size="14px" /> }
+                                        <span class="oi-counts">
+                                            <b>@window.Retained/@window.Capacity</b>
+                                            <span>@L["Design:TotalCount", window.Total]</span>
+                                            @if (window.Evicted > 0)
+                                            {
+                                                <em class="mo-vl-role--warning">@L["Design:EvictedNote", window.Evicted]</em>
+                                            }
+                                            @if (window.Incomplete) { <MoIcon Icon="@MoIcons.Warning" Label="@L["Design:Incomplete"]" Size="14px" /> }
+                                        </span>
+                                        <ObservableBufferBar Snapshot="item.Snapshot" />
                                     </a>
                                 }
                                 else { <span class="rt-sub">@L["Design:Focus:Disabled"]</span> }

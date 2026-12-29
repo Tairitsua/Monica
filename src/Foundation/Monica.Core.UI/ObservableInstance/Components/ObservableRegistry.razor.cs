@@ -1,9 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
-using Monica.Core.ObservableInstance.Models;
 using Monica.Core.UI.ObservableInstance.Models;
 using Monica.Core.UI.ObservableInstance.Support;
-using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Core.UI.ObservableInstance.Components;
 
@@ -16,12 +14,6 @@ public partial class ObservableRegistry
     private static readonly string Preserved = ResetKeys + " sort grouping role focus span";
     private static readonly string[] EvidenceOptions = ["retainedEx", "evictedEx", "full"];
     private static readonly string[] SortOptions = ["attention", "lastRecorded", "retainedEx", "churn", "name"];
-    private static readonly (RuntimeResourceHealth State, MoVisualRole Role)[] HealthFacets =
-    [
-        (RuntimeResourceHealth.Unhealthy, MoVisualRole.Error), (RuntimeResourceHealth.Degraded, MoVisualRole.Warning),
-        (RuntimeResourceHealth.Initializing, MoVisualRole.Info), (RuntimeResourceHealth.Healthy, MoVisualRole.Success),
-        (RuntimeResourceHealth.Unknown, MoVisualRole.Neutral)
-    ];
     private ResourceEvidence[] _matches = [], _healthBase = [];
     private DateTime? _from, _to;
     private int _page;

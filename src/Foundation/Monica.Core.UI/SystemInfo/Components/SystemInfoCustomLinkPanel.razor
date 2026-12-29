@@ -12,12 +12,12 @@
 
 @if (visibleLinkCount > 0)
 {
-    <section class="system-info-links" aria-labelledby="system-info-links-title">
+    <section class="system-info-links rt-panel" aria-labelledby="system-info-links-title">
         <header class="system-info-links__header">
-            <span class="system-info-links__signal"><MoIcon Size="16px" Icon="@MoIcons.Link" /></span>
+            <span class="system-info-links__signal"><MoIcon Size="16px" Icon="@MoIcons.Key" /></span>
             <div>
-                <h2 id="system-info-links-title">@L["CustomLinks:Title"]</h2>
-                <p>@L["CustomLinks:Description"]</p>
+                <h2 id="system-info-links-title" title="@L["CustomLinks:Description"]">@L["CustomLinks:Title"]</h2>
+                <p class="mo-visually-hidden">@L["CustomLinks:Description"]</p>
             </div>
             <span class="system-info-links__count">@visibleLinkCount</span>
         </header>
@@ -61,7 +61,7 @@
                                         <div @attributes="menu.Root" class="mo-menu system-info-link__access">
                                             <button @attributes="menu.Trigger" type="button" class="mo-button" data-variant="text"
                                                     data-tone="primary" data-size="small" aria-label="@L["CustomLinks:Actions:ShowAccess"]">
-                                                <MoIcon Icon="@MoIcons.Key" /> @L["CustomLinks:Labels:Access"]
+                                                <MoIcon Icon="@MoIcons.Key" Size="14px" />
                                             </button>
                                             <div @attributes="menu.Popup" class="mo-menu-list" popover="manual" tabindex="-1"
                                                  aria-label="@L["CustomLinks:Labels:Access"]">

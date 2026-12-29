@@ -1,32 +1,47 @@
 @using Monica.Core.UI.SystemInfo.Models
 @inject IStringLocalizer<SystemInfoResource> L
+@inject IStringLocalizer<SharedResource> Shared
 
-<MoPageMasthead Icon="@MoIcons.Server" Title="@L["Page:Title"]">
+<MoPageMasthead Icon="@MoIcons.Server" Title="@L["Page:Title"]" Crumb="@($"{Shared["NavBar:Categories:Operations"]} · {Shared["NavBar:Categories:Runtime"]}")">
+    <TitleContent>
+        <span class="si-title">
+            @L["Page:Title"]
+            @if (Snapshot is { } current)
+            {
+                var limited = current.Process.ProcessId is null;
+                var tone = Stopping || Stale ? MoVisualRole.Warning : limited ? MoVisualRole.Info : MoVisualRole.Success;
+                <span class="mo-vl-status mo-vl-status--pill @tone.ToCssClass() @(tone == MoVisualRole.Success ? "mo-vl-status--live" : null)">
+                    <i class="mo-vl-status-dot"></i>
+                    @L[Stopping ? "Page:Status:Stopping" : Stale ? "Page:Status:Stale" : limited ? "Page:Status:Limited" : "Page:Status:Running"]
+                </span>
+            }
+        </span>
+    </TitleContent>
     <Meta>
         @if (Snapshot is { Application: var app })
         {
+            <span class="si-environment">@app.EnvironmentName</span>
+            <span class="si-version" title="@app.Version">@app.Version.Split('+')[0]</span>
             <SystemInfoCopyValue Value="@app.Id" />
-            <span title="@app.Version">@app.Version.Split('+')[0]</span>
-            <span>@app.EnvironmentName</span>
-            @if (app.Name != app.Id) { <span>@app.Name</span> }
+            @if (app.Name != app.Id) { <span class="si-name">@app.Name</span> }
         }
     </Meta>
     <Actions>
         @if (Snapshot is { } snapshot)
         {
             <MoCaptureStamp At="@snapshot.CapturedAtUtc" Stale="@Stale" />
-            <MoCopyButton Value="@Summary(snapshot)" Label="@L["Page:Copy:Summary"]" AsCommand="true">
-                <span class="si-copy-label">@L["Page:Copy:Summary"]</span>
-            </MoCopyButton>
+            <MoCopyButton Value="@Summary(snapshot)" Label="@L["Page:Copy:Summary"]" AsCommand="true">@L["Page:Copy:Summary"]</MoCopyButton>
+            <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@(IsRefreshing || Stopping)" @onclick="RefreshRequested">
+                <MoIcon Icon="@MoIcons.Refresh" Size="15px" /> @L[IsRefreshing ? "Page:Actions:Refreshing" : "Page:Actions:Refresh"]
+            </button>
         }
-        <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@IsRefreshing" @onclick="RefreshRequested">
-            <MoIcon Icon="@MoIcons.Refresh" Size="15px" /> @L["Page:Actions:Refresh"]
-        </button>
     </Actions>
 </MoPageMasthead>
 
 @code {
     [Parameter] public SystemInfoSnapshot? Snapshot { get; set; }
+    /// <summary>Marks an accepted shutdown request and disables further manual captures.</summary>
+    [Parameter] public bool Stopping { get; set; }
     [Parameter] public bool Stale { get; set; }
     [Parameter] public bool IsRefreshing { get; set; }
     [Parameter] public EventCallback RefreshRequested { get; set; }

@@ -300,6 +300,13 @@ public sealed class HealthCheckPageSession : IAsyncDisposable
             }
 
             var result = await _getSnapshotAsync(HealthCheckScope.All, cancellationToken);
+            if (result.Status is ResultStatus.Unauthorized or ResultStatus.Forbidden)
+            {
+                CompleteAccessDenied();
+                await NotifyChangedAsync();
+                return false;
+            }
+
             var succeeded = CompleteRefresh(result);
             await NotifyChangedAsync();
             return succeeded;
@@ -320,7 +327,6 @@ public sealed class HealthCheckPageSession : IAsyncDisposable
                 LoadState = hasSnapshot ? _state.LoadState : HealthCheckPageLoadState.InitialLoading,
                 LoadError = hasSnapshot ? _state.LoadError : null,
                 RefreshError = null,
-                IsAccessDenied = false,
                 IsRefreshing = hasSnapshot
             };
         }

@@ -2,19 +2,25 @@
 @inject IPageAccess Access
 @inject IStringLocalizer<SharedResource> L
 
-@if (_links.Count > 1 || Actions is not null)
+@if (HasPeers || Actions is not null)
 {
     <div class="runtime-links">
-        @if (_links.Count > 1)
+        @if (HasPeers)
         {
             <nav aria-label="@L["Runtime:Navigation"]">
                 @foreach (var link in _links)
                 {
+                    if (!ShowRoles && link.Route == WorkbenchRoutes.RuntimeRoles) continue;
                     var active = Current == link.Route;
+                    var badge = BadgeFor(link.Route);
                     <a href="@RouteFor(link.Route)" aria-current="@(active ? "page" : null)" aria-label="@link.Title" title="@link.Title">
                         <span class="symbol"><MoIcon Icon="@link.Icon" Size="15px" /></span>
                         <span class="long">@link.Title</span>
                         <span class="short">@link.ShortTitle</span>
+                        @if (badge is { } value)
+                        {
+                            <span class="signal" data-tone="@value.Tone" aria-hidden="true">@value.Text</span>
+                        }
                     </a>
                 }
             </nav>
@@ -33,6 +39,23 @@
     /// <summary>Optional page action displayed after the authorized navigation links.</summary>
     [Parameter] public RenderFragment? Actions { get; set; }
 
+    /// <summary>Whether this host has an application model. The role page also requires independent access.</summary>
+    [Parameter] public bool ShowRoles { get; set; } = true;
+
+    /// <summary>Readiness response from the current host check, when available.</summary>
+    [Parameter] public int? HealthStatusCode { get; set; }
+
+    /// <summary>Number of local roles requiring attention in the current capture.</summary>
+    [Parameter] public int? RoleAttention { get; set; }
+
+    /// <summary>Degraded and unhealthy resources in the current role scope.</summary>
+    [Parameter] public int? InstanceAttention { get; set; }
+
+    /// <summary>Retained exceptions in the current authorized window.</summary>
+    [Parameter] public long? RetainedExceptions { get; set; }
+
+    private bool HasPeers => _links.Count(link => ShowRoles || link.Route != WorkbenchRoutes.RuntimeRoles) > 1;
+
     private readonly List<(string Route, string Icon, string Title, string ShortTitle)> _links = [];
 
     protected override async Task OnInitializedAsync()
@@ -49,6 +72,17 @@
         if (await Access.IsRegisteredRouteAuthorizedAsync(route))
             _links.Add((route, icon, title, shortTitle));
     }
+
+    // Navigation must not run checks, capture another workbench or retain a previous scope.
+    private (string Tone, string? Text)? BadgeFor(string route) => route switch
+    {
+        WorkbenchRoutes.RuntimeHealth when HealthStatusCode >= 400 => ("error", HealthStatusCode.ToString()),
+        WorkbenchRoutes.RuntimeHealth when HealthStatusCode == 200 => ("success", null),
+        WorkbenchRoutes.RuntimeRoles when RoleAttention > 0 => ("warning", RoleAttention.ToString()),
+        WorkbenchRoutes.RuntimeInstances when InstanceAttention > 0 => ("warning", InstanceAttention.ToString()),
+        WorkbenchRoutes.RuntimeExceptions when RetainedExceptions > 0 => ("info", RetainedExceptions.ToString()),
+        _ => null
+    };
 
     private string RouteFor(string route) =>
         !string.IsNullOrEmpty(Role) && route is WorkbenchRoutes.RuntimeInstances or WorkbenchRoutes.RuntimeExceptions

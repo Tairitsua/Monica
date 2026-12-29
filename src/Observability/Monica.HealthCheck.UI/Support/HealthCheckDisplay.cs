@@ -43,18 +43,28 @@ public static class HealthCheckDisplay
     {
         var ready = entry.Tags.Contains("ready", StringComparer.OrdinalIgnoreCase);
         var live = entry.Tags.Contains("live", StringComparer.OrdinalIgnoreCase);
-        if (!ready && !live) return (MoVisualRole.Neutral, localizer["Design:AuxiliaryLabel"]);
+        if (!ready && !live)
+        {
+            return entry.Status switch
+            {
+                HealthCheckState.Unhealthy => (MoVisualRole.Error, localizer["Gates:AuxFailed"]),
+                HealthCheckState.Degraded => (MoVisualRole.Warning, localizer["Gates:AuxDegraded"]),
+                _ => (MoVisualRole.Neutral, localizer["Design:AuxiliaryLabel"])
+            };
+        }
         ready &= options.EnableReadinessEndpoint;
         live &= options.EnableLivenessEndpoint;
         if (!ready && !live) return (MoVisualRole.Neutral, localizer["Design:EndpointDisabled"]);
 
-        var gate = ready && live ? localizer["Gates:BothProbes"] :
-            localizer[ready ? "Design:ReadinessLabel" : "Design:LivenessLabel"];
+        var gate = ready && live ? localizer["Gates:BothProbes"].Value :
+            ready ? options.ReadinessPath : options.LivenessPath;
         return entry.Status switch
         {
             HealthCheckState.Unhealthy => (MoVisualRole.Error, localizer["Gates:Blocks", gate]),
             HealthCheckState.Degraded => (MoVisualRole.Warning, localizer["Gates:Degrades", gate]),
-            _ => (ready ? MoVisualRole.Primary : MoVisualRole.Info, gate)
+            _ when ready && live => (MoVisualRole.Info, gate),
+            _ => (ready ? MoVisualRole.Primary : MoVisualRole.Info,
+                localizer[ready ? "Design:ReadinessLabel" : "Design:LivenessLabel"])
         };
     }
 

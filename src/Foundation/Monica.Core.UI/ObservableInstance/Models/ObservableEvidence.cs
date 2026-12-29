@@ -63,6 +63,13 @@ public sealed class ObservableEvidence
 
 internal sealed class ResourceEvidence(ObservableInstanceSnapshot snapshot)
 {
+    internal static readonly (RuntimeResourceHealth State, MoVisualRole Role)[] HealthFacets =
+    [
+        (RuntimeResourceHealth.Unhealthy, MoVisualRole.Error), (RuntimeResourceHealth.Degraded, MoVisualRole.Warning),
+        (RuntimeResourceHealth.Initializing, MoVisualRole.Info), (RuntimeResourceHealth.Healthy, MoVisualRole.Success),
+        (RuntimeResourceHealth.Unknown, MoVisualRole.Neutral)
+    ];
+
     internal ObservableInstanceSnapshot Snapshot { get; } = snapshot;
     internal string Id => Snapshot.Identity.InstanceId;
     internal string Name => Snapshot.Resource.Name;

@@ -14,7 +14,8 @@ To make the workbench the landing page, import `Monica.UI.Routing` and call `mon
 
 ## Interpreting snapshot and role evidence
 
-- Opening the page or refreshing captures a host snapshot. The clock estimates uptime between captures and leaves the working set and other readings unchanged. Select the capture time to see uptime at that instant. Both readings show `HH:mm:ss` and add a day count below the time after each complete 24 hours.
+- Opening the page or refreshing captures a host snapshot. The clock estimates uptime between captures and leaves the working set and other readings unchanged. Select the capture time to see uptime at that instant. Both readings show `HH:mm:ss` and show a day count after each complete 24 hours.
+- The startup and running intervals use independent scales. Select a milestone to compare timestamps. Hatching marks elapsed time after capture and reserves a minimum visible width. Read the cursor value for the exact interval.
 - Startup timing measures the interval from the optional Monica startup marker to `ApplicationStarted`. Use [health checks](../../monica-infra-observability/references/health-checks.md) for readiness. The artifact timestamp records the last file write.
 - The host Clock policy controls displayed timestamps. See `$monica-ui-components` → `references/time-display.md`.
 - With an application model and sensitive access, inspect local assignments and follow authorized links to role health. A confirmed graceful shutdown affects all roles on this process. The external supervisor determines whether it starts again.

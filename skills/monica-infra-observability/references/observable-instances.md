@@ -26,14 +26,14 @@ These are separate channel and hosted worker examples. Use the matching one. `Ch
 
 Both routes require `ObservableInstance.View`. Append `?role=flight` to select an exact role.
 
-- `/runtime/instances` opens instances. Use `?section=registry` for the directory or `?section=registry&grouping=group` for groups. Filters leave the attention queue unchanged. Pair `inspect` (instance ID) with `registration` to reject stale links.
+- `/runtime/instances` opens instances. Use `?section=registry` for the directory or `?section=registry&grouping=group` for groups. Directory filters leave the attention list unchanged. Use `span=60` for a one-hour window instead of the default 15 minutes. The three markers show the last reported progress, exception and heartbeat. A missing marker alone cannot establish a stall. Pair `inspect` (instance ID) with `registration` to reject stale links.
 - `/runtime/exceptions` searches retained entries. Unix milliseconds `from` (inclusive) and `to` (exclusive) filter records while totals cover the scope. `?scope=unassigned` opens the separate window.
 
 ## Inspect and clear
 
 - Use `ObservableInstance.View` to call `CaptureAsync` for passive summaries and `InspectAsync` with the returned `Identity` for details. Request `includeDetails: true` only for a cross-instance search. A stale registration requires a fresh list. A null `Window` means retention is off.
 - `ObservableInstance.ViewUnassigned` protects `GetUnassignedExceptionsAsync` separately. Data channel readers use `DataChannel.View` through the channel facade. Resource IDs are correlation fields, never authorization. The diagnostic stack viewer additionally requires `StackTrace.View`.
-- Agent tools use the same authorized read methods as operators. Clearing is a separate operator operation. `ClearInstanceHistoryAsync` requires `ObservableInstance.ClearHistory` and the inspected registration. The channel workbench uses `DataChannel.Manage` for its clear operation. Both remove the same local evidence. Current state, progress, retries and external logs are unaffected.
+- Agent tools use the same authorized read methods as operators. Clearing is a separate operator operation. `ClearInstanceHistoryAsync` requires `ObservableInstance.ClearHistory` and the inspected registration. The channel workbench uses `DataChannel.Manage` for its clear operation. Both remove the same local evidence. An already open snapshot keeps its captured entries. Reopen the same registration to verify the new retained and cleared counts. Current state, progress, retries and external logs are unaffected.
 - A singleton `IRuntimeResourceSource` may project already materialized resources. Return a safe synchronous snapshot from memory. Do not probe, activate, run diagnostics or query log history. Use stable unique keys and rotate registration IDs on replacement. Keep last completed work separate from heartbeats and accepted deliveries.
 
 ## Coverage and limits

@@ -1,10 +1,25 @@
-.oi-timeline { min-width: 0; }
-.oi-sheet-scope, .oi-empty-inline { font-size: 13px; color: var(--mo-color-text-muted); }
-.oi-entry-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.oi-entry-card { border: 1px solid var(--mo-color-border); border-radius: 10px; padding: 0 12px; min-width: 0; }
-.oi-entry-card.is-pinned { border-color: var(--mo-color-accent); }
-.oi-entry-head { width: 100%; display: flex; align-items: center; gap: 6px 9px; padding: 12px 0; font: 12px var(--mo-font-family-mono); color: var(--mo-color-text-muted); border: 0; cursor: pointer; background: transparent; }
-.oi-entry-head strong { flex: 1; font: 600 13px var(--mo-font-family-body); color: var(--mo-color-text); text-align: start; overflow-wrap: anywhere; }
-.oi-entry-head ::deep .mo-icon:first-child { color: var(--mo-vl-role); }
-.oi-entry-card ::deep .oi-event { padding: 14px 0; border-top: 1px solid var(--mo-color-divider); }
-.oi-entry-head ::deep .mo-icon { flex: none; }
+.oi-timeline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.oi-history-counts, .oi-sequences { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.oi-history-counts { justify-content: space-between; color: var(--mo-color-text-muted); font-size: 12.5px; }
+.oi-history-counts span:first-child { font-family: var(--mo-font-family-mono); color: var(--mo-color-text); }
+.oi-empty-inline { font-size: 13px; color: var(--mo-color-text-muted); }
+.oi-sequences button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border: 1px solid var(--mo-color-divider);
+    border-radius: 7px;
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text);
+    cursor: pointer;
+    font: 12px/1.5 var(--mo-font-family-mono);
+}
+.oi-sequences button:hover { background: var(--mo-color-hover); }
+.oi-sequences button[aria-pressed=true] {
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface));
+    border-color: var(--mo-vl-role);
+    color: color-mix(in srgb, var(--mo-vl-role) 60%, var(--mo-color-text));
+    font-weight: 620;
+}
+.oi-sequences i { width: 6px; height: 6px; border-radius: 50%; background: var(--mo-vl-role); }

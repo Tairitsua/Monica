@@ -6,39 +6,53 @@
 
 <MoDialog FocusSelector=".si-close">
     <TitleContent>
-        <SystemInfoDialogHeading Text="@L["Page:Time:Compare"]" Tone="MoVisualRole.Info" Icon="@MoIcons.Timer" />
+        <SystemInfoDialogHeading Text="@L["Page:Time:Compare"]" Tone="MoVisualRole.Primary" Icon="@MoIcons.Timer" />
     </TitleContent>
     <ChildContent>
-        <div class="si-pair">
+        <div class="si-iv-grid">
             @for (var index = 0; index < 2; index++)
             {
                 var side = index;
                 var point = Selected(side);
-                <label>
-                    @L[side == 0 ? "Page:Time:From" : "Page:Time:To"]
+                <label class="si-iv-field">
+                    <span>@L[side == 0 ? "Page:Time:From" : "Page:Time:To"]</span>
                     <select value="@point.Key" @onchange="args => Pick(side, args.Value?.ToString())">
                         @foreach (var item in _events)
                         {
-                            <option value="@item.Key">@item.Name</option>
+                            <option value="@item.Key">@item.Name (@Time.Format(item.At, "HH:mm:ss.fff"))</option>
                         }
                     </select>
-                    <time>@Time.Format(point.At, "yyyy-MM-dd HH:mm:ss.fff")</time>
+                    <time datetime="@point.At.ToString("O")">@Time.Format(point.At, "yyyy-MM-dd HH:mm:ss.fff zzz")</time>
                 </label>
             }
         </div>
-        <div class="si-diff"><span>@L["Page:Time:Delta"]</span><b>@SystemInfoTiming.Offset(Delta, L)</b></div>
-        @if (_selection is ["begin", "ready"] && Snapshot.Startup is { } startup)
-        {
-            <div class="si-diff"><span>@L["Page:Startup:DurationLabel"]</span><b>@L["Page:Startup:DurationValue", startup.DurationMs]</b></div>
-        }
-        <p>@L["Page:Time:CompareHint"]</p>
-        <div class="si-probe">
-            <label for="si-cursor">@L["Page:Time:Point"] · @Time.FormatZoneLabel(Instant)</label>
+        <div class="si-iv-metrics">
+            <div><span>@L["Page:Time:Delta"]</span><strong>@SystemInfoTiming.Offset(Delta, L)</strong></div>
+            @if (Snapshot.Startup is { } startup && (_selection is ["begin", "ready"] or ["ready", "begin"]))
+            {
+                <div><span>@L["Page:Time:Monotonic"]</span>
+                    <strong title="@L["Page:Startup:DurationValue", startup.DurationMs]">@((startup.DurationMs / 1000d).ToString("N4")) @L["Page:Time:SecondUnit"]</strong>
+                </div>
+            }
+        </div>
+        <div class="si-iv-scrub">
+            <div class="si-iv-scrub-head">
+                <label for="si-cursor">@L["Page:Time:Point"]</label>
+                <output for="si-cursor">@Time.Format(Instant, "yyyy-MM-dd HH:mm:ss.fff") @Time.FormatZoneLabel(Instant)</output>
+            </div>
             <input id="si-cursor" type="range" min="0" max="1000" step="1" @bind="_ratio" @bind:event="oninput"
                    aria-valuetext="@Time.Format(Instant, "yyyy-MM-dd HH:mm:ss.fff")" />
-            <output for="si-cursor">@Time.Format(Instant, "yyyy-MM-dd HH:mm:ss.fff")</output>
-            @if (Instant > Snapshot.CapturedAtUtc) { <p>@L["Page:Time:AfterCapture"]</p> }
+            <div class="si-iv-scrub-meta">
+                <span>@Selected(0).Name</span>
+                <span>@SystemInfoTiming.Offset(Instant - Snapshot.Process.StartedAtUtc, L)</span>
+                <span>@Selected(1).Name</span>
+            </div>
         </div>
+        @if (Instant > Snapshot.CapturedAtUtc)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Compact="true">@L["Page:Time:AfterCapture"]</MoSemanticCallout>
+        }
+        <p>@L["Page:Time:CompareHint"]</p>
     </ChildContent>
     <FooterContent>
         <button type="button" class="mo-button si-close" data-variant="outlined" @onclick="Session.Cancel">@L["Page:Dialogs:Endpoint:Close"]</button>
@@ -60,12 +74,11 @@
     protected override void OnInitialized()
     {
         _events = SystemInfoTiming.Events(Snapshot, L);
-        _events.Add(new("now", L["Page:Time:Estimated"], Now, MoIcons.Clock));
+        _events.Add(new("now", L["Page:Time:Estimated"], Now < Snapshot.CapturedAtUtc ? Snapshot.CapturedAtUtc : Now, MoIcons.Clock));
         _selection = EventKey switch
         {
-            "file" => ["file", "process"],
             "ready" => ["begin", "ready"],
-            "process" => ["process", "sample"],
+            "process" => ["process", "now"],
             _ => ["process", EventKey]
         };
     }

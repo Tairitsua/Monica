@@ -3,8 +3,8 @@
         <span class="system-info-evidence-header__number @Tone" aria-hidden="true">
             @if (Icon is not null) { <MoIcon Icon="@Icon" Size="16px" /> } else { @Number }
         </span>
-        <h2 id="@HeadingId">@Title</h2>
-        <p>@Description</p>
+        <h2 id="@HeadingId" title="@Description">@Title</h2>
+        <p class="mo-visually-hidden">@Description</p>
     </div>
     @if (Count.HasValue)
     {

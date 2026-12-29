@@ -7,15 +7,34 @@
 @using Monica.Core.ApplicationRoles
 @inject IStringLocalizer<SystemInfoResource> L
 
-<section class="system-info-dossier" aria-labelledby="si-facts-title">
-    <header>
-        <h2 id="si-facts-title">@L["Page:Facts:Heading"]</h2>
-        <time datetime="@Snapshot.CapturedAtUtc.ToString("O")">@UiTime.Format(Snapshot.CapturedAtUtc) · @UiTime.FormatZoneLabel(Snapshot.CapturedAtUtc)</time>
+<section class="system-info-dossier rt-panel" aria-labelledby="si-facts-title">
+    <header class="rt-head">
+        <div class="rt-line">
+            <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Layers" Size="16px" /></span>
+            <h2 id="si-facts-title">@L["Page:Facts:Heading"]</h2>
+            <time datetime="@Snapshot.CapturedAtUtc.ToString("O")" title="@UiTime.FormatZoneLabel(Snapshot.CapturedAtUtc)">@UiTime.Format(Snapshot.CapturedAtUtc)</time>
+        </div>
+        <div class="rt-segment" role="group" aria-label="@L["Page:Facts:Heading"]">
+            @foreach (var filter in Sections)
+            {
+                <button type="button" aria-pressed="@(_selected == filter ? "true" : "false")" @onclick="() => _selected = filter">
+                    @L[$"Page:Facts:{filter}"]
+                    @if (filter == Section.Monica && Snapshot.MonicaHost is { } policy &&
+                        (policy.DebugMode.RequiresRestart || policy.ModuleErrorCount > 0))
+                    {
+                        <span class="si-warning"><MoIcon Icon="@MoIcons.Warning" Size="12px" /></span>
+                    }
+                </button>
+            }
+        </div>
     </header>
-    <MoTabs Label="@L["Page:Facts:Heading"]">
-        <MoTab Label="@L["Page:Facts:Host"]">
+    @if (Visible(Section.Host))
+    {
+        <section class="si-doc-group" aria-labelledby="si-host">
+            <h3 class="si-doc-head" id="si-host"><span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Cpu" Size="14px" /></span>@L["Page:Facts:Host"]</h3>
             <dl class="system-info-facts">
                 <EvidenceRow Label="@L["Page:Facts:Name"]" Value="@Snapshot.Application.Name" Monospace="false" />
+                <EvidenceRow Label="@L["Page:Roles:AppId"]"><SystemInfoCopyValue Value="@Snapshot.Application.Id" Class="is-inline" /></EvidenceRow>
                 <EvidenceRow Label="@L["Page:Facts:Version"]"><SystemInfoCopyValue Value="@Snapshot.Application.Version" /></EvidenceRow>
                 <EvidenceRow Label="@L["Page:Facts:Environment"]" Value="@Snapshot.Application.EnvironmentName" />
                 <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
@@ -28,19 +47,6 @@
                 <EvidenceRow Label="@L["Page:Sections:Environment:OperatingSystem"]" Value="@Snapshot.Host.OperatingSystem" Monospace="false" />
                 <EvidenceRow Label="@L["Page:Sections:Environment:OperatingSystemBitness"]" Value="@OperatingSystemBitness" Monospace="false" />
                 <EvidenceRow Label="@L["Page:Sections:Environment:TimeZone"]" Value="@Snapshot.Host.TimeZone.ToDisplayString()" Monospace="false" />
-                <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
-                    @if (Snapshot.Host.CurrentDirectory is { } directory)
-                    {
-                        <EvidenceRow Label="@L["Page:Sections:Environment:WorkingDirectory"]"><SystemInfoCopyValue Value="@directory" Class="is-path" /></EvidenceRow>
-                    }
-                    <EvidenceRow Label="@L["Page:Sections:Environment:ProcessPath"]">
-                        @if (Snapshot.Process.ProcessPath is { Length: > 0 } path) { <SystemInfoCopyValue Value="@path" Class="is-path" /> } else { <span>—</span> }
-                    </EvidenceRow>
-                </MoAuthorize>
-            </dl>
-        </MoTab>
-        <MoTab Label="@L["Page:Facts:Runtime"]">
-            <dl class="system-info-facts">
                 @if (Snapshot.Process.ProcessId is { } pid)
                 {
                     <EvidenceRow Label="@L["Page:Pulse:ProcessId"]" Value="@pid.ToString()" />
@@ -56,9 +62,106 @@
                 </EvidenceRow>
                 <EvidenceRow Label="@L["Page:Sections:Runtime:SystemPageSize"]" Value="@SystemInfoDisplayFormatter.FormatByteCount(Snapshot.Process.PageSizeBytes, CultureInfo.CurrentCulture)" />
                 <EvidenceRow Label="@L["Page:Sections:Runtime:UserInteractive"]" Value="@Interactive" Monospace="false" />
+                <EvidenceRow Label="@L["Page:Time:Monotonic"]" Value="@(Snapshot.Startup is { } startup ? L["Page:Startup:DurationValue", startup.DurationMs].Value : "—")" />
+                <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
+                    @if (Snapshot.Host.CurrentDirectory is { } directory)
+                    {
+                        <EvidenceRow Label="@L["Page:Sections:Environment:WorkingDirectory"]"><SystemInfoCopyValue Value="@directory" Class="is-path" /></EvidenceRow>
+                    }
+                    <EvidenceRow Label="@L["Page:Sections:Environment:ProcessPath"]">
+                        @if (Snapshot.Process.ProcessPath is { Length: > 0 } path) { <SystemInfoCopyValue Value="@path" Class="is-path" /> } else { <span>—</span> }
+                    </EvidenceRow>
+                </MoAuthorize>
             </dl>
-        </MoTab>
-        <MoTab Label="@L["Page:Facts:Artifact"]">
+        </section>
+    }
+    @if (Visible(Section.Monica) && Snapshot.MonicaHost is { } host)
+    {
+        var policy = host.DebugMode;
+        var invalid = policy.CandidateError is not null || policy.CandidateValue is null;
+        var tone = invalid ? MoVisualRole.Error : policy.RequiresRestart ? MoVisualRole.Warning : MoVisualRole.Success;
+        <section class="si-doc-group" aria-labelledby="si-policy">
+            <h3 class="si-doc-head" id="si-policy"><span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Layers" Size="14px" /></span>@L["Page:Facts:Monica"]</h3>
+            <dl class="system-info-facts">
+                <EvidenceRow Label="@L["Page:Policies:Framework"]" Value="@host.FrameworkVersion" />
+                <EvidenceRow Label="@L["Page:Roles:Scope"]" Value="@Display(host.DeploymentScope)" />
+                <EvidenceRow Label="@L["Page:Policies:Architecture"]" Monospace="false" Value="@L[Snapshot.ApplicationModel is null ? "Page:Policies:Standalone" : "Page:Policies:Model"]" />
+                <EvidenceRow Label="@L["Page:Policies:Autonomous"]" Value="@Flag(host.AutonomousWork)" Monospace="false" />
+                <EvidenceRow Label="@L["Page:Policies:Loaded"]">
+                    <span class="@(host.ModuleErrorCount > 0 ? "si-warning" : null)">@L["Page:Policies:Modules", host.ModuleCount, host.ModuleErrorCount]</span>
+                </EvidenceRow>
+            </dl>
+            <div class="si-debug-card @tone.ToCssClass()">
+                <div class="si-debug-head">
+                    <b>@L["Page:Policies:Debug"]</b>
+                    <span class="rt-state is-plain">
+                        <MoIcon Icon="@(invalid ? MoIcons.Error : policy.RequiresRestart ? MoIcons.Warning : MoIcons.Success)" Size="13px" />
+                        @L[invalid ? "Page:Policies:Invalid" : policy.RequiresRestart ? "Page:Policies:Drift" : "Page:Policies:Same"]
+                    </span>
+                </div>
+                <div class="si-debug-grid">
+                    <div>
+                        <span>@L["Page:Policies:Frozen"]</span>
+                        <strong>@Flag(policy.ActualValue)</strong>
+                        <code>@policy.ActualSource</code>
+                    </div>
+                    <div>
+                        <span>@L["Page:Policies:Candidate"]</span>
+                        <strong>@Flag(policy.CandidateValue)</strong>
+                        <code>@Display(policy.CandidateSource)</code>
+                    </div>
+                </div>
+                <p>@L[invalid ? "Page:Policies:InvalidNote" : policy.RequiresRestart ? "Page:Policies:DriftNote" : "Page:Policies:SameNote"] @policy.CandidateError</p>
+            </div>
+        </section>
+    }
+    @if (Visible(Section.Model) && Snapshot.ApplicationModel is { } deployment)
+    {
+        var local = deployment.Local.ToArray();
+        var peers = deployment.Roles.Where(role => role.Status == RoleHealthStatus.Inactive).GroupBy(role => role.AppId).ToArray();
+        <section class="si-doc-group" aria-labelledby="si-model">
+            <h3 class="si-doc-head" id="si-model"><span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" /></span>@L["Page:Facts:Model"]</h3>
+            <dl class="system-info-facts">
+                <EvidenceRow Label="@L["Page:Roles:AppId"]"><SystemInfoCopyValue Value="@deployment.AppId" /></EvidenceRow>
+                <EvidenceRow Label="@L["Page:Roles:Scope"]" Value="@Display(Snapshot.MonicaHost?.DeploymentScope)" />
+                <EvidenceRow Label="@L["Page:Roles:Topology"]" Value="@L["Page:Roles:TopologyValue", deployment.ApplicationCount, deployment.Roles.Length, local.Length]" Monospace="false" />
+                <EvidenceRow Label="@L["Page:Roles:Assigned"]">
+                    @if (local.Length == 0) { <span>—</span> }
+                    @foreach (var role in local)
+                    {
+                        <a class="host-role @role.Status.ToString().ToLowerInvariant()" href="@(RoleHealthUrl is null ? null : $"{RoleHealthUrl}?role={Uri.EscapeDataString(role.Id)}")"
+                           title="@($"{role.DomainId} · {L[$"Page:Roles:{role.Status}"]}")">
+                            <i aria-hidden="true"></i>@role.Id
+                        </a>
+                    }
+                </EvidenceRow>
+            </dl>
+            @if (peers.Any())
+            {
+                <div class="si-peers">
+                    <div class="si-peers-head">
+                        @L["Page:Roles:Peers"]
+                        @if (RoleHealthUrl is not null)
+                        {
+                            <a class="rt-link" href="@($"{RoleHealthUrl}?inactive=1&status=Inactive")">@L["Page:Roles:Inactive"] <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a>
+                        }
+                    </div>
+                    @foreach (var peer in peers)
+                    {
+                        <div class="si-peer-row">
+                            <code class="si-peer-app">@peer.Key</code>
+                            <span class="evidence-chip">@peer.Count()</span>
+                            <span class="rt-sub">@string.Join(" · ", peer.Select(role => role.Id))</span>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    }
+    @if (Visible(Section.Artifact))
+    {
+        <section class="si-doc-group" aria-labelledby="si-artifact">
+            <h3 class="si-doc-head" id="si-artifact"><span class="mo-vl-tile mo-vl-role--third"><MoIcon Icon="@MoIcons.Package" Size="14px" /></span>@L["Page:Facts:Artifact"]</h3>
             <dl class="system-info-facts">
                 <EvidenceRow Label="@L["Page:Sections:Artifact:Product"]" Value="@Display(Snapshot.Artifact.ProductName)" Monospace="false" />
                 <EvidenceRow Label="@L["Page:Sections:Artifact:ProductVersion"]">
@@ -76,58 +179,34 @@
                 <EvidenceRow Label="@L["Page:Sections:Artifact:Company"]" Value="@Display(Snapshot.Artifact.CompanyName)" Monospace="false" />
                 <EvidenceRow Label="@L["Page:Sections:Artifact:Legal"]" Value="@Display(Snapshot.Artifact.LegalCopyright)" Monospace="false" />
             </dl>
-        </MoTab>
-        @if (Snapshot.MonicaHost is { } host)
-        {
-            <MoTab Label="Monica">
-                <dl class="system-info-facts">
-                    <EvidenceRow Label="@L["Page:Policies:Framework"]"><span>@host.FrameworkVersion</span><span class="evidence-chip">@L["Page:Policies:Modules", host.ModuleCount, host.ModuleErrorCount]</span></EvidenceRow>
-                    <EvidenceRow Label="@L["Page:Policies:Architecture"]" Monospace="false" Value="@L[Snapshot.ApplicationModel is null ? "Page:Policies:Standalone" : "Page:Policies:Model"]" />
-                    <EvidenceRow Label="AutonomousWork" Value="@L[host.AutonomousWork ? "Page:Policies:Enabled" : "Page:Policies:Disabled"]" />
-                    <EvidenceRow Label="DebugMode">
-                        <span class="evidence-chip">@L[host.DebugMode.ActualValue ? "Page:Policies:Enabled" : "Page:Policies:Disabled"]</span><span>@host.DebugMode.ActualSource</span>
-                        @if (host.DebugMode.RequiresRestart)
-                        { <small class="evidence-note">@L["Page:Policies:Candidate", host.DebugMode.CandidateValue?.ToString() ?? L["Page:Policies:Invalid"].Value]</small> }
-                    </EvidenceRow>
-                    @if (Snapshot.ApplicationModel is null) { <EvidenceRow Label="@L["Page:Roles:Scope"]" Value="@Display(host.DeploymentScope)" /> }
-                </dl>
-            </MoTab>
-        }
-        @if (Snapshot.ApplicationModel is { } deployment)
-        {
-            var local = deployment.Local.ToArray();
-            var peers = deployment.Roles.Where(role => role.Status == RoleHealthStatus.Inactive).GroupBy(role => role.AppId);
-            <MoTab Label="@L["Page:Facts:Model"]">
-                <dl class="system-info-facts">
-                    <EvidenceRow Label="@L["Page:Roles:AppId"]"><SystemInfoCopyValue Value="@deployment.AppId" /></EvidenceRow>
-                    <EvidenceRow Label="@L["Page:Roles:Scope"]" Value="@Display(Snapshot.MonicaHost?.DeploymentScope)" />
-                    <EvidenceRow Label="@L["Page:Roles:Topology"]" Value="@L["Page:Roles:TopologyValue", deployment.ApplicationCount, deployment.Roles.Length, local.Length]" Monospace="false" />
-                    <EvidenceRow Label="@L["Page:Roles:Assigned"]">
-                        @if (local.Length == 0) { <span>—</span> }
-                        @foreach (var role in local)
-                        {
-                            <a class="host-role @role.Status.ToString().ToLowerInvariant()" href="@(RoleHealthUrl is null ? null : $"{RoleHealthUrl}?role={Uri.EscapeDataString(role.Id)}")"
-                               title="@($"{role.DomainId} · {role.Status}")">
-                                <i aria-hidden="true"></i>@role.Id
-                            </a>
-                        }
-                    </EvidenceRow>
-                    @if (peers.Any())
-                    {
-                        <EvidenceRow Label="@L["Page:Roles:Peers"]">
-                            @foreach (var peer in peers) { <span class="evidence-chip" title="@string.Join(", ", peer.Select(role => role.Id))">@peer.Key · @peer.Count()</span> }
-                            @if (RoleHealthUrl is not null) { <a class="role-summary" href="@($"{RoleHealthUrl}?inactive=1")">@L["Page:Roles:Inactive"]</a> }
-                        </EvidenceRow>
-                    }
-                </dl>
-            </MoTab>
-        }
-    </MoTabs>
+        </section>
+    }
 </section>
 
 @code {
     [Parameter, EditorRequired] public SystemInfoSnapshot Snapshot { get; set; } = null!;
     [Parameter] public string? RoleHealthUrl { get; set; }
+    private enum Section { All, Host, Monica, Model, Artifact }
+    private Section _selected;
+    private IEnumerable<Section> Sections
+    {
+        get
+        {
+            yield return Section.All;
+            yield return Section.Host;
+            if (Snapshot.MonicaHost is not null) yield return Section.Monica;
+            if (Snapshot.ApplicationModel is not null) yield return Section.Model;
+            yield return Section.Artifact;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!Sections.Contains(_selected)) _selected = Section.All;
+    }
+
+    private bool Visible(Section section) => _selected == Section.All || _selected == section;
+    private string Flag(bool? value) => L[value is null ? "Page:Policies:Invalid" : value.Value ? "Page:Policies:Enabled" : "Page:Policies:Disabled"];
     private string Privilege => L[Snapshot.Process.IsPrivileged ? "Page:Sections:Runtime:Values:Privileged" : "Page:Sections:Runtime:Values:NotPrivileged"].Value;
     private string Interactive => L[Snapshot.Process.IsInteractive ? "Page:Sections:Runtime:Values:Interactive" : "Page:Sections:Runtime:Values:NonInteractive"].Value;
     private string OperatingSystemBitness => L[Snapshot.Process.Is64BitOperatingSystem ? "Page:Sections:Environment:Values:System64Bit" : "Page:Sections:Environment:Values:System32Bit"].Value;

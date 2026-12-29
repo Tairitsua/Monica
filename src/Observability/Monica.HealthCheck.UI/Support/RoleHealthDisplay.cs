@@ -42,6 +42,21 @@ internal static class RoleHealthDisplay
     public static bool Expired(RoleHealthDashboardSnapshot snapshot) =>
         snapshot.LastReadinessProbe is { } probe && snapshot.CheckedAt - probe.CheckedAt > TimeSpan.FromMinutes(5);
 
+    public static bool NeedsAttention(RoleHealthEntrySnapshot role) =>
+        role.Status is RoleHealthStatus.Unhealthy or RoleHealthStatus.Degraded;
+
+    // Only compare a reported local issue with a complete set of fresh, attributed passes.
+    public static HashSet<string> ProbeDrift(RoleHealthDashboardSnapshot snapshot)
+    {
+        if (snapshot.LastReadinessProbe is not { } probe || Expired(snapshot)) return [];
+        var passed = probe.Entries.Where(check => check.RoleId is not null)
+            .GroupBy(check => check.RoleId!, StringComparer.Ordinal)
+            .Where(group => group.All(check => check.Status == HealthStatus.Healthy))
+            .Select(group => group.Key);
+        return snapshot.Host.Roles.Where(NeedsAttention).Select(role => role.RoleId)
+            .Intersect(passed, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
+    }
+
     public static string? InstanceLink(RoleHealthEntrySnapshot role, bool authorized) =>
         authorized && role.IsActiveOnCurrentHost && role.ResourceCount > 0
             ? $"{WorkbenchRoutes.RuntimeInstances.TrimStart('/')}?role={Uri.EscapeDataString(role.RoleId)}"

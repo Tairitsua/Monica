@@ -5,6 +5,7 @@
     }
   },
   "Page": {
+    "AccessDenied": "无权查看系统信息。请确认权限后重新打开页面。",
     "Shortcuts": "常用工作台",
     "Roles": {
       "AppId": "应用标识",
@@ -14,11 +15,16 @@
       "Assigned": "本机承载角色",
       "Peers": "其他应用",
       "Inactive": "查看非本机角色",
-      "Summary": "{1} 个角色中，{0} 个已报告状态",
-      "Local": "本机角色",
+      "Summary": "{1} 个本机角色中，{0} 个已报告状态",
+      "Local": "本机承载角色",
       "Unhealthy": "不健康",
       "Degraded": "降级",
-      "All": "全部角色"
+      "All": "查看角色健康",
+      "Healthy": "健康",
+      "Initializing": "初始化中",
+      "Unobserved": "未观测",
+      "Calm": "暂无本机角色报告降级或不健康状态。",
+      "Empty": "当前主机没有分配角色。"
     },
     "Policies": {
       "Framework": "框架",
@@ -28,23 +34,37 @@
       "Model": "应用模型",
       "Enabled": "已启用",
       "Disabled": "已禁用",
-      "Candidate": "部署候选值 · {0}",
-      "Invalid": "无效或不可用"
+      "Candidate": "部署候选值",
+      "Invalid": "无效或不可用",
+      "Debug": "Application:DebugMode 策略",
+      "Frozen": "启动冻结值",
+      "Autonomous": "自主后台任务",
+      "Loaded": "已加载模块",
+      "Same": "已同步",
+      "Drift": "候选值已变化",
+      "SameNote": "当前部署候选值与启动冻结值一致。",
+      "DriftNote": "当前候选值与启动冻结值不同，重启宿主后生效。",
+      "InvalidNote": "无法验证候选配置值，进程继续沿用启动策略。"
     },
     "Recovery": {
-      "Impact": "重启对本实例的影响",
-      "Interrupted": "重启将中断本机全部 {0} 个已分配角色。"
+      "Impact": "关闭影响",
+      "Interrupted": "关闭将中断本机承载的全部 {0} 个角色。"
     },
     "Title": "系统信息",
     "Summary": "查看当前主机的应用身份、运行时与环境信息。",
     "Actions": {
       "Refresh": "刷新快照",
-      "Restart": "重启主机",
-      "Retry": "重试"
+      "Restart": "优雅关闭",
+      "Retry": "重试",
+      "Refreshing": "正在刷新…"
     },
     "Status": {
       "Bound": "已绑定",
-      "Stopping": "已请求停止"
+      "Stopping": "已请求停止",
+      "Running": "运行中",
+      "Stale": "上次采集状态",
+      "Limited": "普通视图",
+      "LimitedNote": "查看主机名、进程 ID、路径、监听地址、Monica 策略和应用模型详情需要 SystemInfo.ViewSensitive 权限。"
     },
     "ServiceIdentity": {
       "ProcessStarted": "进程启动于"
@@ -57,7 +77,8 @@
       "AriaLabel": "服务证据摘要",
       "ProcessUptime": "进程运行时长",
       "WorkingSet": "工作集",
-      "ProcessId": "进程 ID"
+      "ProcessId": "进程 ID",
+      "Redacted": "已脱敏"
     },
     "Sections": {
       "Runtime": {
@@ -119,7 +140,8 @@
         "SupervisorNote": "服务是否再次启动由外部托管器决定。",
         "Fact": "这不是进程内自重启。",
         "Cancel": "取消",
-        "Confirm": "请求关闭"
+        "Confirm": "请求关闭",
+        "Stale": "最近一次刷新失败，以上信息来自上次成功采集的快照。"
       },
       "Endpoint": {
         "Title": "端点证据",
@@ -132,7 +154,7 @@
     "Messages": {
       "RefreshSucceeded": "系统证据已刷新。",
       "RefreshFailed": "刷新系统证据失败: {0}",
-      "RestartFailed": "请求重启服务失败: {0}",
+      "RestartFailed": "请求优雅关闭失败。{0}",
       "RestartRequestedFallback": "已请求优雅关闭，服务很快会停止。"
     },
     "Copy": {
@@ -152,44 +174,61 @@
       "Reference": "时间基准",
       "Captured": "采集时",
       "Estimated": "当前推算",
-      "Resume": "继续推算",
-      "Frozen": "已固定在采集时刻",
-      "Age": "采集后 {0}",
-      "Help": "时钟读法",
-      "HelpIntro": "一圈为 60 秒。进程每运行满 24 小时，时分秒下方的天数就增加一天。",
-      "HelpCaptured": "菱形标记采集时的秒位。选择采集时可暂停计时显示。",
-      "HelpEstimate": "圆点按采集后经过的时间推算秒位。要确认进程仍在运行，请刷新快照。",
+      "Frozen": "已固定在采集时刻（{0}）",
+      "Age": "采集后已过 {0}（仅推算，未重采）",
+      "Help": "时钟与推算说明",
+      "HelpIntro": "主读数显示时、分、秒。每满 24 小时，天数增加一天。跨午夜不会单独增加天数。",
+      "HelpCaptured": "将时钟与时间线固定在快照采集时刻。要确认进程仍在运行，请刷新快照。",
+      "HelpEstimate": "每秒推算当前运行时长。内存、监听地址和角色状态仍为采集时的值。斜纹代表采集后未核实的时段，较短的区间会放大显示。",
       "Runtime": "运行时",
-      "Events": "启动记录",
+      "Events": "关键里程碑",
       "Absolute": "主机时间",
-      "Relative": "相对时间",
-      "Event": "事件",
       "Origin": "相对进程启动",
       "Process": "进程启动",
       "Sample": "快照采集",
       "Written": "制品最后写入",
       "Begin": "应用计时起点",
       "Ready": "主机启动完成",
-      "Compare": "对照时间点",
+      "Compare": "对照时间区间",
       "From": "起点",
       "To": "终点",
       "Delta": "主机时间差",
       "Point": "区间定位",
       "AfterCapture": "该时刻晚于快照，运行状态未经核实。",
       "CompareHint": "拖动滑块或按方向键查看区间内的时刻。启动耗时使用独立计时器测量。",
-      "Lead": "相对进程启动 {0} 开始计时",
-      "Monotonic": "从应用计时起点到 ApplicationStarted，使用单调时钟。",
-      "NoStartup": "未启用启动计时，或主机尚未报告完成。"
+      "Lead": "相对进程启动 {0} 开始单调计时",
+      "Monotonic": "单调启动耗时",
+      "NoStartup": "未启用启动计时，或主机尚未报告完成。",
+      "ShortSeconds": "{0:N2} 秒"
     },
     "Facts": {
       "Heading": "快照证据",
-      "Host": "主机",
-      "Runtime": "进程",
+      "Host": "主机与进程",
       "Artifact": "入口程序集",
       "Model": "应用模型",
       "Name": "应用名称",
       "Environment": "环境",
-      "Version": "应用版本"
+      "Version": "应用版本",
+      "All": "全部证据",
+      "Monica": "Monica 策略"
+    },
+    "Finding": {
+      "Live": "宿主 {0} 运行 {1}。{2} 快照采集于 {3} 前，斜纹标示采集后未核实的时段。",
+      "Captured": "采集时刻 {3}，宿主 {0} 运行 {1}。{2}",
+      "Startup": "应用启动耗时 {0}。",
+      "NoStartup": "未采集应用启动耗时。"
+    },
+    "Line": {
+      "Title": "进程时间线",
+      "Boot": "启动阶段",
+      "Run": "持续运行",
+      "SecondsScale": "秒级刻度",
+      "Artifact": "制品写入",
+      "Verified": "已核实运行",
+      "Unobserved": "采集后未核实",
+      "Capture": "采集",
+      "Now": "推算",
+      "Hint": "悬停或按 ← / → 键查看任意时刻，点击下方里程碑可对比精确时间差。"
     }
   },
   "CustomLinks": {

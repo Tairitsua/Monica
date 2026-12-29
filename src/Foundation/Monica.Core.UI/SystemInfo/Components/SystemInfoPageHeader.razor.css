@@ -1,1 +1,6 @@
-@container page (max-width: 620px) { .si-copy-label { display: none; } }
+.si-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.si-title .mo-vl-status { letter-spacing: normal; font-family: var(--mo-font-family-body); }
+.si-environment, .si-version, .si-name { min-width: 0; overflow-wrap: anywhere; }
+.si-environment { padding: 2px 8px; border: 1px solid var(--rt-line); border-radius: 999px; background: var(--rt-surface); font-size: 12px; }
+.si-version { font-family: var(--rt-mono); }
+.si-name::before { content: "·"; margin-inline-end: 10px; }

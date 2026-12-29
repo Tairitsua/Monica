@@ -1,7 +1,7 @@
 @inject Monica.UI.Shared.Services.MoTimeFormatter Time
 @inject IStringLocalizer<SharedResource> L
 
-<div class="capture" title="@Time.TimeZone.Id">
+<div class="capture" data-stale="@(Stale ? "true" : null)" title="@Time.TimeZone.Id">
     <span>@(Stale ? L["Runtime:LastCapture"] : L["Runtime:Captured"]) · @Time.FormatZoneLabel(At)</span>
     <time datetime="@At.ToString("O")">@Time.Format(At)</time>
 </div>

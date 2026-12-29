@@ -18,6 +18,7 @@ public partial class ObservableExceptions
     private string?[] _filters = [];
     private ExceptionRow[] _levelBase = [], _matches = [];
     private ExceptionRow? _selected;
+    private (string Type, int Count, string? Source)? _frequent;
     private Lane[] _lanes = [];
     private int _page;
     private int _columns = 16;
@@ -57,6 +58,9 @@ public partial class ObservableExceptions
             _to = Query.Bound("to");
             _levelBase = InvalidInterval ? [] : Evidence.Exceptions.Where(Matches).ToArray();
             _matches = _levelBase.Where(row => Query["level"] is not { } level || row.Level == level).ToArray();
+            var frequent = _matches.GroupBy(row => row.Type).MaxBy(group => group.Count());
+            _frequent = frequent is null ? null : (frequent.First().ShortType, frequent.Count(),
+                frequent.GroupBy(row => row.Source).MaxBy(group => group.Count())?.Key?.Name);
         }
 
         var byInstance = !Query.Unassigned && Query["lane"] == "instance";

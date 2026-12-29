@@ -1,0 +1,95 @@
+@inject NavigationManager Nav
+@inject IStringLocalizer<HealthCheckResource> L
+
+@{
+    var issues = Local.Count(RoleHealthDisplay.NeedsAttention);
+    var reporting = Local.Count(role => role.Status != RoleHealthStatus.Unobserved);
+    var value = issues > 0 ? issues : reporting > 0 ? reporting : Local.Length;
+    var label = issues > 0 ? "Roles:Needs" : reporting > 0 ? "Roles:Reporting" : "Roles:Unobserved";
+    var tone = Local.Length > 0 ? RoleHealthDisplay.Color(Local[0].Status) : MoVisualRole.Neutral;
+    var focus = Local.FirstOrDefault(role => role.RoleId == _focus) ?? Local.FirstOrDefault();
+}
+<section class="rh-board-col">
+    <header class="rh-hero-stat">
+        <div class="rh-big-num @tone.ToCssClass()">
+            <strong>@value</strong><span>/ @Local.Length</span>
+        </div>
+        <div class="rh-big-copy">
+            <h2>@L["Roles:Local"]</h2>
+            <p class="rt-sub">@L[label, value] · @L["Roles:Observed", Local.Sum(role => role.ObservedCount), Local.Sum(role => role.ResourceCount)]</p>
+        </div>
+    </header>
+    @if (focus is null)
+    {
+        <MoContentState><h3>@L["Roles:NoneLocal"]</h3></MoContentState>
+    }
+    else
+    {
+        <div class="rh-state-strip" role="group" aria-label="@L["Roles:FilterLocal"]">
+            @foreach (var state in RoleHealthDisplay.LocalStates)
+            {
+                var active = string.Equals(Status, state.ToString(), StringComparison.OrdinalIgnoreCase);
+                var count = Local.Count(role => role.Status == state);
+                <button type="button" class="rh-st-pill @RoleHealthDisplay.Color(state).ToCssClass() @(count == 0 && !active ? "is-zero" : null)"
+                        aria-pressed="@(active ? "true" : "false")" value="@state" data-mo-query-key="status"
+                        data-mo-toggle data-mo-reset-keys="q domain inactive">
+                    <MoIcon Icon="@RoleHealthDisplay.Icon(state)" Size="13px" />
+                    <span>@L[$"Roles:States:{state}"]</span><b>@count</b>
+                </button>
+            }
+        </div>
+
+        <div id="role-health-board" class="rh-domains" role="group" aria-label="@L["Roles:BoardHint"]">
+            @foreach (var domain in Local.GroupBy(role => role.DomainId, StringComparer.Ordinal))
+            {
+                <div class="rh-dom-group" @key="domain.Key">
+                    <span class="rh-dom-lbl">@domain.Key</span>
+                    <div class="rh-dom-tiles">
+                        @foreach (var role in domain)
+                        {
+                            var selected = string.Equals(Role, role.RoleId, StringComparison.OrdinalIgnoreCase);
+                            var dim = Status is not null && !string.Equals(Status, role.Status.ToString(), StringComparison.OrdinalIgnoreCase);
+                            var drift = Drift.Contains(role.RoleId);
+                            var hint = $"{role.RoleId} · {L[$"Roles:States:{role.Status}"]} · {role.ObservedCount}/{role.ResourceCount}";
+                            <a @key="role.RoleId" class="rh-tile @RoleHealthDisplay.Color(role.Status).ToCssClass() @(selected ? "is-selected" : null) @(dim ? "is-dim" : null)"
+                               href="@Nav.GetUriWithQueryParameter("role", role.RoleId)" aria-haspopup="dialog"
+                               data-mo-preserve-query="q status domain sort inactive" data-health-item="@role.RoleId"
+                               title="@hint" aria-label="@(drift ? $"{hint} · {L["Roles:Drift"]}" : hint)"
+                               tabindex="@(role == Local[0] ? 0 : -1)"
+                               @onfocus="@(() => _focus = role.RoleId)" @onmouseenter="@(() => _focus = role.RoleId)">
+                                <span class="rh-tile-top">
+                                    <MoIcon Icon="@RoleHealthDisplay.Icon(role.Status)" Size="14px" />
+                                    <b>@role.RoleId</b>
+                                </span>
+                                <span class="rh-tile-foot">
+                                    <RoleHealthCoverage Role="@role" Compact="true" />
+                                    @if (drift) { <RoleHealthDrift /> }
+                                </span>
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+        <HealthListKeyPolicy ElementId="role-health-board" />
+        <div class="rh-board-foot" aria-live="polite">
+            <code>@focus.RoleId</code>
+            <span>@focus.DomainId</span>
+            <span class="rt-state is-plain @RoleHealthDisplay.Color(focus.Status).ToCssClass()">
+                <MoIcon Icon="@RoleHealthDisplay.Icon(focus.Status)" Size="13px" />@L[$"Roles:States:{focus.Status}"]
+            </span>
+            <span class="rh-board-hint">@L["Roles:BoardHint"]</span>
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>Local roles in worst-first order. Grouping preserves each domain's first occurrence.</summary>
+    [Parameter, EditorRequired] public RoleHealthEntrySnapshot[] Local { get; set; } = [];
+    /// <summary>Roles whose resources disagree with their last passing readiness checks.</summary>
+    [Parameter, EditorRequired] public IReadOnlySet<string> Drift { get; set; } = default!;
+    [SupplyParameterFromQuery] public string? Role { get; set; }
+    [SupplyParameterFromQuery] public string? Status { get; set; }
+
+    private string? _focus;
+}

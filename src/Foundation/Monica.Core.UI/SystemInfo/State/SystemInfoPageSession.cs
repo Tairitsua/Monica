@@ -69,6 +69,8 @@ public sealed class SystemInfoPageSession : IAsyncDisposable
     /// <summary>Gets the state of the initial snapshot request.</summary>
     public SystemInfoPageLoadState LoadState => _state.LoadState;
 
+    internal bool AccessDenied => _state.AccessDenied;
+
     /// <summary>Gets the initial-load failure when no snapshot is available.</summary>
     public string? LoadError => _state.LoadError;
 
@@ -217,9 +219,12 @@ public sealed class SystemInfoPageSession : IAsyncDisposable
             var snapshot = result.Data;
             if (result.IsFailure())
             {
-                var hasSnapshot = _state.Snapshot is not null;
+                var denied = result.Status is ResultStatus.Forbidden or ResultStatus.Unauthorized;
+                var hasSnapshot = !denied && _state.Snapshot is not null;
                 _state = _state with
                 {
+                    Snapshot = hasSnapshot ? _state.Snapshot : null,
+                    AccessDenied = denied,
                     LoadState = hasSnapshot ? SystemInfoPageLoadState.Ready : SystemInfoPageLoadState.Failed,
                     LoadError = hasSnapshot ? null : error.Message,
                     RefreshError = hasSnapshot ? error.Message : null,
@@ -231,6 +236,7 @@ public sealed class SystemInfoPageSession : IAsyncDisposable
             _state = _state with
             {
                 Snapshot = snapshot,
+                AccessDenied = false,
                 LoadState = SystemInfoPageLoadState.Ready,
                 LoadError = null,
                 RefreshError = null,
@@ -316,7 +322,7 @@ public sealed class SystemInfoPageSession : IAsyncDisposable
         string? RefreshError,
         bool IsRefreshing,
         bool RestartRequested,
-        DateTimeOffset NowUtc)
+        DateTimeOffset NowUtc, bool AccessDenied = false)
     {
         internal static PageState Initial(DateTimeOffset nowUtc) => new(
             SystemInfoPageLoadState.InitialLoading,

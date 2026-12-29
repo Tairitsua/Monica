@@ -18,6 +18,8 @@
         </select>
         <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
     </div>
+</div>
+<div class="rt-filters">
     <div class="rt-facets" role="group" aria-label="@L["Design:Cols:Status"]">
         @{ var entries = Session.FacetEntries.ToArray(); }
         <button class="rt-facet mo-vl-role--primary" type="button" aria-pressed="@(Session.StatusFilter is null ? "true" : "false")" data-mo-reset-keys="status">

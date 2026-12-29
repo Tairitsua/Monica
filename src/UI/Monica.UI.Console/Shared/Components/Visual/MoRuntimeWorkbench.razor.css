@@ -14,8 +14,8 @@
     --rt-pad:24px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 17px;
-    padding: 26px 32px 64px;
+    gap: 16px;
+    padding: 26px 32px 56px;
     min-width: 0;
     font-family: var(--mo-font-family-body);
     color: var(--rt-text);
@@ -26,7 +26,7 @@
     --rt-ring:color-mix(in srgb,var(--mo-vl-role) 27%,var(--rt-surface));
     --rt-mark:color-mix(in srgb,var(--mo-vl-role) 84%,var(--rt-text));
 }
-.runtime-workbench ::deep .mo-vl-masthead { align-items: center; --mo-vl-masthead-seal-size: 48px; }
+.runtime-workbench ::deep .mo-vl-masthead { align-items: flex-start; gap: 14px 24px; --mo-vl-masthead-seal-size: 48px; }
 .runtime-workbench ::deep .mo-vl-masthead__identity { gap: 14px; }
 .runtime-workbench ::deep .mo-vl-masthead__copy { gap: 1px; }
 .runtime-workbench ::deep .mo-vl-actions > .mo-button { min-height: 34px; padding: 0 13px; font-size: 13px; }

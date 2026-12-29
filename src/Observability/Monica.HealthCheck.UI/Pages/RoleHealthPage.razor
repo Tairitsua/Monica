@@ -12,9 +12,12 @@
 <MoRuntimeWorkbench>
 @if (!_checked)
 {
-    <span class="mo-spinner" data-tone="primary" role="status" aria-label="@L["Access:Checking"]"></span>
+    <div class="rt-line" role="status">
+        <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
+        <span>@L["Roles:Loading"]</span>
+    </div>
 }
-else if (_failed && !_authorized)
+else if (_failed && _snapshot is null)
 {
     <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["State:LoadFailed"]">
         <button type="button" class="mo-button" disabled="@_busy" @onclick="Refresh">@L["Actions:Retry"]</button>
@@ -26,21 +29,22 @@ else if (!_authorized)
 }
 else
 {
-    <HealthPageHeader Roles="true" Host="@HostName" At="@_snapshot?.CheckedAt" Stale="@_failed"
+    <HealthPageHeader Roles="true" Posture="@Posture" Tone="@Tone" Host="@HostName" At="@_snapshot?.CheckedAt" Stale="@_failed"
                       Paused="@_paused" Busy="@_busy" Interval="@RefreshSeconds"
                       TogglePause="@(() => _paused = !_paused)" Refresh="Refresh" />
-    <MoRuntimeNavigation Current="@WorkbenchRoutes.RuntimeRoles" />
-    @if (_failed) { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L[_snapshot is null ? "State:LoadFailed" : "Roles:Stale"]</div></div> }
+    <MoRuntimeNavigation Current="@WorkbenchRoutes.RuntimeRoles" RoleAttention="@_attention" />
+    @if (_failed) { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Roles:Stale"]</div></div> }
     @if (_snapshot is { } current)
     {
-        <RoleHealthOverview Snapshot="@current" />
-        <RoleHealthRegistry Snapshot="@current" CanViewInstances="@_canViewInstances" />
-        <RoleHealthDrawer Snapshot="@current" RoleId="@Role" CanViewInstances="@_canViewInstances" />
+        <RoleHealthOverview Snapshot="@current" Drift="@_drift" CanViewHealth="@_canViewHealth" />
+        <RoleHealthRegistry Snapshot="@current" Drift="@_drift" CanViewInstances="@_canViewInstances" />
+        <RoleHealthDrawer Snapshot="@current" RoleId="@Role" CanViewInstances="@_canViewInstances" CanViewHealth="@_canViewHealth" />
     }
-    else if (!_failed)
+    else
     {
         <MoSemanticCallout Severity="MoVisualRole.Info" Title="@L["Roles:NoModelTitle"]">
-            @L["Roles:NoModel"] <a class="mo-vl-link" href="@WorkbenchRoutes.RuntimeHealth.TrimStart('/')">@L["Roles:HostHealth"]</a>
+            @L["Roles:NoModel"]
+            @if (_canViewHealth) { <a class="mo-vl-link" href="@WorkbenchRoutes.RuntimeHealth.TrimStart('/')">@L["Roles:HostHealth"]</a> }
         </MoSemanticCallout>
     }
 }
@@ -52,7 +56,18 @@ else
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _poll;
     private RoleHealthDashboardSnapshot? _snapshot;
-    private bool _canViewInstances, _checked, _authorized, _paused, _busy, _failed;
+    private bool _canViewInstances, _canViewHealth, _checked, _authorized, _paused, _busy, _failed;
+    private HashSet<string> _drift = [];
+    private int? _attention;
+    private MoVisualRole Tone => _snapshot is null ? MoVisualRole.Neutral :
+        RoleHealthDisplay.Color(_snapshot.Host.Roles.Select(role => role.Status).DefaultIfEmpty().Max());
+    private string? Posture => _snapshot is null ? null : _attention > 0 ? L["Roles:Needs", _attention.Value].Value :
+        L[Tone switch
+        {
+            MoVisualRole.Success => "Roles:LocalHealthy",
+            MoVisualRole.Info => "Roles:LocalInitializing",
+            _ => "Roles:LocalUnknown"
+        }].Value;
     private string HostName => $"{_snapshot?.Host.AppId} · {Environment.MachineName}";
 
     protected override Task OnInitializedAsync() => Refresh();
@@ -72,6 +87,7 @@ else
                 return;
             }
 
+            _canViewHealth = await PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.RuntimeHealth, _lifetime.Token);
             _canViewInstances = await PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.RuntimeInstances, _lifetime.Token);
             var result = await Facade.GetSnapshotAsync();
             if (_lifetime.IsCancellationRequested) return;
@@ -83,6 +99,8 @@ else
             }
 
             _snapshot = result.Data;
+            _attention = _snapshot?.Host.Roles.Count(RoleHealthDisplay.NeedsAttention);
+            _drift = _snapshot is null ? [] : RoleHealthDisplay.ProbeDrift(_snapshot);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception error)

@@ -31,7 +31,11 @@
     "Ungrouped": "Ungrouped",
     "NoType": "Type not supplied",
     "Facts": {
-      "RetainedEx": "Retained exceptions"
+      "RetainedEx": "Retained exceptions",
+      "Health": "Health distribution",
+      "Longest": "Longest wait for progress",
+      "Loss": "Evicted and cleared",
+      "Breakdown": "{0} evicted · {1} cleared / {2} total"
     },
     "RegistryTitle": "Instance directory",
     "AllGroups": "All groups",
@@ -69,7 +73,7 @@
     "Cols": {
       "Identity": "Instance",
       "State": "Health",
-      "Exceptions": "Retained",
+      "Exceptions": "Exception buffer",
       "Actions": "Inspect",
       "Progress": "Last progress",
       "Heartbeat": "Last heartbeat"
@@ -78,7 +82,7 @@
     "NoMatchesBody": "Adjust the active filters or refresh the registry.",
     "EvictedNote": "{0} evicted",
     "ClearHistory": "Clear history",
-    "ExStripTitle": "Exception distribution",
+    "ExStripTitle": "Exception occurrence lanes",
     "ExLaneModeLabel": "Group lanes by",
     "ExLaneModes": {
       "Type": "By type",
@@ -101,7 +105,7 @@
       "Timeline": "Retained exceptions"
     },
     "SheetMetaTitle": "Identity & scope",
-    "SheetValueTitle": "Current state and progress",
+    "SheetValueTitle": "State and signals",
     "SheetBufferTitle": "Retention & lifetime totals",
     "SheetMeta": {
       "Id": "Instance ID",
@@ -119,7 +123,9 @@
       "Role": "Role",
       "Progress": "Last confirmed progress",
       "Completed": "Completed",
-      "Heartbeat": "Last heartbeat"
+      "Heartbeat": "Last heartbeat",
+      "State": "Owner state",
+      "Kind": "Resource kind"
     },
     "NoHistoryInSheet": "No exceptions remain in this window.",
     "EvictedInSheetNote": "Capacity limits evicted {0} events during this registration.",
@@ -157,7 +163,7 @@
     "UnassignedNote": "Logs without a reliable instance ID are retained separately and excluded from instance totals.",
     "Denied": "You do not have access to these records",
     "ScopedCount": "{0} instances",
-    "AllRoles": "All roles",
+    "AllRoles": "Clear role filter",
     "NoRoleInstances": "No running instances for this role",
     "InspectNamed": "Inspect {0}",
     "TotalCount": "{0} total",
@@ -167,12 +173,12 @@
       "Clear": "No instances report degraded or unhealthy status",
       "Unknown": "{0} instances have not reported health.",
       "Note": "Health, progress and heartbeats are reported independently.",
-      "Title": "Needs attention",
+      "Title": "Instances needing attention",
       "Host": "Host",
       "Since": "Since last progress",
-      "Signals": "Latest reports at capture",
+      "Signals": "Signals across instances",
       "Progress": "Progress",
-      "Exception": "Exception",
+      "Exception": "Last exception",
       "Heartbeat": "Heartbeat",
       "NoProgress": "No progress report",
       "NoError": "None observed",
@@ -184,11 +190,15 @@
       "Quarter": "15 min",
       "Hour": "1 hour",
       "Retained": "{0} retained",
-      "Inspect": "Inspect instance",
+      "Inspect": "Open snapshot",
       "Days": "d",
       "Hours": "h",
       "Minutes": "m",
-      "Seconds": "s"
+      "Seconds": "s",
+      "Population": "{0} of {1} report degraded or unhealthy status",
+      "Finding": "{0} last reported progress {1} ago and a heartbeat {2} ago.",
+      "History": "Its buffer holds {0} exceptions and has evicted {1}.",
+      "Alignment": "Latest reports on a shared clock. Select a row to inspect the timestamps."
     },
     "Events": {
       "AllRetained": "All retained",
@@ -200,19 +210,33 @@
       "Unavailable": "The selected record is outside the current filters or retention window. Select another record.",
       "Legend": "Counts show retained records per interval. Color reflects the highest severity. Select again to cycle, or drag across empty space to narrow the time range.",
       "List": "Retained records",
-      "TimeFilter": "Choose time range",
+      "TimeFilter": "Custom range",
       "Recent": "Last {0} min",
       "From": "From (inclusive)",
       "To": "To (exclusive)",
       "SearchSafe": "Search types, messages or IDs",
       "Partial": "The total includes {0} partially captured records.",
-      "Open": "Open record",
+      "Open": "Inspect snapshot",
       "Back": "Back to records",
       "Hidden": "Stack traces require additional permission.",
-      "Fields": "Correlation fields",
+      "Fields": "Correlation and log metadata",
       "Category": "Category",
       "Template": "Message template",
-      "Type": "Exception type"
-    }
+      "Type": "Exception type",
+      "ScopeRetained": "Retained before filters",
+      "Observed": "Observed total",
+      "Retained": "Retained",
+      "Cleared": "Cleared",
+      "Finding": "The most frequent type in these results is {0} (count {1}). Its top source is {2}."
+    },
+    "Crumb": "Operations · Runtime diagnostics",
+    "RetentionOff": "Retention off",
+    "Manual": "Manual capture",
+    "Attention": "Needs attention ({0})",
+    "RoleHealth": "Role health",
+    "FewerFilters": "Fewer filters",
+    "Channel": "Channel",
+    "Related": "Related workbenches",
+    "ClearStale": "Refresh the registry before clearing retained history."
   }
 }

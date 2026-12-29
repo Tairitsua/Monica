@@ -123,6 +123,10 @@
                                     </div>
                                 }
                             </dl>
+                            @if (redacted > 0)
+                            {
+                                <p class="hc-err-note"><MoIcon Icon="@MoIcons.Lock" Size="13px" /> @L["Design:Inspector:RedactedHint"]</p>
+                            }
                         }
                     </section>
                 }

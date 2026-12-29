@@ -2,6 +2,7 @@
 @using Microsoft.Extensions.Logging
 @using Monica.Core.Results
 @inject RoleHealthFacade Roles
+@inject Microsoft.Extensions.Options.IOptions<Monica.Modules.ModuleHealthCheckOption> Options
 @inject ILogger<HealthCheckPage> Logger
 @attribute [Route(WorkbenchRoutes.RuntimeHealth)]
 @implements IAsyncDisposable
@@ -29,15 +30,16 @@
     }
     else if (_session is { } session)
     {
-        <HealthPageHeader Host="@session.HostName" At="@session.Snapshot?.CheckedAt" Stale="@(session.RefreshError is not null)"
+        <HealthPageHeader Posture="@Posture" Tone="@Tone" Host="@session.HostName" At="@session.Snapshot?.CheckedAt" Stale="@(session.RefreshError is not null)"
                           Paused="@session.Paused" Busy="@session.IsRefreshing" Interval="@session.RefreshIntervalSeconds"
                           TogglePause="@(() => session.SetPausedAsync(!session.Paused))" Refresh="@(() => RefreshAsync(session))" />
-        <MoRuntimeNavigation Current="@WorkbenchRoutes.RuntimeHealth" />
+        <MoRuntimeNavigation Current="@WorkbenchRoutes.RuntimeHealth" ShowRoles="@(_roleAttention is not null)"
+                             HealthStatusCode="@_map?.Code" RoleAttention="@_roleAttention" />
 
-        @if (session.RefreshError is { } refreshError)
+        @if (session.RefreshError is not null)
         {
             <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>
-                @L["State:RefreshFailed", refreshError]
+                @L["State:RefreshFailed"]
             </div></div>
         }
 
@@ -54,17 +56,19 @@
                 <div class="health-page-state" role="alert">
                     <MoIcon Icon="@MoIcons.CloudOff" Size="2.25rem" Style="color:var(--mo-color-error);" />
                     <h6 class="mo-text">@L["State:LoadFailed"]</h6>
-                    <p class="mo-text" data-tone="secondary">@session.LoadError</p>
+                    <p class="mo-text" data-tone="secondary">@L["State:RetryHint"]</p>
                     <button type="button" class="mo-button" data-tone="primary" data-variant="outlined" @onclick="@(() => RefreshAsync(session))"><MoIcon Icon="@MoIcons.Refresh" />
                         @L["Actions:Retry"]
                     </button>
                 </div>
                 break;
             case HealthCheckPageLoadState.Ready when session.Snapshot is not null:
-                <HealthCheckOverview Session="@session" Probe="@_probe" />
+                <CascadingValue Value="@_map">
+                    <HealthCheckOverview Session="@session" Probe="@_probe" />
+                </CascadingValue>
                 @if (session.Snapshot.Entries.Count > 0)
                 {
-                    <HealthCheckEntryTable Session="@session" EntryName="@Entry" />
+                    <HealthCheckEntryTable Session="@session" EntryName="@Entry" Probe="@_probe" />
                 }
                 break;
         }
@@ -86,6 +90,12 @@
     private HealthCheckPageSession? _session;
     private HealthCheckSnapshot? _readFor;
     private ReadinessProbeSnapshot? _probe;
+    private HealthProbeMap? _map;
+    private int? _roleAttention;
+    private MoVisualRole Tone => _map?.Verdict.State is { } state ? HealthCheckDisplay.Role(state) : MoVisualRole.Neutral;
+    private string? Posture => _map is { ByDuration.Length: > 0 } map
+        ? map.Code is { } code ? $"{L[map.Verdict.Key]} · HTTP {code}" : L[map.Verdict.Key].Value
+        : null;
     private bool _accessChecked;
     private bool _isAuthorized;
     private bool _disposed;
@@ -128,7 +138,9 @@
         if (!ReferenceEquals(snapshot, _readFor))
         {
             _readFor = snapshot;
+            _map = snapshot is null ? null : new HealthProbeMap(snapshot, Options.Value);
             _probe = null;
+            _roleAttention = null;
             if (snapshot is not null) await ReadAttributionAsync();
         }
         if (!_disposed) StateHasChanged();
@@ -141,8 +153,9 @@
         {
             if (!await PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.RuntimeRoles, _lifetimeCancellation.Token)) return;
             var result = await Roles.GetSnapshotAsync();
-            if (!_disposed && !result.IsFailure() && result.Data is { } roles && !RoleHealthDisplay.Expired(roles))
-                _probe = roles.LastReadinessProbe;
+            if (_disposed || result.IsFailure() || result.Data is not { } roles) return;
+            _roleAttention = roles.Host.Roles.Count(RoleHealthDisplay.NeedsAttention);
+            if (!RoleHealthDisplay.Expired(roles)) _probe = roles.LastReadinessProbe;
         }
         catch (OperationCanceledException) when (_disposed) { }
         catch (Exception error)

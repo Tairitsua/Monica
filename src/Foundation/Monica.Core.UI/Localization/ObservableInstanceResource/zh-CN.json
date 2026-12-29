@@ -31,7 +31,11 @@
     "Ungrouped": "未分组",
     "NoType": "未提供类型",
     "Facts": {
-      "RetainedEx": "留存异常"
+      "RetainedEx": "留存异常",
+      "Health": "健康分布",
+      "Longest": "最久未推进进度",
+      "Loss": "容量淘汰与清除",
+      "Breakdown": "{0} 淘汰 · {1} 清除 / 累计 {2}"
     },
     "RegistryTitle": "实例清单",
     "AllGroups": "全部分组",
@@ -69,7 +73,7 @@
     "Cols": {
       "Identity": "实例",
       "State": "当前健康",
-      "Exceptions": "留存异常",
+      "Exceptions": "异常缓冲区",
       "Actions": "查看",
       "Progress": "上次业务进度",
       "Heartbeat": "最近心跳"
@@ -78,7 +82,7 @@
     "NoMatchesBody": "当前筛选条件下无匹配项。请放宽筛选条件或刷新注册表。",
     "EvictedNote": "已淘汰 {0} 条",
     "ClearHistory": "清除历史",
-    "ExStripTitle": "异常分布",
+    "ExStripTitle": "异常发生时间分布",
     "ExLaneModeLabel": "分道维度",
     "ExLaneModes": {
       "Type": "按类型",
@@ -101,7 +105,7 @@
       "Timeline": "留存异常"
     },
     "SheetMetaTitle": "注册身份与作用域",
-    "SheetValueTitle": "当前状态与进度",
+    "SheetValueTitle": "当前状态与信号",
     "SheetBufferTitle": "缓冲区与累计计数",
     "SheetMeta": {
       "Id": "实例 ID",
@@ -119,7 +123,9 @@
       "Role": "所属角色",
       "Progress": "最近有效进度",
       "Completed": "已完成",
-      "Heartbeat": "最近心跳"
+      "Heartbeat": "最近心跳",
+      "State": "资源状态",
+      "Kind": "资源种类"
     },
     "NoHistoryInSheet": "当前留存范围内没有异常记录。",
     "EvictedInSheetNote": "本次注册已有 {0} 条异常因容量限制被淘汰。",
@@ -157,7 +163,7 @@
     "UnassignedNote": "这些日志缺少可靠的实例标识，独立留存，不计入实例统计。",
     "Denied": "无权查看这组记录",
     "ScopedCount": "共 {0} 个实例",
-    "AllRoles": "全部角色",
+    "AllRoles": "清除角色筛选",
     "NoRoleInstances": "此角色当前没有运行实例",
     "InspectNamed": "查看 {0} 的详情",
     "TotalCount": "累计异常 {0}",
@@ -167,13 +173,13 @@
       "Clear": "当前没有降级或不健康的实例",
       "Unknown": "{0} 个实例尚未报告健康状态。",
       "Note": "健康状态来自各实例的报告，业务进度和心跳单独记录。",
-      "Title": "需关注的实例",
+      "Title": "需关注的运行实例",
       "Host": "主机",
       "Since": "距上次业务进度",
-      "Signals": "截至采集时的最近一次报告",
+      "Signals": "关注实例三信号同步对齐",
       "Progress": "业务进度",
-      "Exception": "异常",
-      "Heartbeat": "心跳",
+      "Exception": "最近异常",
+      "Heartbeat": "最近心跳",
       "NoProgress": "未报告进度",
       "NoError": "未观测到异常",
       "NoBeat": "未报告心跳",
@@ -184,11 +190,15 @@
       "Quarter": "15 分钟",
       "Hour": "1 小时",
       "Retained": "留存 {0} 条",
-      "Inspect": "查看此实例",
+      "Inspect": "打开实例快照",
       "Days": "天",
       "Hours": "时",
       "Minutes": "分",
-      "Seconds": "秒"
+      "Seconds": "秒",
+      "Population": "{1} 个实例中有 {0} 个报告降级或不健康",
+      "Finding": "{0} 上次报告业务进度是在 {1}前，最近一次心跳是在 {2}前。",
+      "History": "该实例留存 {0} 条异常，另有 {1} 条因容量限制被淘汰。",
+      "Alignment": "在同一时间轴上对齐各实例最近一次报告，选择实例查看具体时间。"
     },
     "Events": {
       "AllRetained": "全部留存",
@@ -200,19 +210,33 @@
       "Unavailable": "所选记录已不在当前留存或筛选范围内，请重新选择。",
       "Legend": "数字表示时段内留存的记录数，颜色表示最高级别。重复选择可轮换查看，拖动空白处可缩小时间范围。",
       "List": "留存记录",
-      "TimeFilter": "选择时间范围",
+      "TimeFilter": "自定义时段",
       "Recent": "近 {0} 分钟",
       "From": "起始时间（含）",
       "To": "结束时间（不含）",
       "SearchSafe": "搜索异常、消息或标识",
       "Partial": "累计有 {0} 条记录详情不完整，已计入总数。",
-      "Open": "打开记录",
+      "Open": "查看快照",
       "Back": "返回留存记录",
       "Hidden": "无权查看堆栈。",
-      "Fields": "关联字段",
+      "Fields": "关联字段与日志元数据",
       "Category": "日志类别",
       "Template": "消息模板",
-      "Type": "异常类型"
-    }
+      "Type": "异常类型",
+      "ScopeRetained": "筛选前留存异常",
+      "Observed": "累计异常",
+      "Retained": "留存",
+      "Cleared": "手动清除",
+      "Finding": "匹配记录中最常见的异常为 {0}（共 {1} 条），该类型记录最多的来源是 {2}。"
+    },
+    "Crumb": "运维 · 运行诊断",
+    "RetentionOff": "未启用异常留存",
+    "Manual": "手动快照",
+    "Attention": "{0} 个实例需关注",
+    "RoleHealth": "角色健康",
+    "FewerFilters": "收起筛选",
+    "Channel": "通道",
+    "Related": "相关工作台",
+    "ClearStale": "请先刷新实例清单，再清除留存历史。"
   }
 }

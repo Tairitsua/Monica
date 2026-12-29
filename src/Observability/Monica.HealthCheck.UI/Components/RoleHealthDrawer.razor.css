@@ -19,7 +19,10 @@
 .rh-section-head,.rh-resource-head { justify-content:space-between; }
 .rh-sheet-body dl > div + div { border-top:1px solid var(--mo-color-divider); }
 .rh-sheet-body dt { flex:1; }
-.rh-sheet-body dd { max-width:64%; }
+.rh-sheet-body dd { max-width:64%; margin:0; }
+.rh-sheet-body p { line-height:1.55; font-size:12.5px; color:var(--mo-color-text-muted); margin:8px 0; }
+.rh-sheet-body li { background:var(--mo-color-surface-muted); }
+.rh-sheet-head > div { min-width:0; }
 .rh-sheet-body li { gap:6px; border-radius:8px; padding:10px 12px; }
 .rh-sheet-body li code { font-weight:600; }
 .rh-footer { width:100%; justify-content:space-between; flex-wrap:wrap; gap:8px; }

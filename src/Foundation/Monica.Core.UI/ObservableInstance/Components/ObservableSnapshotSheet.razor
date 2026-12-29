@@ -8,11 +8,12 @@
 @inject MoTimeFormatter Time
 
 <MoSideSheet Open="true" OpenChanged="Close" Width="620px" Compact="true" CloseLabel="@L["Design:Close"]"
-             ActiveTabIndex="@(Query.Timeline == "current" ? 0 : 1)" ActiveTabIndexChanged="ChangeTab"
-             TabPanels="@(_frozen is null ? null : Tabs)">
+             InsetHeader="true" WrapTabs="true" TonalTabs="true" FocusCloseOnOpen="true"
+             ActiveTabIndex="@(Query.Timeline == "current" || _frozen?.Snapshot.Window is null ? 0 : 1)" ActiveTabIndexChanged="ChangeTab"
+             TabPanels="@(_frozen is null ? null : Tabs)" FooterContent="@(_frozen is null ? null : Actions)">
     <TitleContent>
         <div class="oi-sheet-head">
-            <span class="mo-vl-tile @((_frozen?.HealthRole ?? MoVisualRole.Neutral).ToCssClass())"><MoIcon Icon="@MoIcons.Package" Size="16px" /></span>
+            <span class="mo-vl-tile @((_frozen?.HealthRole ?? MoVisualRole.Neutral).ToCssClass())"><MoIcon Icon="@MoIcons.Pulse" Size="16px" /></span>
             <div class="oi-sheet-id">
                 <p>@L["Design:SheetEyebrow"]</p>
                 <h2>@(_frozen?.Name ?? L["Design:SheetUnknownTitle"].Value)</h2>
@@ -35,6 +36,7 @@
             <div class="oi-sheet-frozen">
                 <MoIcon Icon="@MoIcons.Lock" Size="13px" />
                 <span>@L["Design:SheetFrozenNote", Time.Format(item.Snapshot.CapturedAt), generation[..Math.Min(12, generation.Length)]]</span>
+                <MoCopyButton Value="@generation" Label="@L["Design:CopyField", L["Design:SheetMeta:RegId"]]" />
             </div>
         }
     </HeaderContent>
@@ -62,13 +64,18 @@
     [Parameter] public EventCallback Closed { get; set; }
     /// <summary>Requests history clear targeted at the frozen registration identity.</summary>
     [Parameter] public EventCallback<ObservableInstanceSnapshot> Clear { get; set; }
-    /// <summary>Disables maintenance while a command is in progress.</summary>
+    /// <summary>Disables maintenance during a command.</summary>
     [Parameter] public bool Busy { get; set; }
+    /// <summary>When the last refresh failed, the sheet remains inspectable but cannot clear history.</summary>
+    [Parameter] public bool Stale { get; set; }
+
+    /// <summary>Whether the host permits the current viewer to open role health.</summary>
+    [Parameter] public bool CanViewRoles { get; set; }
 
     private ResourceEvidence? _frozen;
     private bool _retired;
     private bool _canViewStacks;
-    private bool CanClear => !Busy && _frozen?.Retained > 0 && Snapshot?.Window?.Retained > 0
+    private bool CanClear => !Busy && !Stale && _frozen?.Retained > 0 && Snapshot?.Window?.Retained > 0
         && Snapshot.Identity == _frozen.Snapshot.Identity;
     private ElementReference _clearButton;
     protected override async Task OnInitializedAsync()
@@ -109,40 +116,52 @@
     private RenderFragment Tabs => @<text>
         <MoTab Label="@L["Design:SheetTabs:Current"]">
             <div class="oi-sheet-panel">
-                @Actions
                 @Current
             </div>
         </MoTab>
-        <MoTab Label="@L["Design:SheetTabs:Timeline"]">
-            <LabelContent>
-                <span class="oi-tab-label">@L["Design:SheetTabs:Timeline"]
-                    <span class="oi-tab-count">@_frozen!.Retained</span>
-
-                </span>
-            </LabelContent>
-            <ChildContent>
-                <div class="oi-sheet-panel">
-                    @Actions
-                    <ObservableTimeline Snapshot="_frozen!.Snapshot" Query="Query" CanViewStacks="_canViewStacks" />
-                </div>
-            </ChildContent>
-        </MoTab>
+        @if (_frozen is { Snapshot.Window: not null } frozen)
+        {
+            <MoTab Label="@L["Design:SheetTabs:Timeline"]">
+                <LabelContent>
+                    <span class="oi-tab-label">@L["Design:SheetTabs:Timeline"]
+                        <span class="oi-tab-count">@frozen.Retained</span>
+                    </span>
+                </LabelContent>
+                <ChildContent>
+                    <ObservableTimeline Snapshot="frozen.Snapshot" Query="Query" CanViewStacks="_canViewStacks" />
+                </ChildContent>
+            </MoTab>
+        }
     </text>;
 
     private RenderFragment Actions => @<div class="oi-sheet-actions">
-        @if (_frozen!.Retained > 0)
+        @{ var frozen = _frozen!; }
+        @if (frozen.Retained > 0)
         {
-            <a class="mo-button" data-size="small" data-variant="outlined"
-               href="@Query.Exceptions(InstanceId)">
-                <MoIcon Icon="@MoIcons.Error" /> @L["Design:OpenInExceptions"]
+            <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
+                @if (Stale)
+                {
+                    <span class="oi-stale" role="status">@L["Design:ClearStale"]</span>
+                }
+                <button type="button" class="mo-vl-soft-action mo-vl-role--error oi-clear" @ref="_clearButton"
+                        aria-disabled="@(CanClear ? "false" : "true")" @onclick="ClearSelectionAsync">
+                    <MoIcon Icon="@MoIcons.Delete" Size="14px" />@L["Design:ClearHistory"]
+                </button>
+            </MoAuthorize>
+        }
+        @if (CanViewRoles && frozen.Snapshot.Resource.RoleId is { } role)
+        {
+            <a class="mo-button" data-size="small" data-variant="text"
+               href="@ObservableViewQuery.Link(Navigation, WorkbenchRoutes.RuntimeRoles, ("role", role))">
+                @L["Design:RoleHealth"] <MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" />
             </a>
         }
-        <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
-            <button type="button" class="mo-vl-soft-action mo-vl-role--warning oi-clear" @ref="_clearButton"
-                    aria-disabled="@(CanClear ? "false" : "true")" @onclick="ClearSelectionAsync">
-                <MoIcon Icon="@MoIcons.Delete" Size="14px" />@L["Design:ClearHistory"]
-            </button>
-        </MoAuthorize>
+        @if (frozen.Snapshot.Window is not null)
+        {
+            <a class="mo-button oi-history" data-size="small" data-variant="outlined" href="@Query.Exceptions(InstanceId)">
+                @L["Design:OpenInExceptions"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
+            </a>
+        }
     </div>;
 
     private RenderFragment Current => @<text>
@@ -152,26 +171,44 @@
         }
         <section class="oi-sheet-sec">
             <h3>@L["Design:SheetValueTitle"]</h3>
-            <p class="mo-vl-mono">@snapshot.Resource.State</p>
-            @if (snapshot.Resource.Reason is { } reason) { <p>@reason</p> }
-            <dl class="oi-sheet-meta">
-                @if (snapshot.Resource.RoleId is { } role) { @IdentityRow("Role", role) }
-                @if (snapshot.Resource.LastHeartbeatAt is { } pulse) { @IdentityRow("Heartbeat", Time.Format(pulse)) }
-                @if (snapshot.Resource.LastProgressAt is { } progress) { @IdentityRow("Progress", Time.Format(progress)) }
-                @if (snapshot.Resource.Completed is { } completed) { @IdentityRow("Completed", completed.ToString("N0")) }
+            @if (snapshot.Resource.Reason is { } reason)
+            {
+                <p class="oi-reason @item.HealthRole.ToCssClass()">@reason</p>
+            }
+            <dl class="oi-signals">
+                <div class="mo-vl-role--info">
+                    <dt>@L["Design:SheetMeta:Progress"]</dt>
+                    <dd>@Time.FormatTime(snapshot.Resource.LastProgressAt)</dd>
+                    <dd>@(snapshot.Resource.Completed is { } completed ? L["Design:Completed", completed.ToString("N0")].Value : Time.FormatDate(snapshot.Resource.LastProgressAt))</dd>
+                </div>
+                <div class="mo-vl-role--primary">
+                    <dt>@L["Design:SheetMeta:Heartbeat"]</dt>
+                    <dd>@Time.FormatTime(snapshot.Resource.LastHeartbeatAt)</dd>
+                    <dd>@Time.FormatDate(snapshot.Resource.LastHeartbeatAt)</dd>
+                </div>
+                <div class="mo-vl-role--neutral">
+                    <dt>@L["Design:SheetMeta:State"]</dt>
+                    <dd>@snapshot.Resource.State</dd>
+                    <dd>@Time.Format(snapshot.Resource.UpdatedAt)</dd>
+                </div>
             </dl>
-            @if (_canInspectChannel)
-            {
-                <a class="mo-button" href="@ChannelLink(snapshot)">@L["Design:ChannelDetails"]</a>
-            }
-            @if (_canOpenLogs)
-            {
-                <a class="mo-button" href="@HistoricLogs(snapshot)">@L["Design:LogSearch"]</a>
-            }
-            @if (_canOpenMetrics)
-            {
-                <a class="mo-button" href="@Navigation.ToAbsoluteUri(WorkbenchRoutes.Telemetry.TrimStart('/'))">@L["Design:Metrics"]</a>
-            }
+        </section>
+        <section class="oi-sheet-sec">
+            <h3>@L["Design:Related"]</h3>
+            <div class="oi-related">
+                @if (_canInspectChannel)
+                {
+                    <a class="mo-button" data-size="small" data-variant="outlined" href="@ChannelLink(snapshot)">@L["Design:ChannelDetails"]</a>
+                }
+                @if (_canOpenLogs)
+                {
+                    <a class="mo-button" data-size="small" data-variant="outlined" href="@HistoricLogs(snapshot)">@L["Design:LogSearch"]</a>
+                }
+                @if (_canOpenMetrics)
+                {
+                    <a class="mo-button" data-size="small" data-variant="outlined" href="@Navigation.ToAbsoluteUri(WorkbenchRoutes.Telemetry.TrimStart('/'))">@L["Design:Metrics"]</a>
+                }
+            </div>
             @if (!_canOpenLogs && !_canOpenMetrics) { <p class="oi-dim">@L["Design:NoBackends"]</p> }
         </section>
         <section class="oi-sheet-sec">
@@ -182,21 +219,21 @@
             }
             else
             {
-            <div class="oi-sheet-buf">
-                <div class="oi-sheet-buf-top">
-                    <span><b class="mo-vl-mono">@item.Retained</b> <span class="mo-vl-mono">/ @window.Capacity</span> @L["Design:SheetMeta:Retention"]</span>
-                    @if (item.EvictedExceptions > 0)
-                    { <span class="oi-sheet-evicted mo-vl-mono">@L["Design:EvictedNote", item.EvictedExceptions]</span> }
+                <div class="oi-sheet-buf">
+                    <div class="oi-sheet-buf-top">
+                        <span><b class="mo-vl-mono">@item.Retained</b> <span class="mo-vl-mono">/ @window.Capacity</span> @L["Design:SheetMeta:Retention"]</span>
+                        @if (item.EvictedExceptions > 0)
+                        { <span class="oi-sheet-evicted mo-vl-mono">@L["Design:EvictedNote", item.EvictedExceptions]</span> }
+                    </div>
+                    <ObservableBufferBar Snapshot="snapshot" Tall="true" />
+                    <div class="oi-sheet-counters">
+                        <div><span>@L["Design:SheetMeta:LifetimeRec"]</span><b class="mo-vl-mono">@window.Cleared.ToString("N0")</b></div>
+                        <div><span>@L["Design:Facts:RetainedEx"]</span><b class="mo-vl-mono @(item.Retained > 0 ? "is-err" : null)">@item.Retained</b></div>
+                        <div><span>@L["Design:SheetMeta:LifetimeEx"]</span><b class="mo-vl-mono @(window.Total > 0 ? "is-warn" : null)">@window.Total</b></div>
+                    </div>
                 </div>
-                <ObservableBufferBar Snapshot="snapshot" Tall="true" />
-                <div class="oi-sheet-counters">
-                    <div><span>@L["Design:SheetMeta:LifetimeRec"]</span><b class="mo-vl-mono">@window.Cleared.ToString("N0")</b></div>
-                    <div><span>@L["Design:Facts:RetainedEx"]</span><b class="mo-vl-mono @(item.Retained > 0 ? "is-err" : null)">@item.Retained</b></div>
-                    <div><span>@L["Design:SheetMeta:LifetimeEx"]</span><b class="mo-vl-mono @(window.Total > 0 ? "is-warn" : null)">@window.Total</b></div>
-                </div>
-            </div>
-            @if (window.Partial > 0) { <p>@L["Design:Partial", window.Partial]</p> }
-            @if (window.Incomplete) { <p>@L["Design:Incomplete"]</p> }
+                @if (window.Partial > 0) { <p>@L["Design:Partial", window.Partial]</p> }
+                @if (window.Incomplete) { <p>@L["Design:Incomplete"]</p> }
             }
             @if (item.EvictedExceptions > 0)
             {
@@ -209,12 +246,16 @@
         <section class="oi-sheet-sec">
             <h3>@L["Design:SheetMetaTitle"]</h3>
             <dl class="oi-sheet-meta">
+                @IdentityRow("Role", snapshot.Resource.RoleId ?? L["Design:Focus:Host"].Value)
+                @if (snapshot.Resource.Kind is { } kind) { @IdentityRow("Kind", kind) }
                 @IdentityRow("Id", snapshot.Identity.InstanceId, copy: true)
                 @IdentityRow("Type", snapshot.Resource.ResourceType.FullName ?? L["Design:NoType"], copy: snapshot.Resource.ResourceType.FullName is not null)
                 @IdentityRow("Group", item.Group ?? L["Design:Ungrouped"])
                 @IdentityRow("Key", snapshot.Resource.InstanceKey ?? "—")
                 @IdentityRow("RegId", snapshot.Identity.RegistrationId, copy: true)
                 @IdentityRow("Registered", Time.Format(snapshot.Resource.RegisteredAt))
+                @if (snapshot.Resource.LastProgressAt is { } progress) { @IdentityRow("Progress", Time.Format(progress)) }
+                @if (snapshot.Resource.Completed is { } count) { @IdentityRow("Completed", count.ToString("N0")) }
                 @IdentityRow("LastRecorded", Time.Format(snapshot.Window?.LastAt))
                 @IdentityRow("Captured", Time.Format(snapshot.CapturedAt))
                 <div><dt>@L["Design:SheetMeta:Health"]</dt><dd><ObservableStatus Snapshot="snapshot" IncludeState="true" Pill="false" /></dd></div>

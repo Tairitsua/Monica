@@ -6,7 +6,7 @@
 @inject MoDialogs Dialogs
 @inject IStringLocalizer<SystemInfoResource> L
 
-<section class="system-info-endpoints" aria-labelledby="system-info-endpoints-title">
+<section class="system-info-endpoints rt-panel" aria-labelledby="system-info-endpoints-title">
     <div class="endpoints-heading">
         <EvidenceHeader Icon="@MoIcons.Network" HeadingId="system-info-endpoints-title" Title="@L["Page:Sections:Endpoints:Title"]"
                         Description="@L["Page:Sections:Endpoints:Description"]" Count="@Snapshot.Endpoints.Length"
@@ -20,11 +20,11 @@
     {
         @foreach (var endpoint in Snapshot.Endpoints)
         {
-            <button type="button" class="system-info-endpoint" @key="endpoint.Address"
+            <button type="button" aria-haspopup="dialog" class="system-info-endpoint" @key="endpoint.Address"
                     aria-label="@L["Page:Sections:Endpoints:InspectAria", endpoint.Address]" @onclick="@(() => InspectEndpoint(endpoint))">
-                <span class="endpoint-transport">@endpoint.Scheme.ToUpperInvariant()</span>
+                <span class="endpoint-transport mo-vl-role--info">@endpoint.Scheme.ToUpperInvariant()</span>
                 <span class="endpoint-address">@endpoint.Address</span>
-                <span class="endpoint-bound"><i></i>@L["Page:Status:Bound"]</span>
+                <span class="mo-visually-hidden">@L["Page:Status:Bound"]</span>
                 <MoIcon Icon="@MoIcons.ChevronRight" Size="16px" />
             </button>
         }

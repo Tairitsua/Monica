@@ -13,7 +13,7 @@
     font: inherit;
     letter-spacing: inherit;
 }
-.system-info-copy.is-inline:not(:hover, :focus-visible) ::deep .mo-icon { color: var(--si-note); }
-.system-info-copy.is-inline:is(:hover, :focus-visible) { color: var(--si-focus); }
+.system-info-copy.is-inline:not(:hover, :focus-visible) ::deep .mo-icon { color: var(--rt-sub); }
+.system-info-copy.is-inline:is(:hover, :focus-visible) { color: var(--rt-ink); }
 .system-info-copy.is-path { width: 100%; justify-content: space-between; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--mo-color-text); font-size: 12px; }
 .system-info-copy:is(.is-path, .is-inline) > span { white-space: normal; overflow-wrap: anywhere; }

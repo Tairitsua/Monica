@@ -8,6 +8,28 @@ namespace Test.Monica.UI.SystemInfo.State;
 
 public sealed class SystemInfoPageSessionTests
 {
+    [Theory]
+    [InlineData(ResultStatus.Forbidden)]
+    [InlineData(ResultStatus.Unauthorized)]
+    public async Task RefreshAsync_WhenReadIsDenied_ShouldDiscardPreviousEvidence(ResultStatus status)
+    {
+        var calls = 0;
+        await using var session = new SystemInfoPageSession(
+            SystemInfoTestData.Calls(() => ++calls == 2
+                ? Result.Failure<SystemInfoSnapshot>("Denied", status)
+                : Result.Success(SystemInfoTestData.Snapshot())),
+            clockInterval: TimeSpan.FromHours(1));
+
+        await session.InitializeAsync();
+        session.Snapshot.Should().NotBeNull();
+        (await session.RefreshAsync()).Should().BeFalse();
+        session.Snapshot.Should().BeNull();
+        session.RefreshError.Should().BeNull();
+
+        (await session.RefreshAsync()).Should().BeTrue();
+        session.Snapshot.Should().NotBeNull();
+    }
+
     [Fact]
     public async Task RefreshAsync_WhenCaptureFails_ShouldPreservePreviousSnapshot()
     {

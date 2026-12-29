@@ -1,134 +1,209 @@
 @inject IStringLocalizer<ObservableInstanceResource> L
 @inject MoTimeFormatter Time
 
-@if (Evidence.Unhealthy.Length == 0)
-{
+@{
+    var lead = Evidence.Unhealthy.FirstOrDefault();
+    var focus = Evidence.Unhealthy.FirstOrDefault(item => item.Id == Query["focus"]) ?? lead;
+    var longest = Evidence.Unhealthy.Where(item => item.Snapshot.Resource.LastProgressAt <= Evidence.ReadAt)
+        .MinBy(item => item.Snapshot.Resource.LastProgressAt);
     var unknown = Evidence.Capture.UnknownCount;
-    <section class="oi-calm rt-panel">
-        <MoIcon Icon="@(unknown > 0 ? MoIcons.Info : MoIcons.Success)" Size="22px" />
-        <div>
-            <h2>@L["Design:Focus:Clear"]</h2>
-            <p>@(unknown > 0 ? L["Design:Focus:Unknown", unknown] : L["Design:Focus:Note"])</p>
-        </div>
-    </section>
+    var tone = lead?.HealthRole ?? (unknown > 0 ? MoVisualRole.Neutral : MoVisualRole.Success);
+    var retention = Evidence.Resources.Any(item => item.Snapshot.Window is not null);
+    var evicted = Evidence.Evicted;
+    var cleared = Evidence.Cleared;
+    var health = ResourceEvidence.HealthFacets.Select(facet =>
+        (facet.State, facet.Role, Count: Evidence.Resources.Count(item => item.Health == facet.State)))
+        .Where(item => item.Count > 0).ToArray();
 }
-else
-{
-    var focus = Evidence.Unhealthy.FirstOrDefault(item => item.Id == Query["focus"]) ?? Evidence.Unhealthy[0];
-    var resource = focus.Snapshot.Resource;
-    var span = TimeSpan.FromMinutes(Query["span"] == "60" ? 60 : 15);
-    var start = Evidence.ReadAt - span;
-    var inspect = Query.Inspect(focus.Snapshot.Identity);
-    <div class="oi-focus rt-panel">
-        <section class="oi-queue">
-            <header>
-                <h2 class="rt-section-title">@L["Design:Focus:Title"]</h2>
-                <span>@Evidence.Unhealthy.Length / @Evidence.Resources.Length</span>
-            </header>
-            <div class="oi-picks" data-oi-queue role="group" aria-label="@L["Design:Focus:Title"]">
-                @foreach (var item in Evidence.Unhealthy)
-                {
-                    var active = item == focus;
-                    <button @key="item.Snapshot.Identity" type="button" class="oi-pick @item.HealthRole.ToCssClass()"
-                            tabindex="@(active ? 0 : -1)" aria-pressed="@(active ? "true" : "false")"
-                            data-mo-query-key="focus" value="@item.Id" data-mo-replace data-mo-reset-keys="section">
-                        <span class="oi-indicator"><MoIcon Icon="@ResourceEvidence.Icon(item.Health)" Size="18px" /></span>
-                        <div>
-                            <strong>@MoIdentifier.Wrap(item.Name)</strong>
-                            <small><span>@L[$"Design:Health:{item.Health}"]</span>@(item.Snapshot.Resource.RoleId ?? L["Design:Focus:Host"].Value)</small>
-                        </div>
-                        <MoIcon Icon="@MoIcons.ChevronRight" Size="15px" />
-                    </button>
-                }
+<section class="oi-hero rt-panel @tone.ToCssClass()">
+    <header class="oi-hero-top">
+        <div class="oi-stat">
+            <div class="oi-count"><strong>@Evidence.Unhealthy.Length</strong> / @Evidence.Resources.Length</div>
+            <div>
+                <h2>@L[lead is null ? "Design:Focus:Clear" : "Design:Focus:Title"]</h2>
+                <p class="rt-sub">@(lead is not null ? L["Design:Focus:Population", Evidence.Unhealthy.Length, Evidence.Resources.Length]
+                    : unknown > 0 ? L["Design:Focus:Unknown", unknown] : L["Design:Focus:Note"])</p>
             </div>
-        </section>
-
-        <section class="oi-view">
-            <header>
-                <div class="oi-readout" aria-live="polite">
-                    <div class="rt-sub">@L["Design:Focus:Since"]</div>
-                    <div class="oi-display">
-                        @if (resource.LastProgressAt is { } progress && progress <= Evidence.ReadAt)
+        </div>
+        @if (lead?.Snapshot.Resource is { LastProgressAt: { } progress, LastHeartbeatAt: { } beat }
+             && progress <= Evidence.ReadAt && beat <= Evidence.ReadAt)
+        {
+            <p class="oi-finding">
+                @MoRichFinding.Compose(L["Design:Focus:Finding"].Value, InstanceLink(lead),
+                    Mark(Age(progress), MoVisualRole.Warning), Mark(Age(beat), MoVisualRole.Primary))
+                @if (lead.Snapshot.Window is { } window)
+                {
+                    @(" ")@MoRichFinding.Compose(L["Design:Focus:History"].Value, Mark(window.Retained, MoVisualRole.Error), Mark(window.Evicted, MoVisualRole.Warning))
+                }
+            </p>
+        }
+    </header>
+    <dl class="oi-facts">
+        <div>
+            <dt>@L["Design:Facts:Health"]</dt>
+            <dd aria-hidden="true">
+                <span class="oi-distribution">
+                    @foreach (var item in health)
+                    {
+                        <i class="@item.Role.ToCssClass()" style="flex:@item.Count"></i>
+                    }
+                </span>
+            </dd>
+            <dd>@string.Join(" · ", health.Select(item => $"{L[$"Design:Health:{item.State}"]} {item.Count}"))</dd>
+        </div>
+        <div>
+            <dt>@L["Design:Facts:Longest"]</dt>
+            <dd>@(longest is null ? "—" : Age(longest.Snapshot.Resource.LastProgressAt))</dd>
+            <dd class="mo-vl-mono" title="@longest?.Name">@(longest?.Name ?? L[lead is null ? "Design:Focus:Clear" : "Design:Focus:NoProgress"].Value)</dd>
+        </div>
+        <div>
+            <dt>@L["Design:Facts:RetainedEx"]</dt>
+            <dd>@(retention ? Evidence.Retained.ToString() : "—")</dd>
+            <dd>@(retention ? L["Design:Events:Sources", Evidence.SourceCount] : L["Design:Focus:Disabled"])</dd>
+        </div>
+        <div>
+            <dt>@L["Design:Facts:Loss"]</dt>
+            <dd>@(retention ? (evicted + cleared).ToString() : "—")</dd>
+            <dd>@(retention ? L["Design:Facts:Breakdown", evicted, cleared, Evidence.Total] : L["Design:Focus:Disabled"])</dd>
+        </div>
+    </dl>
+    @if (focus is not null)
+    {
+        var resource = focus.Snapshot.Resource;
+        var hour = Query["span"] == "60";
+        var span = TimeSpan.FromMinutes(hour ? 60 : 15);
+        var start = Evidence.ReadAt - span;
+        <section class="oi-board">
+            <header class="oi-board-head">
+                <div>
+                    <h3>@L["Design:Focus:Signals"]</h3>
+                    <p class="rt-sub">@L["Design:Focus:Alignment"]</p>
+                </div>
+                <div class="rt-line">
+                    <div class="oi-legend">
+                        @foreach (var signal in Signals(focus.Snapshot))
                         {
-                            @foreach (var (number, unit) in Elapsed(Evidence.ReadAt - progress))
-                            {
-                                <strong>@number</strong><span>@unit</span>
-                            }
+                            <span class="oi-@signal.Kind @signal.Tone.ToCssClass()"><i></i>@signal.Label</span>
                         }
-                        else { <b>@L[resource.LastProgressAt is null ? "Design:Focus:NoProgress" : "Design:Focus:After"]</b> }
+                    </div>
+                    <div class="rt-segment" role="group" aria-label="@L["Design:Focus:Range"]">
+                        <button type="button" aria-pressed="@(!hour ? "true" : "false")" data-mo-reset-keys="span section" data-mo-replace>@L["Design:Focus:Quarter"]</button>
+                        <button type="button" aria-pressed="@(hour ? "true" : "false")" data-mo-query-key="span" value="60" data-mo-reset-keys="section" data-mo-replace>@L["Design:Focus:Hour"]</button>
                     </div>
                 </div>
-                <div class="oi-summary">
-                    <a class="rt-name" href="@inspect" aria-haspopup="dialog">@focus.Name <MoIcon Icon="@MoIcons.ArrowUpRight" Size="15px" /></a>
-                    <p>@(resource.Reason ?? resource.State)</p>
-                </div>
             </header>
-            <div class="oi-chart" role="group" aria-label="@L["Design:Focus:Signals"]">
-                <div class="oi-grid-lines" aria-hidden="true">
-                    @for (var tick = 0; tick <= 4; tick++) { <i style="left:@(tick * 25)%"></i> }
-                </div>
-                @foreach (var signal in Signals(focus.Snapshot))
-                {
-                    var earlier = signal.At < start;
-                    var later = signal.At > Evidence.ReadAt;
-                    var tone = signal.At is null ? MoVisualRole.Neutral : signal.Tone;
-                    var target = signal.Kind == "exception" ? Query.Inspect(focus.Snapshot.Identity, "exceptions") : inspect;
-                    <a class="oi-signal oi-@signal.Kind @tone.ToCssClass()" href="@target" aria-haspopup="dialog"
-                       title="@($"{signal.Label} · {(signal.At is null ? signal.Missing : Time.Format(signal.At))}")">
-                        <span>@signal.Label</span>
-                        <div class="oi-scale" aria-hidden="true">
-                            @if (signal.At is { } at)
-                            {
-                                var percent = Math.Clamp((at - start) / span, 0, 1) * 100;
-                                <div class="oi-guide" style="@FormattableString.Invariant($"width:{percent:0.####}%")">
-                                    @if (earlier) { <MoIcon Icon="@MoIcons.ArrowLeft" Size="16px" /> }
-                                    else if (later) { <MoIcon Icon="@MoIcons.ArrowRight" Size="16px" /> }
-                                    else { <i></i> }
-                                </div>
-                            }
-                        </div>
-                        <span class="oi-time">
-                            @if (earlier || later) { <small>@L[earlier ? "Design:Focus:Before" : "Design:Focus:After"]</small> }
-                            @if (signal.At is { } stamp)
-                            {
-                                <time datetime="@stamp.ToString("O")">@Time.FormatTime(stamp)</time>
-                            }
-                            else { @signal.Missing }
-                        </span>
-                    </a>
-                }
-                <div class="oi-axis">
+            <div class="oi-axis" aria-hidden="true">
+                <div>
                     @for (var tick = 0; tick <= 4; tick++)
                     {
-                        var at = start + span * tick / 4;
+                        var at = start + span * (tick / 4d);
                         <span style="left:@(tick * 25)%" title="@Time.Format(at)">@Time.FormatTime(at)</span>
                     }
                 </div>
             </div>
-            <footer>
-                <div class="rt-segment" role="group" aria-label="@L["Design:Focus:Range"]">
-                    <button type="button" aria-pressed="@(Query["span"] != "60" ? "true" : "false")" data-mo-reset-keys="span section" data-mo-replace>@L["Design:Focus:Quarter"]</button>
-                    <button type="button" aria-pressed="@(Query["span"] == "60" ? "true" : "false")" data-mo-query-key="span" value="60" data-mo-reset-keys="section" data-mo-replace>@L["Design:Focus:Hour"]</button>
+            <div class="oi-rows" data-oi-queue role="listbox" aria-label="@L["Design:Focus:Signals"]">
+                @foreach (var item in Evidence.Unhealthy)
+                {
+                    var active = item == focus;
+                    var current = item.Snapshot.Resource;
+                    var age = Age(current.LastProgressAt);
+                    var signals = Signals(item.Snapshot).ToArray();
+                    <button @key="item.Snapshot.Identity" type="button" class="oi-row @item.HealthRole.ToCssClass()" role="option"
+                            tabindex="@(active ? 0 : -1)" aria-selected="@(active ? "true" : "false")"
+                            data-mo-query-key="focus" value="@item.Id" data-mo-replace data-mo-reset-keys="section">
+                        <span class="oi-identity">
+                            <MoIcon Icon="@ResourceEvidence.Icon(item.Health)" Size="15px" />
+                            <span>
+                                <b title="@item.Name">@item.Name</b>
+                                <small>@(current.RoleId ?? L["Design:Focus:Host"].Value) · @L[$"Design:Health:{item.Health}"]</small>
+                            </span>
+                        </span>
+                        <span class="oi-lane" aria-hidden="true">
+                            @if (current.LastProgressAt is { } last && current.LastHeartbeatAt is { } pulse
+                                && last >= start && pulse > last && pulse <= Evidence.ReadAt)
+                            {
+                                <i class="oi-gap" style="left:@Percent(last - start, span);width:@Percent(pulse - last, span)"></i>
+                            }
+                            @foreach (var signal in signals)
+                            {
+                                if (signal.At is not { } at) continue;
+                                var edge = at < start ? "before" : at > Evidence.ReadAt ? "after" : null;
+                                var stamp = edge is null ? Time.Format(at) : $"{Time.Format(at)} · {L[edge == "before" ? "Design:Focus:Before" : "Design:Focus:After"]}";
+                                var overlap = edge is null && signals.Any(other => other.Kind != signal.Kind && other.At is { } instant
+                                    && instant >= start && instant <= Evidence.ReadAt && (at - instant).Duration() < span / 40);
+                                <i class="oi-mark oi-@signal.Kind @signal.Tone.ToCssClass()" data-edge="@edge" data-stack="@(overlap ? "" : null)"
+                                   style="left:@Percent(at - start, span)" title="@($"{signal.Label} · {stamp}")">@(edge is null ? null : edge == "before" ? "←" : "→")</i>
+                            }
+                        </span>
+                        <span class="oi-meta">
+                            <b title="@L["Design:Focus:Since"]"><span class="mo-visually-hidden">@L["Design:Focus:Since"] </span>@age</b>
+                            @if (item.Snapshot.Window is { } buffer)
+                            {
+                                <small title="@L["Design:EvictedNote", buffer.Evicted]">
+                                    <span class="mo-visually-hidden">@L["Design:Cols:Exceptions"] </span>@buffer.Retained/@buffer.Capacity@(buffer.Evicted > 0 ? $" · −{buffer.Evicted}" : null)
+                                </small>
+                            }
+                        </span>
+                    </button>
+                }
+            </div>
+            <div class="oi-focus @focus.HealthRole.ToCssClass()" aria-live="polite">
+                <div class="oi-main">
+                    <div class="rt-line">
+                        <span class="rt-state @focus.HealthRole.ToCssClass()">
+                            <MoIcon Icon="@ResourceEvidence.Icon(focus.Health)" Size="13px" />@L[$"Design:Health:{focus.Health}"]
+                        </span>
+                        @InstanceLink(focus)
+                        <span class="rt-sub">@L["Design:Focus:Since"] · @Age(resource.LastProgressAt)</span>
+                    </div>
+                    <p>@(resource.Reason ?? resource.State)</p>
+                    <div class="oi-stamps">
+                        @foreach (var signal in Signals(focus.Snapshot))
+                        {
+                            <a href="@Query.Inspect(focus.Snapshot.Identity, signal.Kind == "exception" ? "exceptions" : null)" aria-haspopup="dialog">
+                                @signal.Label ·
+                                @if (signal.At is { } at)
+                                {
+                                    <time datetime="@at.ToString("O")" title="@Time.Format(at)">@(Time.FormatDate(at) == Time.FormatDate(Evidence.ReadAt) ? Time.FormatTime(at) : Time.Format(at))</time>
+                                }
+                                else { @signal.Missing }
+                            </a>
+                        }
+                    </div>
                 </div>
-                <div class="rt-links">
+                <div class="rt-line">
                     @if (focus.Retained > 0)
                     {
-                        <a class="rt-link" href="@Query.Exceptions(focus.Id)">
+                        <a class="mo-button" data-variant="outlined" data-size="small" href="@Query.Exceptions(focus.Id)">
                             <MoIcon Icon="@MoIcons.Bug" Size="14px" />@L["Design:Focus:Retained", focus.Retained]
                         </a>
                     }
-                    <a class="mo-button" data-variant="outlined" data-size="small" href="@inspect" aria-haspopup="dialog">
+                    <a class="mo-button" data-tone="primary" data-variant="filled" data-size="small" href="@Query.Inspect(focus.Snapshot.Identity)" aria-haspopup="dialog">
                         @L["Design:Focus:Inspect"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
                     </a>
                 </div>
-            </footer>
+            </div>
         </section>
-    </div>
-}
+    }
+</section>
 
 @code {
+    /// <summary>Authorized capture scoped to the selected role before registry filters.</summary>
     [Parameter, EditorRequired] public ObservableEvidence Evidence { get; set; } = default!;
+    /// <summary>Selected instance and shared signal window in the route.</summary>
     [Parameter, EditorRequired] public ObservableViewQuery Query { get; set; } = default!;
+
+    private RenderFragment InstanceLink(ResourceEvidence item) => @<a class="rt-name mo-vl-mono" href="@Query.Inspect(item.Snapshot.Identity)" aria-haspopup="dialog">
+        <span>@MoIdentifier.Wrap(item.Name)</span><MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" />
+    </a>;
+    private static RenderFragment Mark(object value, MoVisualRole role) => @<MoValueMark Role="@role">@value</MoValueMark>;
+
+    private static string Percent(TimeSpan offset, TimeSpan window) =>
+        FormattableString.Invariant($"{Math.Clamp(offset / window, 0, 1) * 100:0.####}%");
+
+    private string Age(DateTime? at) => at is null ? L["Design:Focus:NoProgress"].Value
+        : at > Evidence.ReadAt ? L["Design:Focus:After"].Value
+        : string.Join(" ", Elapsed(Evidence.ReadAt - at.Value).Select(part => $"{part.Number}{part.Unit}"));
 
     private IEnumerable<(int Number, string Unit)> Elapsed(TimeSpan elapsed)
     {

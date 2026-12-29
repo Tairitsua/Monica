@@ -1,6 +1,21 @@
+@using Monica.UI.Localization
 @inject IStringLocalizer<HealthCheckResource> L
+@inject IStringLocalizer<SharedResource> Shared
 
-<MoPageMasthead Icon="@(Roles ? MoIcons.ShieldCheck : MoIcons.HeartPulse)" Title="@L[Roles ? "Roles:PageTitle" : "Design:Title"]">
+@{ var title = L[Roles ? "Roles:PageTitle" : "Design:Title"]; }
+<MoPageMasthead Icon="@(Roles ? MoIcons.ShieldCheck : MoIcons.HeartPulse)" Title="@title"
+                Crumb="@($"{Shared["NavBar:Categories:Operations"]} · {Shared["NavBar:Categories:Runtime"]}")">
+    <TitleContent>
+        <span class="health-title">
+            @title
+            @if (Posture is not null)
+            {
+                <span class="mo-vl-status mo-vl-status--pill @Tone.ToCssClass() @(Stale ? null : "mo-vl-status--live")">
+                    <i class="mo-vl-status-dot" aria-hidden="true"></i>@Posture
+                </span>
+            }
+        </span>
+    </TitleContent>
     <Meta>
         @if (At is not null)
         {
@@ -27,6 +42,10 @@
 </MoPageMasthead>
 
 @code {
+    /// <summary>Latest authorized snapshot verdict, omitted until evidence is available.</summary>
+    [Parameter] public string? Posture { get; set; }
+    /// <summary>Semantic color for the snapshot verdict.</summary>
+    [Parameter] public MoVisualRole Tone { get; set; } = MoVisualRole.Neutral;
     [Parameter] public bool Roles { get; set; }
     [Parameter, EditorRequired] public string Host { get; set; } = string.Empty;
     [Parameter] public DateTimeOffset? At { get; set; }

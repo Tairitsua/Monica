@@ -1,0 +1,34 @@
+@inject IStringLocalizer<HealthCheckResource> L
+
+@if (Role.ResourceCount > 0)
+{
+    var limit = Compact ? 4 : 8;
+    <span class="rh-cov @(Compact ? "is-small" : null)" title="@L["Roles:Observed", Role.ObservedCount, Role.ResourceCount]">
+        <span class="rh-cov-pips" aria-hidden="true">
+            @if (Role.ResourceCount <= limit)
+            {
+                @for (var index = 0; index < Role.ResourceCount; index++)
+                {
+                    <i class="@(index < Role.ObservedCount ? "is-seen" : null)"></i>
+                }
+            }
+            else
+            {
+                <i class="is-seen" style="@($"flex:{Role.ObservedCount}")"></i>
+                <i style="@($"flex:{Role.ResourceCount - Role.ObservedCount}")"></i>
+            }
+        </span>
+        <b>@Role.ObservedCount/@Role.ResourceCount</b>
+    </span>
+}
+else
+{
+    <span class="rh-no-resources">@(Compact ? "0" : Role.IsActiveOnCurrentHost ? L["Roles:NoneHere"].Value : "—")</span>
+}
+
+@code {
+    /// <summary>Role whose materialized resources supplied health observations.</summary>
+    [Parameter, EditorRequired] public RoleHealthEntrySnapshot Role { get; set; } = default!;
+    /// <summary>Use the smaller board indicator and inherit the role's health color.</summary>
+    [Parameter] public bool Compact { get; set; }
+}

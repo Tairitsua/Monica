@@ -1,1 +1,3 @@
+.health-title { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.health-title .mo-vl-status { letter-spacing: normal; font-weight: 550; }
 .health-host { overflow-wrap: anywhere; font: 12px var(--rt-mono); }

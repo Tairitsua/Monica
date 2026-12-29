@@ -15,9 +15,9 @@ Only checks tagged `ready` determine readiness. With `AddApplicationModel()`, Mo
 `monica.AddHealthCheckUI()` adds `/runtime/health` and `/runtime/roles`. Both require `HealthCheck.View`. The host page and `HealthCheckFacade.GetSnapshotAsync` execute checks. The role page and `RoleHealthFacade.GetSnapshotAsync` read two separate sources without executing a check.
 
 - **Current health** summarizes the resources each local role owns. Compare the number reporting health with the total in the module snapshots. See [role placement and coverage](../../monica-infra-hosting/references/application-model.md#startup-validation-and-role-health).
-- **Last readiness probe** shows the last actual readiness endpoint response, its time and named check results. An instance with no response shows “Not probed”. The page marks results older than five minutes stale. An old result says nothing about the current freshness of a dependency.
+- **Last readiness probe** shows the last actual readiness endpoint response, its time and named check results. An instance with no response shows “Not probed”. The page marks responses older than five minutes at capture as stale. Pausing freezes that comparison. Only a fresh response with a matching role attribution can indicate disagreement with local resource health. An old result says nothing about the current freshness of a dependency.
 
-The host page projects enabled endpoint responses from one run. Select a failing check to preview each response if only that check recovered. Durations can overlap. An exact check name in a recent readiness response can link to its role.
+The host page projects enabled endpoint responses from one run. Select a failing check to preview each response if only that check recovered. The simulation changes no registration or probe. An observe-only failure can coexist with two HTTP 200 responses. Durations can overlap. An exact check name in a recent readiness response can link to its role.
 
 Open `/runtime/roles?role=flight` to inspect a role and follow authorized links to [its local runtime instances](observable-instances.md#console-links).
 

@@ -1,94 +1,235 @@
-@using System.Globalization
 @using Monica.Core.UI.SystemInfo.Models
 @using Monica.Core.UI.SystemInfo.Dialogs
 @using Monica.Core.UI.SystemInfo.State
 @using Monica.Core.UI.SystemInfo.Support
-@implements IDisposable
+@using Monica.UI.Hosting
+@using static Monica.Core.UI.SystemInfo.Support.SystemInfoLifelineScale
+@implements IAsyncDisposable
 @inject Monica.UI.Shared.Services.MoTimeFormatter Time
 @inject IStringLocalizer<SystemInfoResource> L
 @inject MoDialogs Dialogs
+@inject IJSRuntime JS
+@inject UIBrowserLifetime Lifetime
 
 @{
-    var process = Snapshot.Process;
-    var date = Time.FormatDate(process.StartedAtUtc);
-    var origin = $"{date} · {Time.FormatZoneLabel(process.StartedAtUtc)}";
+    var process = Snapshot.Process.StartedAtUtc;
+    var capture = Snapshot.CapturedAtUtc;
+    var end = Frozen || Session.NowUtc < capture ? capture : Session.NowUtc;
+    var tracked = Snapshot.Startup;
+    var running = new SystemInfoLifelineScale(tracked?.ReadyAtUtc ?? process, end, capture);
+    var boot = tracked is null ? default : SystemInfoLifelineScale.Boot(Snapshot, tracked);
+    var artifact = Snapshot.Artifact.ArtifactTimestampUtc;
+    var inBoot = tracked is not null && artifact >= boot.Start && artifact <= tracked.ReadyAtUtc;
+    var edge = running.CapturePosition;
+    var point = (_bootCursor == true ? boot : running).Instant(_cursor / 10d);
+    var afterCapture = point > capture;
+    var relative = SystemInfoTiming.Offset(point - process, L);
+    var readout = _bootCursor == true
+        ? $"{L["Page:Line:Boot"]} · {relative} · {Time.Format(point, "HH:mm:ss.fff zzz")}"
+        : $"{L["Page:Line:Run"]} · {Time.Format(point, "yyyy-MM-dd HH:mm:ss zzz")} · {L["Page:Time:Origin"]} {relative}";
+    if (afterCapture && _bootCursor == false) readout += $" · {L["Page:Line:Unobserved"]}";
 }
-<div class="si-start">
-    <div class="si-ident">
-        @if (Snapshot.Host.MachineName is { Length: > 0 } machine)
-        {
-            <div class="si-address">
-                <span><MoIcon Icon="@MoIcons.Server" Size="15px" />@L["Page:Sections:Environment:Machine"]</span>
-                <b><SystemInfoCopyValue Value="@machine" Class="is-inline" /></b>
-            </div>
-        }
-        @if (process.ProcessId is { } pid)
-        {
-            <div><span><MoIcon Icon="@MoIcons.Hash" Size="15px" />@L["Page:Pulse:ProcessId"]</span><b>@pid</b></div>
-        }
-        <div><span><MoIcon Icon="@MoIcons.Code" Size="15px" />@L["Page:Time:Runtime"]</span><b>@process.RuntimeVersion</b></div>
-        <div><span><MoIcon Icon="@MoIcons.ChartColumn" Size="15px" />@L["Page:Pulse:WorkingSet"]</span>
-            <b title="@SystemInfoDisplayFormatter.FormatByteCount(process.WorkingSetBytes, CultureInfo.CurrentCulture)">@((process.WorkingSetBytes / 1048576d).ToString("N1")) <small>MiB</small></b>
+<section class="si-ll" aria-labelledby="si-events-heading" @ref="_root">
+    <div class="si-ll-head">
+        <h2 id="si-events-heading"><MoIcon Icon="@MoIcons.ChartLine" Size="15px" />@L["Page:Line:Title"]</h2>
+        <div class="si-legend">
+            @if (inBoot) { <span><i class="mo-vl-role--third is-diamond"></i>@L["Page:Line:Artifact"]</span> }
+            @if (tracked is not null) { <span><i class="mo-vl-role--primary"></i>@L["Page:Startup:DurationLabel"]</span> }
+            <span><i class="mo-vl-role--info"></i>@L["Page:Line:Verified"]</span>
+            @if (!Frozen) { <span><i class="hatch"></i>@L["Page:Line:Unobserved"]</span> }
         </div>
     </div>
-    <section class="si-events @(_relative ? "is-relative" : null)" aria-labelledby="si-events-heading">
-        <div class="si-events-heading">
-            <h2 id="si-events-heading">@L["Page:Time:Events"]</h2>
-            <span class="si-event-date">@origin</span>
-            <div class="si-switch" role="group" aria-label="@L["Page:Time:Reference"]">
-                <button type="button" aria-pressed="@(!_relative ? "true" : "false")" @onclick="@(() => _relative = false)">@L["Page:Time:Absolute"]</button>
-                <button type="button" aria-pressed="@(_relative ? "true" : "false")" @onclick="@(() => _relative = true)">@L["Page:Time:Relative"]</button>
+    <div class="si-ll-lanes @(tracked is null ? "is-single" : null)">
+        @if (tracked is not null)
+        {
+            var startX = boot.Position(process);
+            var timerX = boot.Position(tracked.StartedAtUtc);
+            var readyX = boot.Position(tracked.ReadyAtUtc);
+            <div class="si-zone">
+                <div class="si-zone-head">
+                    <span><b>@L["Page:Line:Boot"]</b><small>@L["Page:Line:SecondsScale"]</small></span>
+                    <span class="si-zone-total">@L["Page:Time:ShortSeconds", tracked.DurationMs / 1000d]</span>
+                </div>
+                <div class="si-track">
+                    <span class="si-track-rule"></span>
+                    <span class="si-bar is-thin mo-vl-role--neutral" style="left:@Percent(startX);width:@Percent(Math.Max(0, timerX - startX))"></span>
+                    <span class="si-bar mo-vl-role--primary" style="left:@Percent(timerX);width:@Percent(Math.Max(0, readyX - timerX))"></span>
+                    @if (inBoot && artifact is { } file)
+                    {
+                        <span class="si-pin is-diamond mo-vl-role--third" style="left:@Percent(boot.Position(file))"><i></i></span>
+                    }
+                    <span class="si-pin mo-vl-role--info" style="left:@Percent(startX)"><i></i></span>
+                    <span class="si-pin is-solid mo-vl-role--primary" style="left:@Percent(readyX)"><i></i></span>
+                    <div class="si-pin-labels" style="--start:@Percent(startX);--end:@Percent(100 - readyX)">
+                        <span>@L["Page:Time:Process"] <b>@Time.FormatTime(process)</b></span>
+                        <span>@L["Page:Time:Ready"] <b>@Time.FormatTime(tracked.ReadyAtUtc)</b></span>
+                    </div>
+                    @Cursor(true, readout, relative)
+                </div>
+                <div class="si-ticks" aria-hidden="true">
+                    @foreach (var tick in boot.BootTicks(process))
+                    {
+                        <span style="left:@Percent(tick.Position)">@tick.Label</span>
+                    }
+                </div>
+            </div>
+            <div class="si-scale-break" aria-hidden="true"><span></span></div>
+        }
+        <div class="si-zone">
+            <div class="si-zone-head">
+                <span><b>@L["Page:Line:Run"]</b><small>@L["Page:Time:Absolute"] · @Time.FormatZoneLabel(capture)</small></span>
+                <span class="si-zone-total">@Duration(end - running.Start)</span>
+            </div>
+            <div class="si-track">
+                <span class="si-track-rule"></span>
+                <span class="si-bar mo-vl-role--info" style="left:0;width:@Percent(edge)"></span>
+                @if (end > capture)
+                {
+                    <span class="si-bar hatch" style="left:@Percent(edge);width:@Percent(100 - edge)"></span>
+                }
+                <span class="si-pin is-solid @(tracked is null ? "mo-vl-role--info" : "mo-vl-role--primary")" style="left:0"><i></i></span>
+                @if (tracked is null)
+                {
+                    <span class="si-start-label">@L["Page:Time:Process"] <b>@Time.FormatTime(process)</b></span>
+                }
+                <span class="si-cap-flag @(edge > 50 ? "is-end" : null)" style="left:@Percent(edge)">
+                    <span class="si-cap-flag-pill">@L["Page:Line:Capture"] <b>@Time.FormatTime(capture)</b></span>
+                </span>
+                @if (!Frozen) { <span class="si-pin is-now mo-vl-role--info" style="left:100%"><i></i></span> }
+                @Cursor(false, readout, Time.FormatTime(point))
+            </div>
+            <div class="si-ticks is-run" aria-hidden="true">
+                @foreach (var tick in running.ClockTicks(Time))
+                {
+                    <span class="@(tick.Position > 60 ? "near-end" : null)" style="left:@Percent(tick.Position)">@tick.Label</span>
+                }
+                <span class="is-now" style="left:100%">@L[Frozen ? "Page:Line:Capture" : "Page:Line:Now"] @Time.FormatTime(end)</span>
             </div>
         </div>
-        <div class="si-time-base">
-            <span class="si-compact-base">@(_relative ? L["Page:Time:Origin"].Value : origin)</span>
-            <span class="si-event-head">@L["Page:Time:Event"]</span>
-            <span class="si-event-head">@L["Page:Time:Origin"]</span>
-            <span class="si-event-head">@L["Page:Time:Absolute"]</span>
-        </div>
-        <ol>
-            @foreach (var item in SystemInfoTiming.Events(Snapshot, L))
-            {
-                var eventDate = Time.FormatDate(item.At);
-                <li data-glyph="@item.Key">
-                    <button type="button" aria-haspopup="dialog" title="@L["Page:Time:Compare"]" @onclick="() => Compare(item.Key)">
-                        <span class="si-event-dot"><MoIcon Icon="@item.Icon" Size="15px" /></span>
-                        <span>@item.Name</span>
-                        <span class="si-offset">@SystemInfoTiming.Offset(item.At - process.StartedAtUtc, L)</span>
-                        <time datetime="@item.At.ToString("O")" title="@Time.Format(item.At, "yyyy-MM-dd HH:mm:ss.fff zzz")">
-                            @if (eventDate != date) { <small>@eventDate</small> }
-                            @Time.Format(item.At, "HH:mm:ss.fff")
-                        </time>
-                        <span class="chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /></span>
-                    </button>
-                </li>
-            }
-        </ol>
-        @if (Snapshot.Startup is { } startup)
+    </div>
+
+    <div class="si-ll-caption @(_bootCursor.HasValue ? "is-active" : null)">
+        <MoIcon Icon="@MoIcons.Crosshair" Size="14px" />
+        @if (_bootCursor.HasValue)
         {
-            <button type="button" class="si-startup" aria-haspopup="dialog" title="@L["Page:Time:Compare"]" @onclick="@(() => Compare("ready"))">
-                <MoIcon Icon="@MoIcons.Timer" Size="21px" />
-                <span>
-                    <strong>@L["Page:Startup:DurationLabel"]</strong>
-                    <small>@L["Page:Time:Lead", SystemInfoTiming.Offset(startup.StartedAtUtc - process.StartedAtUtc, L)]</small>
-                </span>
-                <b title="@L["Page:Startup:DurationValue", startup.DurationMs]">@((startup.DurationMs / 1000d).ToString("N4"))<small>@L["Page:Time:SecondUnit"]</small></b>
-                <MoIcon Icon="@MoIcons.ArrowUpRight" Size="15px" />
-            </button>
-            <p class="si-basis"><MoIcon Icon="@MoIcons.Timer" Size="14px" /> @L["Page:Time:Monotonic"]</p>
+            <span>@readout</span>
         }
         else
         {
-            <div class="si-incomplete"><strong>@L["Page:Startup:DurationLabel"]</strong><span>@L["Page:Time:NoStartup"]</span></div>
+            <span>
+                @if (tracked is not null)
+                {
+                    <text>@L["Page:Line:Boot"] @L["Page:Time:ShortSeconds", tracked.DurationMs / 1000d] · </text>
+                }
+                @L["Page:Line:Run"] @Duration(capture - running.Start)
+                @if (!Frozen) { <text> · @L["Page:Line:Unobserved"] @Duration(end - capture)</text> }
+            </span>
+            <span class="si-ll-hint">@L["Page:Line:Hint"]</span>
         }
-    </section>
-</div>
+    </div>
+    <div class="si-chronology">
+        <div class="si-milestones" role="group" aria-label="@L["Page:Time:Events"]" style="--count:@_events.Count">
+            @foreach (var item in _events)
+            {
+                var sameDate = Time.FormatDate(process) == Time.FormatDate(item.At);
+                <button type="button" class="si-ms @EventTone(item.Key).ToCssClass()" aria-haspopup="dialog"
+                        title="@L["Page:Time:Compare"]" @onclick="() => Compare(item.Key)">
+                    <span class="si-ms-icon"><MoIcon Icon="@item.Icon" Size="13px" /></span>
+                    <span class="si-ms-copy">
+                        <b>@item.Name</b>
+                        <span class="si-ms-times">
+                            <span>@SystemInfoTiming.Offset(item.At - process, L)</span>
+                            <time datetime="@item.At.ToString("O")" title="@Time.Format(item.At, "yyyy-MM-dd HH:mm:ss.fff zzz")">
+                                @Time.Format(item.At, sameDate ? "HH:mm:ss.fff" : "yyyy-MM-dd HH:mm:ss.fff")
+                            </time>
+                        </span>
+                    </span>
+                </button>
+            }
+        </div>
+        @if (tracked is not null)
+        {
+            <button type="button" class="si-startup-card mo-vl-role--success" aria-haspopup="dialog"
+                    title="@L["Page:Time:Compare"]" @onclick="@(() => Compare("ready"))">
+                <span class="si-startup-ico"><MoIcon Icon="@MoIcons.Timer" Size="18px" /></span>
+                <span class="si-startup-copy">
+                    <b>@L["Page:Startup:DurationLabel"]</b>
+                    <small>@L["Page:Time:Lead", SystemInfoTiming.Offset(tracked.StartedAtUtc - process, L)]</small>
+                </span>
+                <strong title="@L["Page:Startup:DurationValue", tracked.DurationMs]">@((tracked.DurationMs / 1000d).ToString("N4"))<small>@L["Page:Time:SecondUnit"]</small></strong>
+                <MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" />
+            </button>
+        }
+        else
+        {
+            <div class="si-startup-missing" role="note"><MoIcon Icon="@MoIcons.Info" Size="15px" />@L["Page:Time:NoStartup"]</div>
+        }
+    </div>
+</section>
 
 @code {
     [Parameter, EditorRequired] public SystemInfoSnapshot Snapshot { get; set; } = null!;
     [Parameter, EditorRequired] public SystemInfoPageSession Session { get; set; } = null!;
-    private bool _relative;
+    /// <summary>Ends the running scale at the snapshot instead of the estimated instant.</summary>
+    [Parameter] public bool Frozen { get; set; }
+
     private MoDialogSession? _inspection;
+    private ElementReference _root;
+    private MoElementModule? _module;
+    private SystemInfoSnapshot? _displayed;
+    private List<SystemInfoEvent> _events = [];
+    private bool? _bootCursor;
+    private int _cursor = 500;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_displayed, Snapshot)) return;
+        _displayed = Snapshot;
+        _events = SystemInfoTiming.Events(Snapshot, L);
+        _bootCursor = null;
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return Task.CompletedTask;
+        var path = $"./{Assets["_content/Monica.Core.UI/js/system-info.js"]}";
+        _module = new MoElementModule(JS, path, Lifetime.Closed, JsModuleSession.DocumentResolver);
+        return _module.InvokeVoidAsync("bindLifeline", _root);
+    }
+
+    private RenderFragment Cursor(bool boot, string text, string tip) => @<div class="si-cursor">
+        <input type="range" min="0" max="1000" value="@(_bootCursor == boot ? _cursor : 500)"
+               data-active="@(_bootCursor == boot ? "true" : null)"
+               aria-label="@L[boot ? "Page:Line:Boot" : "Page:Line:Run"]"
+               aria-valuetext="@(_bootCursor == boot ? text : null)"
+               @oninput="args => Inspect(boot, args.Value)" @onblur="ClearCursor" @onpointerleave="ClearCursor" />
+        @if (_bootCursor == boot)
+        {
+            <span class="si-cross" style="left:@Percent(_cursor / 10d)">
+                <span class="si-cross-tip @(_cursor < 200 ? "start" : _cursor > 800 ? "end" : null)">@tip</span>
+            </span>
+        }
+    </div>;
+
+    private void Inspect(bool boot, object? value)
+    {
+        if (!int.TryParse(value?.ToString(), out var at)) return;
+        _bootCursor = boot;
+        _cursor = Math.Clamp(at, 0, 1000);
+    }
+
+    private void ClearCursor() => _bootCursor = null;
+
+    private string Duration(TimeSpan span) => span.TotalMinutes < 1
+        ? L["Page:Time:Seconds", Math.Max(0, span.Seconds)] : SystemInfoTiming.Duration(span, L);
+
+    private static MoVisualRole EventTone(string key) => key switch
+    {
+        "file" => MoVisualRole.Third,
+        "begin" => MoVisualRole.Primary,
+        "ready" => MoVisualRole.Success,
+        _ => MoVisualRole.Info
+    };
 
     private async Task Compare(string key)
     {
@@ -98,10 +239,14 @@
             [nameof(SystemInfoIntervalDialog.Snapshot)] = Snapshot,
             [nameof(SystemInfoIntervalDialog.Now)] = Session.NowUtc,
             [nameof(SystemInfoIntervalDialog.EventKey)] = key
-        }, new MoDialogOptions { Width = "34rem" });
+        }, new MoDialogOptions { Width = "42rem" });
         await _inspection.Completion;
         _inspection = null;
     }
 
-    public void Dispose() => _inspection?.Cancel();
+    public ValueTask DisposeAsync()
+    {
+        _inspection?.Cancel();
+        return _module?.DisposeAsync() ?? ValueTask.CompletedTask;
+    }
 }

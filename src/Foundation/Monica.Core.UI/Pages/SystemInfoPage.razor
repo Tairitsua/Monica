@@ -29,17 +29,20 @@
 <MoRuntimeWorkbench>
     <SystemInfoPageHeader Snapshot="@_session?.Snapshot"
                           IsRefreshing="@(_session?.IsRefreshing == true)"
+                          Stopping="@(_session?.RestartRequested == true)"
                           Stale="@(_session?.RefreshError is not null)"
                           RefreshRequested="RefreshAsync" />
 
     @if (_session?.Snapshot is not null)
     {
-        <MoRuntimeNavigation Current="@WorkbenchRoutes.Runtime">
+        <MoRuntimeNavigation Current="@WorkbenchRoutes.Runtime" RoleAttention="@_session.Snapshot.ApplicationModel?.AttentionCount"
+                             ShowRoles="@(_session.Snapshot.Process.ProcessId is null || _session.Snapshot.ApplicationModel is not null)">
             <Actions>
                 @if (SystemInfoUIOptions.Value.EnableSelfRestartAction)
                 {
                     <MoAuthorize Permission="@SystemInfoPermissions.Restart">
-                        <button type="button" class="si-restart" disabled="@_session.RestartRequested"
+                        <button type="button" class="mo-vl-soft-action mo-vl-role--error si-restart" aria-haspopup="dialog"
+                                disabled="@(_session.RestartRequested || _session.IsRefreshing || _restartConfirmation is not null)"
                                 @onclick="RequestSelfRestartAsync">
                             <MoIcon Icon="@MoIcons.Power" Size="15px" />
                             @L[_session.RestartRequested ? "Page:Status:Stopping" : "Page:Actions:Restart"]
@@ -53,6 +56,12 @@
     @if (_session is null || (_session.Snapshot is null && _session.LoadState == SystemInfoPageLoadState.InitialLoading))
     {
         <SystemInfoLoadState IsLoading="true" />
+    }
+    else if (_session.AccessDenied)
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Warning" Icon="@MoIcons.Lock">
+            @L["Page:AccessDenied"]
+        </MoSemanticCallout>
     }
     else if (_session.Snapshot is null)
     {
@@ -68,6 +77,16 @@
                 <MoIcon Icon="@MoIcons.Warning" /> @L["Page:Messages:RefreshFailed", failure]
             </div>
         }
+        @if (snapshot.Process.ProcessId is null)
+        {
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info" Icon="@MoIcons.Lock">@L["Page:Status:LimitedNote"]</MoSemanticCallout>
+        }
+        @if (_shutdownNotice is not null)
+        {
+            <div class="mo-alert" data-tone="@(_session.RestartRequested ? "warning" : "error")" role="status">
+                <MoIcon Icon="@MoIcons.Power" />@_shutdownNotice
+            </div>
+        }
         <SystemInfoServiceHero Snapshot="@snapshot" Session="@_session" RoleHealthUrl="@_roleHealthUrl" />
 
         <div class="system-info-lower">
@@ -75,21 +94,32 @@
             <aside class="system-info-side">
                 <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
                     <SystemInfoEndpoints Snapshot="@snapshot" />
-                    <SystemInfoCustomLinkPanel Links="@CustomLinks" />
                 </MoAuthorize>
                 @if (_shortcuts.Count > 0)
                 {
-                    <nav class="si-shortcuts" aria-label="@L["Page:Shortcuts"]">
-                        <h2><MoIcon Icon="@MoIcons.ArrowUpRight" Size="17px" />@L["Page:Shortcuts"]</h2>
+                    <nav class="si-shortcuts rt-panel" aria-label="@L["Page:Shortcuts"]">
+                        <h2>
+                            <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Link" Size="15px" /></span>
+                            @L["Page:Shortcuts"]
+                            <span class="si-count">@_shortcuts.Count</span>
+                        </h2>
                         @foreach (var item in _shortcuts)
                         {
-                            <a href="@item.Route" title="@item.ResolveDescription(Localization)">
-                                @if (item.Icon is { Length: > 0 } icon) { <MoIcon Icon="@icon" Size="15px" /> }
-                                @item.ResolveText(Localization)
+                            var description = item.ResolveDescription(Localization);
+                            <a class="si-shortcut" href="@item.Route" title="@description">
+                                <span class="si-shortcut-ico"><MoIcon Icon="@(item.Icon ?? MoIcons.Link)" Size="15px" /></span>
+                                <span class="si-shortcut-copy">
+                                    <b>@item.ResolveText(Localization)</b>
+                                    @if (!string.IsNullOrWhiteSpace(description)) { <small>@description</small> }
+                                </span>
+                                <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
                             </a>
                         }
                     </nav>
                 }
+                <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
+                    <SystemInfoCustomLinkPanel Links="@CustomLinks" />
+                </MoAuthorize>
             </aside>
         </div>
     }
@@ -109,6 +139,7 @@
     }
 
     private string? _roleHealthUrl;
+    private string? _shutdownNotice;
     private IReadOnlyList<NavigationItem> _shortcuts = [];
     private SystemInfoPageSession? _session;
     private MoDialogSession? _restartConfirmation;
@@ -162,6 +193,8 @@
         {
             var normalized = path.Trim('/');
             var item = Pages.GetNavItems().FirstOrDefault(page => page.Route.Equals(normalized, StringComparison.OrdinalIgnoreCase));
+            if (session.Snapshot is { Process.ProcessId: not null, ApplicationModel: null } &&
+                normalized.Equals(WorkbenchRoutes.RuntimeRoles.TrimStart('/'), StringComparison.OrdinalIgnoreCase)) continue;
             if (item is not null && await PageAccess.IsAuthorizedAsync(item))
                 shortcuts.Add(item);
         }
@@ -183,7 +216,8 @@
             new Dictionary<string, object?>
             {
                 [nameof(SystemInfoRestartConfirmDialog.DelaySeconds)] = Math.Max(0d, SystemInfoUIOptions.Value.SelfRestartDelay.TotalSeconds),
-                [nameof(SystemInfoRestartConfirmDialog.Snapshot)] = session.Snapshot
+                [nameof(SystemInfoRestartConfirmDialog.Snapshot)] = session.Snapshot,
+                [nameof(SystemInfoRestartConfirmDialog.Stale)] = session.RefreshError is not null
             },
             new MoDialogOptions { Width = "30rem" });
 
@@ -196,13 +230,13 @@
         var error = result;
         if (result.IsFailure())
         {
-            Notifications.Publish(L["Page:Messages:RestartFailed", error.Message ?? string.Empty], MoNoticeKind.Error);
+            _shutdownNotice = L["Page:Messages:RestartFailed", error.Message ?? string.Empty];
+            Notifications.Publish(_shutdownNotice, MoNoticeKind.Error);
             return;
         }
 
-        Notifications.Publish(
-            result.Message ?? L["Page:Messages:RestartRequestedFallback"].Value,
-            MoNoticeKind.Warning);
+        _shutdownNotice = result.Message ?? L["Page:Messages:RestartRequestedFallback"].Value;
+        Notifications.Publish(_shutdownNotice, MoNoticeKind.Warning);
     }
 
     public async ValueTask DisposeAsync()

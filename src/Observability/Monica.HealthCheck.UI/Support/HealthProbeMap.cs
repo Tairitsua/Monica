@@ -20,10 +20,11 @@ internal sealed class HealthProbeMap
         Lanes = [ready, live, Lane("other", null)];
         Wall = snapshot.Duration;
         Overlap = ready.Entries.Count(entry => HealthCheckPageSession.MatchesProbe(entry, "live"));
-        Attention = ordered.Count(entry => entry.Status != HealthCheckState.Healthy);
-        ByDuration = ordered.OrderByDescending(entry => entry.Duration).ToArray();
-        Default = Lanes.FirstOrDefault(lane => lane.Code == 503)?.Entries[0]
-            ?? (Attention > 0 ? ordered[0] : ByDuration.FirstOrDefault());
+        ByDuration = ordered.OrderByDescending(entry => entry.Duration)
+            .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+        Attention = ByDuration.Where(entry => entry.Status != HealthCheckState.Healthy)
+            .OrderByDescending(entry => entry.Status).ToArray();
+        Prominent = Attention.Length > 0 ? Attention : ByDuration.Take(5).ToArray();
 
         Verdict = (ready.Status, live.Status) switch
         {
@@ -40,10 +41,11 @@ internal sealed class HealthProbeMap
 
     public HealthProbeLane[] Lanes { get; }
     public HealthCheckEntrySnapshot[] ByDuration { get; }
-    public HealthCheckEntrySnapshot? Default { get; }
+    public HealthCheckEntrySnapshot[] Attention { get; }
+    public HealthCheckEntrySnapshot[] Prominent { get; }
     public TimeSpan Wall { get; }
     public int Overlap { get; }
-    public int Attention { get; }
+    public int? Code => Verdict.State is { } state ? HealthProbeLane.ResponseCode(state) : null;
     public (string Key, HealthCheckState? State) Verdict { get; }
 }
 

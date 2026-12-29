@@ -1,18 +1,88 @@
-.system-info-dossier { min-width: 0; padding: 20px 22px 10px; border: 1px solid var(--mo-color-border); border-radius: var(--mo-radius-panel); background: var(--mo-color-surface); }
-.system-info-dossier header { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; }
-.system-info-dossier h2 { margin: 0; font-size: 15px; font-weight: 650; }
-.system-info-dossier time { color: var(--mo-color-text-muted); font: 12px var(--mo-font-family-mono); }
-.system-info-dossier ::deep .mo-tab-list { flex-wrap: wrap; }
-.system-info-facts { margin: 0; min-width: 0; }
+.system-info-dossier { container: dossier / inline-size; overflow-wrap: anywhere; }
+.system-info-dossier header time { color: var(--rt-sub); font: 12px var(--rt-mono); }
+.system-info-dossier .rt-segment button { min-height: 26px; font-size: 12px; }
+.si-warning { color: var(--mo-color-warning-strong); }
+.system-info-facts { display: grid; min-width: 0; margin: 0; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 24px; }
+.system-info-facts ::deep .system-info-evidence-row:has(.is-path, .host-role) { grid-column: 1/-1; }
 .system-info-facts ::deep .system-info-evidence-row:last-child { border-bottom: 0; }
 .evidence-chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid var(--mo-color-border); border-radius: 999px; color: var(--mo-color-text-muted); font: 400 11.5px/1.6 var(--mo-font-family-body); }
 .evidence-note { display: block; width: 100%; color: var(--mo-color-text-muted); font: 400 11.5px/1.5 var(--mo-font-family-body); }
-@container page (max-width: 620px) { .system-info-dossier { padding: 16px 16px 8px; } }
-.host-role, .role-summary { display: inline-flex; gap: .35rem; align-items: center; padding: .14rem .5rem; border-radius: 2rem; font-size: .76rem; color: var(--mo-color-accent); }
+
+.host-role { display: inline-flex; gap: .35rem; align-items: center; padding: .14rem .5rem; border-radius: 2rem; font-size: .76rem; color: var(--mo-color-accent); }
 .host-role { border: 1px solid var(--mo-color-divider); overflow-wrap: anywhere; }
 .host-role i { width: .43rem; height: .43rem; border-radius: 50%; background: var(--mo-color-text-muted); }
 .host-role.healthy i { background: var(--mo-color-success); }
 .host-role.degraded i { background: var(--mo-color-warning); }
 .host-role.unhealthy { color: var(--mo-color-error-strong); border-color: currentColor; }
 .host-role.unhealthy i { background: var(--mo-color-error); }
-.host-role[href]:hover, .role-summary[href]:hover { text-decoration: underline; }
+.host-role[href]:hover { text-decoration: underline; }
+.si-doc-group {
+    padding: 16px var(--rt-pad) 18px;
+    border-top: 1px solid var(--rt-line);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.si-doc-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+h3.si-doc-head { font-size: 14px; font-weight: 620; }
+
+/* Debug policy card */
+.si-debug-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 13px 15px;
+    border-radius: 9px;
+    background: var(--rt-pale);
+    box-shadow: inset 0 0 0 1px var(--rt-ring);
+}
+.si-debug-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.si-debug-head b { font-size: 13px; color: var(--rt-text); }
+.si-debug-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.si-debug-grid > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: var(--rt-surface);
+    box-shadow: inset 0 0 0 1px var(--rt-line);
+}
+.si-debug-grid span { font-size: 11.5px; color: var(--rt-sub); }
+.si-debug-grid strong { font-size: 13.5px; color: var(--rt-text); }
+.si-debug-grid code { font-size: 11.5px; color: var(--rt-sub); overflow-wrap: anywhere; }
+.si-debug-card p { font-size: 12.5px; color: var(--rt-sub); line-height: 1.5; }
+
+/* Peer apps */
+.si-peers {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--rt-line);
+}
+.si-peers-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--rt-sub); }
+.si-peer-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 12.5px; }
+.si-peer-app { font-weight: 600; color: var(--rt-text); }
+.si-doc-head .mo-vl-tile, .system-info-dossier .rt-line .mo-vl-tile { width: 30px; height: 30px; }
+.si-debug-card .rt-state { white-space: normal; }
+@container dossier (max-width: 680px) {
+    .system-info-facts { grid-template-columns: minmax(0, 1fr); }
+}
+@container dossier (max-width: 460px) {
+    .si-debug-grid { grid-template-columns: minmax(0, 1fr); }
+}

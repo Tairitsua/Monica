@@ -5,6 +5,7 @@
     }
   },
   "Page": {
+    "AccessDenied": "Access to system information was denied. Check your permissions and reopen the page.",
     "Shortcuts": "Workbench shortcuts",
     "Roles": {
       "AppId": "Application ID",
@@ -14,11 +15,16 @@
       "Assigned": "Assigned roles",
       "Peers": "Peer applications",
       "Inactive": "View inactive roles",
-      "Summary": "{0} of {1} roles reporting",
-      "Local": "Local roles",
+      "Summary": "{0} of {1} local roles reporting status",
+      "Local": "Local assigned roles",
       "Unhealthy": "Unhealthy",
       "Degraded": "Degraded",
-      "All": "All roles"
+      "All": "Open role health",
+      "Healthy": "Healthy",
+      "Initializing": "Initializing",
+      "Unobserved": "Unobserved",
+      "Calm": "No local role reports degraded or unhealthy status.",
+      "Empty": "No roles are assigned to this host."
     },
     "Policies": {
       "Framework": "Framework",
@@ -28,23 +34,37 @@
       "Model": "Application model",
       "Enabled": "Enabled",
       "Disabled": "Disabled",
-      "Candidate": "Deployment candidate · {0}",
-      "Invalid": "Invalid or unavailable"
+      "Candidate": "Deployment candidate",
+      "Invalid": "Invalid or unavailable",
+      "Debug": "Application:DebugMode policy",
+      "Frozen": "Frozen at startup",
+      "Autonomous": "Autonomous work",
+      "Loaded": "Loaded modules",
+      "Same": "In sync",
+      "Drift": "Candidate changed",
+      "SameNote": "The candidate matches the policy frozen at startup.",
+      "DriftNote": "Restart the host to apply the changed policy.",
+      "InvalidNote": "The candidate could not be validated. The startup policy remains active."
     },
     "Recovery": {
-      "Impact": "Restart impact on this instance",
-      "Interrupted": "Restart interrupts all {0} roles assigned to this instance."
+      "Impact": "Shutdown impact",
+      "Interrupted": "Shutdown interrupts all {0} roles assigned to this host."
     },
     "Title": "System information",
     "Summary": "Application identity and runtime evidence for this host.",
     "Actions": {
       "Refresh": "Refresh",
-      "Restart": "Restart host",
-      "Retry": "Try again"
+      "Restart": "Graceful shutdown",
+      "Retry": "Try again",
+      "Refreshing": "Refreshing…"
     },
     "Status": {
       "Bound": "Bound",
-      "Stopping": "Shutdown requested"
+      "Stopping": "Shutdown requested",
+      "Running": "Running",
+      "Stale": "Last known state",
+      "Limited": "Ordinary view",
+      "LimitedNote": "Machine name, process ID, paths, listening addresses, Monica policies and application model details require SystemInfo.ViewSensitive."
     },
     "ServiceIdentity": {
       "ProcessStarted": "Process started"
@@ -57,7 +77,8 @@
       "AriaLabel": "Service evidence summary",
       "ProcessUptime": "Process uptime",
       "WorkingSet": "Working set",
-      "ProcessId": "Process ID"
+      "ProcessId": "Process ID",
+      "Redacted": "Redacted"
     },
     "Sections": {
       "Runtime": {
@@ -119,7 +140,8 @@
         "SupervisorNote": "An external supervisor controls whether this service starts again.",
         "Fact": "This is not an in-process restart.",
         "Cancel": "Cancel",
-        "Confirm": "Request shutdown"
+        "Confirm": "Request shutdown",
+        "Stale": "The latest refresh failed. The details above show the last successful capture."
       },
       "Endpoint": {
         "Title": "Endpoint evidence",
@@ -132,7 +154,7 @@
     "Messages": {
       "RefreshSucceeded": "System evidence refreshed.",
       "RefreshFailed": "Failed to refresh system evidence: {0}",
-      "RestartFailed": "Failed to request service restart: {0}",
+      "RestartFailed": "Could not request graceful shutdown. {0}",
       "RestartRequestedFallback": "Graceful shutdown has been requested. The host will stop shortly."
     },
     "Copy": {
@@ -144,7 +166,7 @@
     "Time": {
       "Day": "{0:N0} day",
       "Days": "{0:N0} days",
-      "Units": "Hours · minutes · seconds",
+      "Units": "hh · mm · ss",
       "Seconds": "{0} s",
       "SecondUnit": "s",
       "FrozenLabel": "Uptime at capture {0}",
@@ -152,44 +174,61 @@
       "Reference": "Time reference",
       "Captured": "At capture",
       "Estimated": "Estimated now",
-      "Resume": "Resume",
-      "Frozen": "Pinned to capture time",
-      "Age": "{0} since capture",
-      "Help": "Reading this clock",
-      "HelpIntro": "One rotation is 60 seconds. The count below the time increases after each full 24 hours of uptime.",
-      "HelpCaptured": "The diamond marks the captured second. Select At capture to pause the display.",
-      "HelpEstimate": "The dot advances with elapsed time since capture. Refresh the snapshot to verify that the process is still running.",
+      "Frozen": "Frozen at capture ({0})",
+      "Age": "{0} since capture (estimate only)",
+      "Help": "How uptime and capture work",
+      "HelpIntro": "The clock shows hours, minutes and seconds. Each full 24 hours adds one day, regardless of when midnight falls.",
+      "HelpCaptured": "Freeze the clock and timeline at the captured instant. Refresh to confirm that the process is still running.",
+      "HelpEstimate": "The estimate advances every second. Memory, listening addresses and role status stay at their last captured values. Hatching marks the unobserved span, expanded for visibility when short.",
       "Runtime": "Runtime",
-      "Events": "Startup events",
+      "Events": "Startup chronology",
       "Absolute": "Host time",
-      "Relative": "Offsets",
-      "Event": "Event",
       "Origin": "From process start",
       "Process": "Process started",
       "Sample": "Snapshot captured",
-      "Written": "Artifact last written",
-      "Begin": "Application timer started",
+      "Written": "Artifact written",
+      "Begin": "App timing start",
       "Ready": "Host ready",
-      "Compare": "Compare timestamps",
+      "Compare": "Compare time interval",
       "From": "From",
       "To": "To",
       "Delta": "Clock difference",
       "Point": "Inspect interval",
       "AfterCapture": "This point is after the snapshot. Process state is unverified.",
       "CompareHint": "Drag or use the arrow keys to inspect a point in the interval. A separate timer measures application startup.",
-      "Lead": "Timer starts {0} from process start",
-      "Monotonic": "Measured on a monotonic clock from the application marker to ApplicationStarted.",
-      "NoStartup": "Startup timing was disabled or the host has not yet reported readiness."
+      "Lead": "Monotonic timer started {0} from process start",
+      "Monotonic": "Monotonic startup",
+      "NoStartup": "Startup timing was disabled or the host has not yet reported readiness.",
+      "ShortSeconds": "{0:N2} s"
     },
     "Facts": {
       "Heading": "Snapshot evidence",
-      "Host": "Host",
-      "Runtime": "Process",
+      "Host": "Host & process",
       "Artifact": "Entry assembly",
       "Model": "Application model",
       "Name": "Application name",
       "Environment": "Environment",
-      "Version": "Application version"
+      "Version": "Application version",
+      "All": "All evidence",
+      "Monica": "Monica policies"
+    },
+    "Finding": {
+      "Live": "Host {0} runs {1}. {2} The last capture was {3} ago. Hatching marks the unobserved interval.",
+      "Captured": "Host {0} was running {1} at {3}. {2}",
+      "Startup": "Application startup took {0}.",
+      "NoStartup": "No startup duration was recorded."
+    },
+    "Line": {
+      "Title": "Process lifeline",
+      "Boot": "Startup phase",
+      "Run": "Running span",
+      "SecondsScale": "Seconds scale",
+      "Artifact": "Artifact written",
+      "Verified": "Verified running",
+      "Unobserved": "Unobserved since capture",
+      "Capture": "Captured",
+      "Now": "Est.",
+      "Hint": "Hover or use ← / → to inspect an instant. Select a milestone to compare intervals."
     }
   },
   "CustomLinks": {

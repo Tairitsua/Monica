@@ -6,48 +6,48 @@
 @inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 
 <div class="oi-timeline" @ref="_root">
-    @if (Snapshot.Window is null)
+    @if (Snapshot.Window is { } window)
     {
-        <p class="oi-empty-inline">@L["Design:Disabled"]</p>
-    }
-    else if (Snapshot.Window is { Incomplete: true })
-    {
-        <p class="oi-empty-inline">@L["Design:Incomplete"]</p>
-    }
-    @if (Query.Sequence is { } requested && !_matches.Any(entry => entry.Sequence == requested))
-    {
-        <p class="oi-sheet-scope" role="status">@L["Design:SequenceUnavailable", requested]</p>
-    }
-    @if (Snapshot.Window is { Incomplete: false } && _matches.Length == 0)
-    {
-        <p class="oi-empty-inline">@L["Design:NoHistoryInSheet"]</p>
+        <div class="oi-history-counts">
+            <span>@L["Design:Focus:Retained", window.Retained] / @L["Design:TotalCount", window.Total]</span>
+            <span>@L["Design:Events:Evicted"] @window.Evicted · @L["Design:Events:Cleared"] @window.Cleared</span>
+        </div>
+        @if (window.Incomplete)
+        {
+            <p class="oi-empty-inline">@L["Design:Incomplete"]</p>
+        }
+        else if (_matches.Length == 0)
+        {
+            <p class="oi-empty-inline">@L["Design:NoHistoryInSheet"]</p>
+        }
     }
     else
     {
-        <ol class="oi-entry-list">
+        <p class="oi-empty-inline">@L["Design:Disabled"]</p>
+    }
+    @if (Query.Sequence is { } requested && _selected is null)
+    {
+        <p class="oi-empty-inline" role="status">@L["Design:SequenceUnavailable", requested]</p>
+    }
+    @if (_matches.Length > 0)
+    {
+        <div class="oi-sequences" role="group" aria-label="@L["Design:SheetTabs:Timeline"]">
             @foreach (var entry in _matches.Skip(Page * PageSize).Take(PageSize))
             {
-                var pinned = entry.Sequence == Query.Sequence;
-                var selected = pinned || Query.Sequence is null && entry == _matches[Page * PageSize];
-                var role = ResourceEvidence.LevelRole(entry.Level);
-                <li class="oi-entry-card is-exception @(pinned ? "is-pinned" : null)" @key="entry.Sequence"
-                    tabindex="@(pinned ? "-1" : null)" data-pinned="@(pinned ? "true" : null)">
-                    <button type="button" class="oi-entry-head @role.ToCssClass()" data-mo-query-key="seq" value="@entry.Sequence"
-                            data-mo-replace aria-expanded="@(selected ? "true" : "false")">
-                        <MoIcon Icon="@ObservableExceptions.LevelIcon(entry.Level)" Size="15px" Label="@L[$"Design:Levels:{entry.Level}"]" />
-                        <strong>@ObservableText.ShortType(entry.TypeName)</strong>
-                        <span>#@entry.Sequence</span>
-                        <time datetime="@entry.Timestamp.ToString("O")">@Time.FormatTime(entry.Timestamp)</time>
-                        <MoIcon Icon="@(selected ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="14px" />
-                    </button>
-                    @if (selected)
-                    {
-                        <ObservableExceptionDetails @key="entry.Sequence" Source="@Snapshot" Entry="@entry" CanViewStacks="@CanViewStacks" />
-                    }
-                </li>
+                var label = $"#{entry.Sequence} · {L[$"Design:Levels:{entry.Level}"]} · {ObservableText.ShortType(entry.TypeName)} · {Time.Format(entry.Timestamp)}";
+                <button type="button" @key="entry.Sequence" class="@ResourceEvidence.LevelRole(entry.Level).ToCssClass()"
+                        data-mo-query-key="seq" value="@entry.Sequence" data-mo-replace
+                        title="@label" aria-label="@label" aria-pressed="@(entry == _selected ? "true" : "false")"
+                        data-pinned="@(entry.Sequence == Query.Sequence ? "true" : null)">
+                    <i aria-hidden="true"></i>#@entry.Sequence
+                </button>
             }
-        </ol>
+        </div>
         <MoCompactPager PageSize="@PageSize" Total="@_matches.Length" Page="@(Page + 1)" PageChanged="SelectPage" />
+        @if (_selected is { } selected)
+        {
+            <ObservableExceptionDetails @key="selected.Sequence" Source="@Snapshot" Entry="@selected" CanViewStacks="@CanViewStacks" />
+        }
     }
 </div>
 
@@ -57,6 +57,7 @@
 
     private const int PageSize = 7;
     private ExceptionEvidence[] _matches = [];
+    private ExceptionEvidence? _selected;
     private ElementReference _root;
     private MoElementModule? _browser;
     private long? _sequence;
@@ -78,12 +79,16 @@
     protected override void OnParametersSet()
     {
         if (_snapshot == Snapshot && _sequence == Query.Sequence) return;
-        _snapshot = Snapshot;
+        if (_snapshot != Snapshot)
+        {
+            _snapshot = Snapshot;
+            _matches = Snapshot.Window?.Entries.Reverse().ToArray() ?? [];
+        }
         _sequence = Query.Sequence;
-        _matches = Snapshot.Window?.Entries.Reverse().ToArray() ?? [];
-        var index = Array.FindIndex(_matches, entry => entry.Sequence == _sequence);
+        var index = _sequence is null ? 0 : Array.FindIndex(_matches, entry => entry.Sequence == _sequence);
+        _selected = index >= 0 && index < _matches.Length ? _matches[index] : null;
         _page = index < 0 ? 0 : index / PageSize;
-        _reveal = index >= 0;
+        _reveal = _sequence is not null && _selected is not null;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

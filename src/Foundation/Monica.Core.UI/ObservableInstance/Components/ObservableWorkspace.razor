@@ -15,12 +15,28 @@
 
 @{
     var pageTitle = L[IsExceptions ? "Design:ExceptionsTitle" : "Design:MonitorTitle"];
+    var assigned = _query.Unassigned ? null : _evidence;
+    var disabled = _retentionDisabled || assigned?.Resources is [{ Snapshot.Window: null }, ..];
+    var attention = !IsExceptions && assigned?.Unhealthy.Length > 0;
     var path = IsExceptions ? WorkbenchRoutes.RuntimeExceptions : WorkbenchRoutes.RuntimeInstances;
 }
 <PageTitle>@pageTitle</PageTitle>
 <MoPageModule Asset="@CHART_ASSET" />
 <MoRuntimeWorkbench>
-    <MoPageMasthead Icon="@(IsExceptions ? MoIcons.Bug : MoIcons.Pulse)" Title="@pageTitle">
+    <MoPageMasthead Icon="@(IsExceptions ? MoIcons.Bug : MoIcons.Pulse)" Title="@pageTitle" Crumb="@L["Design:Crumb"]">
+        <TitleContent>
+            <span class="oi-title">
+                @pageTitle
+                @if (_evidence is { } current)
+                {
+                    var tone = disabled ? MoVisualRole.Neutral : attention ? current.Unhealthy[0].HealthRole : MoVisualRole.Info;
+                    <span class="mo-vl-status mo-vl-status--pill @tone.ToCssClass()">
+                        <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                        @(disabled ? L["Design:RetentionOff"] : attention ? L["Design:Attention", current.Unhealthy.Length] : L["Design:Manual"])
+                    </span>
+                }
+            </span>
+        </TitleContent>
         <Meta>
             @if (_evidence is not null)
             {
@@ -40,7 +56,8 @@
             </button>
         </Actions>
     </MoPageMasthead>
-    <MoRuntimeNavigation Current="@path" Role="@_query.Role" />
+    <MoRuntimeNavigation Current="@path" Role="@_query.Role" InstanceAttention="@(assigned?.Unhealthy.Length)"
+                         RetainedExceptions="@(disabled ? null : (long?)assigned?.Retained)" Actions="@RoleScope" />
 
     @if (IsExceptions && !_retentionDisabled)
     {
@@ -56,24 +73,6 @@
             </div>
         </MoAuthorize>
     }
-    @if (_query.Role is { } role && _evidence is { } scoped)
-    {
-        <div class="oi-context">
-            <div class="rt-line">
-                <MoIcon Icon="@MoIcons.ShieldCheck" Size="17px" /> @L["Design:SheetMeta:Role"]
-                @if (_canViewRoles)
-                {
-                    <a class="rt-link" href="@($"{WorkbenchRoutes.RuntimeRoles.TrimStart('/')}?role={Uri.EscapeDataString(role)}")">@role</a>
-                }
-                else { <strong>@role</strong> }
-                <span class="rt-sub">@L["Design:ScopedCount", scoped.Resources.Length]</span>
-            </div>
-            <button type="button" class="rt-link" data-mo-reset-keys="role focus record inspect registration tab seq section">
-                @L["Design:AllRoles"] <MoIcon Icon="@MoIcons.Close" Size="14px" />
-            </button>
-        </div>
-    }
-
     @if (_readError is not null && _evidence is { } prior)
     {
         <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Design:StaleTitle"]">
@@ -96,7 +95,9 @@
             <MoContentState>
                 <MoIcon Icon="@MoIcons.Archive" Size="24px" />
                 <h2>@L["Design:Disabled"]</h2>
-                <a href="@WorkbenchRoutes.RuntimeInstances.TrimStart('/')" class="mo-button" data-variant="outlined">
+                <a href="@ObservableViewQuery.Link(Navigation, WorkbenchRoutes.RuntimeInstances, ("role", _query.Role))"
+                   class="mo-button" data-variant="filled" data-tone="primary">
+                    <MoIcon Icon="@MoIcons.Pulse" Size="14px" />
                     @L["Design:MonitorTitle"]
                 </a>
             </MoContentState>
@@ -148,6 +149,23 @@
         var snapshot = capture.ById.GetValueOrDefault(id)?.Snapshot;
         <ObservableSnapshotSheet @key="(id, _query.Registration ?? snapshot?.Identity.RegistrationId, _query.Role)" InstanceId="@id"
                                  Snapshot="snapshot" Query="_query" ChangeInspection="OpenInspection" Closed="CloseInspection"
-                                 Clear="ClearHistoryAsync" Busy="_busy" />
+                                 Clear="ClearHistoryAsync" Busy="_busy" Stale="@(_readError is not null)" CanViewRoles="_canViewRoles" />
     }
 </MoRuntimeWorkbench>
+
+@code {
+    private RenderFragment? RoleScope => _query.Role is { } role && _evidence is { } scoped
+        ? @<div class="oi-role-scope mo-vl-role--primary">
+            <MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />
+            <span>@L["Design:SheetMeta:Role"] · <strong>@role</strong> · @L["Design:ScopedCount", scoped.Resources.Length]</span>
+            @if (_canViewRoles)
+            {
+                <a class="rt-link" href="@ObservableViewQuery.Link(Navigation, WorkbenchRoutes.RuntimeRoles, ("role", role))">@L["Design:RoleHealth"]</a>
+            }
+            <button type="button" class="mo-icon-button" data-mo-reset-keys="role focus record source inspect registration tab seq section"
+                    aria-label="@L["Design:AllRoles"]" title="@L["Design:AllRoles"]">
+                <MoIcon Icon="@MoIcons.Close" Size="14px" />
+            </button>
+        </div>
+        : null;
+}

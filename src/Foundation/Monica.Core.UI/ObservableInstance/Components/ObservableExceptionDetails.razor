@@ -13,6 +13,12 @@
     <h3>@MoIdentifier.Wrap(Entry.TypeName) <MoCopyButton Value="@Entry.TypeName" Label="@L["Design:CopyField", L["Design:Events:Type"]]" /></h3>
     <p>@Entry.Message</p>
     @Origin
+    <div class="oi-correlations">
+        @Correlation("TraceId", Entry.TraceId)
+        @Correlation("SpanId", Entry.SpanId)
+        @Correlation("OperationId", Entry.OperationId)
+        @Correlation("MessageId", Entry.MessageId)
+    </div>
     @if (!CanViewStacks)
     {
         <p class="oi-note" role="status"><MoIcon Icon="@MoIcons.Lock" Size="15px" /> @L["Design:Events:Hidden"]</p>
@@ -54,11 +60,25 @@
 </section>
 
 @code {
+    /// <summary>One retained event after stack authorization.</summary>
     [Parameter, EditorRequired] public ExceptionEvidence Entry { get; set; } = default!;
+    /// <summary>The registration that owns this event. Absent for unassigned records.</summary>
     [Parameter] public ObservableInstanceSnapshot? Source { get; set; }
+    /// <summary>Whether stack text may be displayed.</summary>
     [Parameter] public bool CanViewStacks { get; set; }
+    /// <summary>Optional action targeting the exact event in its instance sheet.</summary>
     [Parameter] public RenderFragment? Heading { get; set; }
+    /// <summary>Optional navigation to the owning instance.</summary>
     [Parameter] public RenderFragment? Origin { get; set; }
+
+    private RenderFragment Correlation(string label, string? value) => @<text>
+        @if (!string.IsNullOrEmpty(value))
+        {
+            <MoCopyButton Value="@value" Label="@L["Design:CopyField", $"{label} · {value}"]">
+                <span>@label</span><code>@value</code>
+            </MoCopyButton>
+        }
+    </text>;
 
     private RenderFragment Fact(string label, string? value) => @<text>
         @if (!string.IsNullOrEmpty(value))

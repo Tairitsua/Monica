@@ -1,7 +1,7 @@
 import { onDetach } from "../../Monica.UI.Primitives/element-lifetime.js";
 
-// Keyboard focus and the SVG's transient caption stay in the document. Activating a link
-// follows the same URL as the directory, including any committed filters.
+// Both instruments use a single tab stop. Arrow navigation selects a timing row immediately,
+// while role links only open their evidence sheet on activation.
 export function attach(id) {
     const group = document.getElementById(id);
     if (!group) return;
@@ -9,7 +9,6 @@ export function attach(id) {
     const selector = "[data-health-item]";
     const controller = new AbortController();
     const { signal } = controller;
-    const caption = group.querySelector("[data-health-caption]");
     let items, active;
 
     function sync() {
@@ -19,16 +18,6 @@ export function attach(id) {
             ?? items.find(item => item.dataset.healthItem === active?.dataset.healthItem)
             ?? items[0];
         for (const item of items) item.tabIndex = item === active ? 0 : -1;
-        preview(group.querySelector(selector + ":hover") ?? group.querySelector(selector + ":focus"));
-    }
-
-    function preview(item) {
-        if (!caption) return;
-        caption.hidden = !item;
-        if (item) {
-            caption.querySelector("b").textContent = item.dataset.healthItem;
-            caption.querySelector("small").textContent = item.dataset.state;
-        }
     }
 
     group.addEventListener("keydown", event => {
@@ -43,33 +32,24 @@ export function attach(id) {
             case "ArrowDown": next = (index + 1) % items.length; break;
             case "ArrowLeft":
             case "ArrowUp": next = (index + items.length - 1) % items.length; break;
-            case "Escape": preview(null); return;
             default: return;
         }
         event.preventDefault();
-        items[next].focus();
+        const target = items[next];
+        target.focus();
+        if (target instanceof HTMLButtonElement) target.click();
     }, { signal });
 
     group.addEventListener("focusin", event => {
         const item = event.target.closest(selector);
-        if (!item) return;
-        if (active !== item) {
-            if (active) active.tabIndex = -1;
-            active = item;
-            item.tabIndex = 0;
-        }
-        preview(item);
+        if (!item || active === item) return;
+        if (active) active.tabIndex = -1;
+        active = item;
+        item.tabIndex = 0;
     }, { signal });
-    if (caption) {
-        group.addEventListener("focusout", () => preview(null), { signal });
-        group.addEventListener("pointerover", event => preview(event.target.closest(selector)), { signal });
-        group.addEventListener("pointerleave", () => preview(group.querySelector(selector + ":focus")), { signal });
-    }
 
     const updates = new MutationObserver(sync);
-    updates.observe(group.querySelector("[data-health-list]") ?? group, {
-        subtree: true, childList: true, attributeFilter: ["data-health-item", "data-state", "aria-pressed"]
-    });
+    updates.observe(group, { subtree: true, childList: true, attributeFilter: ["data-health-item", "aria-pressed"] });
     onDetach(group, () => {
         controller.abort();
         updates.disconnect();

@@ -19,6 +19,9 @@
     <StaticWebAssetFingerprintPattern Include="ExecutionPipelineChainMatrixModule"
                                      Pattern="js/execution-pipeline.js"
                                      Expression="#[.{fingerprint}]" />
+    <StaticWebAssetFingerprintPattern Include="SystemInfoModule"
+                                     Pattern="js/system-info.js"
+                                     Expression="#[.{fingerprint}]" />
     <StaticWebAssetFingerprintPattern Include="ObservableInstanceModule"
                                      Pattern="js/observable-instance.js"
                                      Expression="#[.{fingerprint}]" />

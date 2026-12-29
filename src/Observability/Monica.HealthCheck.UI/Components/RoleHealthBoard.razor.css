@@ -1,0 +1,139 @@
+.rh-board-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px var(--rt-pad) 18px;
+    min-width: 0;
+}
+.rh-hero-stat { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.rh-big-num {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+    font-family: var(--mo-font-family-display, var(--mo-font-family-body));
+    font-variant-numeric: tabular-nums;
+    line-height: .95;
+}
+.rh-big-num strong {
+    font-size: clamp(42px, 4.4vw, 56px);
+    font-weight: 300;
+    letter-spacing: -.04em;
+    color: var(--rt-color);
+}
+.rh-big-num span { font-size: 18px; color: var(--rt-sub); font-weight: 400; }
+.rh-big-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rh-big-copy h2 { font-size: 16px; font-weight: 620; }
+
+/* State filter pills inside topology board */
+.rh-state-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.rh-st-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 28px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--rt-surface);
+    border: 1px solid var(--rt-line);
+    color: var(--rt-color);
+    font-size: 12px;
+    font-weight: 530;
+    transition: background-color var(--mo-duration-fast) var(--mo-ease), border-color var(--mo-duration-fast) var(--mo-ease);
+}
+.rh-st-pill b { font-size: 11.5px; }
+.rh-st-pill.is-zero { color: var(--rt-sub); border-style: dashed; }
+.rh-st-pill:hover { background: var(--rt-pale); border-color: var(--rt-ring); }
+.rh-st-pill[aria-pressed="true"] {
+    background: var(--rt-pale);
+    border-color: var(--rt-mark);
+    font-weight: 620;
+}
+
+/* Domain-grouped role tiles */
+.rh-domains {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.rh-dom-group {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    align-items: start;
+    gap: 8px 12px;
+}
+.rh-dom-lbl {
+    padding-top: 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--rt-sub);
+    overflow-wrap: anywhere;
+}
+.rh-dom-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+.rh-tile {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: min(118px, 100%);
+    max-width: 100%;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    padding: 7px 10px;
+    border-radius: var(--mo-radius-tile);
+    background: var(--rt-pale);
+    box-shadow: inset 0 0 0 1px var(--rt-ring);
+    color: var(--rt-color);
+    transition: background-color var(--mo-duration-fast) var(--mo-ease), box-shadow var(--mo-duration-fast) var(--mo-ease);
+}
+.rh-tile:hover { background: var(--rt-pale); box-shadow: inset 0 0 0 1px var(--rt-mark); }
+.rh-tile.is-selected { box-shadow: inset 0 0 0 2px var(--rt-mark); }
+.rh-tile.is-dim { background: var(--rt-surface); box-shadow: inset 0 0 0 1px var(--rt-line); }
+.rh-tile-top {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+}
+.rh-tile-top b { color: var(--rt-text); font-weight: 600; }
+.rh-tile-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--rt-sub);
+}
+.rh-board-foot {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--rt-line);
+    font-size: 12px;
+    color: var(--rt-sub);
+}
+.rh-board-hint { margin-left: auto; color: var(--rt-sub); font-size: 11.5px; }
+
+.rh-board-col ::deep .mo-icon { flex: none; }
+.rh-board-foot { overflow-wrap: anywhere; }
+.rh-dom-tiles, .rh-tile-top b { min-width: 0; }
+.rh-tile-foot { flex-wrap: wrap; }
+.rh-tile-top b, .rh-st-pill b { font-family: var(--rt-mono); }
+.rh-tile:focus-visible, .rh-st-pill:focus-visible { outline: 2px solid var(--rt-accent); outline-offset: 2px; }
+.rh-tile.is-dim:is(:hover, :focus-visible) { background: var(--rt-pale); }
+
+@container page (max-width: 600px) {
+    .rh-dom-group { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .rh-dom-lbl { padding-top: 0; }
+    .rh-tile { flex: 1 1 130px; }
+}
