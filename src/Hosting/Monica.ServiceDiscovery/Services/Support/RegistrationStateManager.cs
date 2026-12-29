@@ -13,7 +13,7 @@ namespace Monica.ServiceDiscovery.Services.Support;
 /// <summary>
 /// Registration state manager based on StateStore
 /// </summary>
-public class RegistrationStateManager(
+internal sealed class RegistrationStateManager(
     [FromKeyedServices(nameof(ModuleServiceDiscovery))] IStateStore stateStore,
     IServiceDiscoveryClientInfo clientInfo,
     ILeaderElectionService leaderElectionService,

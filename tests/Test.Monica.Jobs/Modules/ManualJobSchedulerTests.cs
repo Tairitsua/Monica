@@ -91,6 +91,44 @@ public sealed class ManualJobSchedulerTests
         Assert.Equal(0, probe.SharedOpens);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteRecurringJobAsync_ShouldBindOnlyTheScopedAttemptAndLeaveNoHistory(bool fail)
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string instance = "synthetic-recurring";
+        var probe = new Probe
+        {
+            OnRecurring = (id, cancellation) =>
+            {
+                Assert.Equal(instance, id);
+                Assert.Equal(token, cancellation);
+                if (fail) throw new InvalidOperationException("Attempt failed");
+            }
+        };
+        await using var host = await new ManualFactory(probe, TimeProvider.System, polling: false)
+            .CreateAsync(cancellationToken: token);
+        await using var scope = host.CreateScope(token);
+        var context = scope.Resolve<IJobExecutionContext>();
+
+        if (fail)
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => scope.ExecuteRecurringJobAsync<Recurring>(instance));
+            Assert.Equal("Attempt failed", error.Message);
+        }
+        else
+        {
+            await scope.ExecuteRecurringJobAsync<Recurring>(instance);
+        }
+
+        Assert.Equal(1, probe.RecurringRuns);
+        Assert.Throws<InvalidOperationException>(() => context.InstanceId);
+        Assert.Null(await scope.Resolve<IJobSchedulerStore>().GetExecutionAsync(SCOPE, instance, token));
+        Assert.Equal(0, probe.SharedOpens);
+    }
+
     [Fact]
     public async Task Enqueue_UsesExplicitJobTypesAndStableKeysAndBindsTheAttemptContext()
     {
@@ -164,6 +202,7 @@ public sealed class ManualJobSchedulerTests
     {
         internal int SharedOpens;
         internal int RecurringRuns;
+        internal Action<string, CancellationToken>? OnRecurring { get; init; }
         internal int TriggeredRuns;
         internal int Signals;
         internal TaskCompletionSource<string> SignalReceived { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -172,11 +211,12 @@ public sealed class ManualJobSchedulerTests
     }
     private sealed record Arguments(int Value);
     [JobConfig(CronSchedule = "* * * * * *")]
-    private sealed class Recurring(Probe probe) : IJob
+    private sealed class Recurring(Probe probe, IJobExecutionContext context) : IJob
     {
         public Task ExecuteAsync(CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref probe.RecurringRuns);
+            probe.OnRecurring?.Invoke(context.InstanceId, cancellationToken);
             probe.RecurringCompleted.TrySetResult();
             return Task.CompletedTask;
         }

@@ -22,7 +22,7 @@ Options finalize dependency-first before service callbacks. Dependency defaults 
 
 Keep constructors and `Describe` independent of `Option`, `Application`, `Logger`, `ModuleKey` and host-backed helpers (`MO2001`). The analyzer skips nested functions and does not follow calls. Read state after binding. Lifecycle overrides, application composition and startup work must be synchronous (`MO2002`).
 
-Hosts place native middleware through `app.UseMonica(pipeline => ...)`. Modules choose a `ModuleWebStage`. `BeforeRouting` precedes the host's pre-routing callbacks. `AfterRoutingAdmission` handles early application admission. `Authentication` and `Authorization` surround host identity enrichment. The regular `AfterRouting` stage follows authorization. Choose the stage for the module's responsibility before declaring any within-stage ordering.
+Hosts place native middleware through `app.UseMonica(pipeline => ...)`. Modules choose a `ModuleWebStage`. `BeforeRouting` precedes the host's pre-routing callbacks. `AfterRoutingAdmission` handles early application admission. `Authentication` and `Authorization` surround host identity enrichment. The host callback `pipeline.AfterRouting` runs between admission and authentication. Use `ModuleWebStage.AfterAuthorization` for ordinary module middleware after authorization. Choose the stage for the module's responsibility before declaring any within-stage ordering.
 
 ## Compose application registrations
 
@@ -64,6 +64,8 @@ If a module uses `IStringLocalizer<TResource>`, declare `ModuleLocalization` as 
 `ModuleDiagnosticsFacade.GetSnapshotAsync()` gives a cached immutable composition view per revision. Load assembly inventory and option details only when needed. `CreateExportAsync()` omits option values, assembly paths, stack traces, and raw exceptions. Mark secret options with `[ModuleOptionDiagnosticsSensitive]` or `ConfigureModuleOptionDiagnostics(...MarkSensitive(...))`. `RevealSensitive` is a Development-only, uncached bounded-scalar view and never changes the sanitized export. Startup budgets report measured thresholds only when configured.
 
 Declare permissions through `Require<ModuleAuthorization, ModuleAuthorizationOption>` in the runtime module. Set the UI component's declared, resource-independent grants in `PageRegistration.RequiredPermissions`. Every listed grant applies to each route alias and navigation entry. Every unmatched permission is denied, including in Development. See `$monica-infra-ui` → `references/shell-and-access.md#operational-page-access-and-error-boundaries` for page admission and `$monica-infra-web` → `references/access-control.md` for endpoint and facade ownership. Application debug mode controls diagnostic disclosure independently.
+
+Inspect the composed host through `MonicaApplication.Modules` and `MonicaApplication.Dependencies`. Use `Modules.RuntimeSnapshots` for module type, order and phase. For provider discovery, call `Modules.GetModuleProviders(typeof(ModuleStateStore))` and match each snapshot's `Provider` against the family contract, such as `IStateStoreModuleProvider`. Read named profile presence with `HasOptionProfile`. Keep module construction and lifecycle calls inside the host.
 
 ## Expose a module management API
 

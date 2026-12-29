@@ -10,7 +10,7 @@ namespace Monica.Markdown.Services;
 /// <summary>
 /// Builds and caches searchable markdown projections, then resolves document-level search hits.
 /// </summary>
-public class MarkdownDocumentSearchService(
+internal sealed class MarkdownDocumentSearchService(
     IMarkdownDocumentCatalog markdownService,
     IOptions<ModuleMarkdownOption> options) : IMarkdownDocumentSearcher
 {

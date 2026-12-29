@@ -11,7 +11,7 @@ namespace Monica.Repository.UnitOfWork.Services.Behaviors;
 /// Nested execution adapters join the current unit of work. The outermost behavior owns the commit; failure handling
 /// is delegated to <see cref="IUnitOfWorkManager.RunAsync{T}(Func{Task{T}},Monica.Repository.UnitOfWork.Models.UnitOfWorkScopeOptions?,CancellationToken)"/>.
 /// </remarks>
-public sealed class UnitOfWorkExecutionBehavior<TInput, TResult>(IUnitOfWorkManager unitOfWorkManager, IServiceProvider? services = null)
+internal sealed class UnitOfWorkExecutionBehavior<TInput, TResult>(IUnitOfWorkManager unitOfWorkManager, IServiceProvider? services = null)
     : IExecutionBehavior<TInput, TResult>
 {
     /// <inheritdoc />

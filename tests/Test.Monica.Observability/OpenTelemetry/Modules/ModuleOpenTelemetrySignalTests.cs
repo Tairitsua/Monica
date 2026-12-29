@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.Core.Modularity.Abstractions;
+using Monica.Core.Modularity.Services;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
@@ -130,7 +131,7 @@ public sealed class ModuleOpenTelemetrySignalTests
                 logger.LogInformation("otel-only");
             }
 
-            app.Application.Modules.Logger.LogWarning("runtime module event");
+            app.Services.GetRequiredService<ILogger<ModuleRegistry>>().LogWarning("runtime module event");
             Assert.Single(factory.Logs.Records, item => item.Message == "runtime module event");
             Assert.Single(factory.Sink.Events, item => item.RenderMessage() == "runtime module event");
             var serilog = Assert.Single(factory.Sink.Events, item => item.Properties.ContainsKey("Marker"));

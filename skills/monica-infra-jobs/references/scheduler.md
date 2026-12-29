@@ -59,7 +59,7 @@ For relational schema placement, `JobSchedulerDbContext` maps all scheduler tabl
 
 Implement exactly one of `IJob` and `IJob<TArgs>`. A parameterless job with `JobConfig.CronSchedule` is recurring. Omit the schedule to enqueue it on demand. Only triggered jobs accept arguments. The job key defaults to the full CLR type name. Set `JobConfig.JobKey` to keep a durable identity across renames.
 
-Inject `IJobExecutionContext` in the attempt scope for the durable instance ID and fenced history writes. Finish cleanup before returning and do not retain the context beyond the attempt.
+Inject `IJobExecutionContext` in the attempt scope for the durable instance ID and fenced history writes. Finish cleanup before returning and do not retain the context beyond the attempt. For a scoped test without scheduling or durable writes, see `$monica-application-unit-testing` → `references/templates.md#recurring-jobs`.
 
 Use a six-field cron expression with seconds. The scheduler interprets it in `ModuleJobSchedulerOption.CronTimeZone` (local time by default) and persists occurrences in UTC.
 

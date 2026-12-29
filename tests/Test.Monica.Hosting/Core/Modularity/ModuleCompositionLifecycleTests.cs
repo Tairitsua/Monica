@@ -306,8 +306,17 @@ public sealed class ModuleCompositionLifecycleTests
             var registration = monica.AddModule<WebStageProbeModule, WebStageProbeModuleOption>(
                 options => options.Stages = stages);
             registration.ConfigureApplicationBuilder(
-                _ => stages.Add("after-routing"),
-                ModuleWebStage.AfterRouting);
+                _ => stages.Add("after-authorization"),
+                ModuleWebStage.AfterAuthorization);
+            registration.ConfigureApplicationBuilder(
+                _ => stages.Add("authorization"),
+                ModuleWebStage.Authorization);
+            registration.ConfigureApplicationBuilder(
+                _ => stages.Add("authentication"),
+                ModuleWebStage.Authentication);
+            registration.ConfigureApplicationBuilder(
+                _ => stages.Add("admission"),
+                ModuleWebStage.AfterRoutingAdmission);
             registration.ConfigureApplicationBuilder(
                 _ => stages.Add("before-routing"),
                 ModuleWebStage.BeforeRouting);
@@ -324,7 +333,8 @@ public sealed class ModuleCompositionLifecycleTests
         app.MapMonica();
 
         stages.Should().Equal("module-before-routing", "before-routing", "host-before-routing",
-            "first", "second", "host-before-authorization", "after-routing");
+            "admission", "first", "second", "authentication", "host-before-authorization",
+            "authorization", "after-authorization");
     }
 
     [Fact]

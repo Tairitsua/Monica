@@ -523,7 +523,7 @@ public sealed class ApplicationEndpointsTests
             builder.AddApplicationEndpoints().ConfigureApplicationBuilder(context =>
             {
                 if (observeForm) ObserveFormRead(context.ApplicationBuilder);
-            }, ModuleWebStage.AfterRouting);
+            }, ModuleWebStage.AfterAuthorization);
             builder.AddSwagger(options =>
             {
                 options.DisableInheritDocFilter = !resolveInheritDoc;

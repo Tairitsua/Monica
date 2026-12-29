@@ -15,7 +15,7 @@ namespace Monica.ServiceDiscovery.Services;
 /// <summary>
 /// Publishes StateStore membership through a retry pipeline and runs independent lease leadership supervision.
 /// </summary>
-public class ServiceDiscoveryClientHostedService(
+internal sealed class ServiceDiscoveryClientHostedService(
     IRegistrationStateManager stateManager,
     LeaderElectionService leaderService,
     IServiceDiscoveryClientInfo clientInfo,

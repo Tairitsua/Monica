@@ -90,6 +90,12 @@ Assert.Equal(HttpMethod.Post, call.Method);
 Assert.Equal(ROUTE, call.Path);
 ```
 
+## Recurring jobs
+
+Import `Monica.Testing.Hosting`. In a dedicated `app.CreateScope(token)`, call `await scope.ExecuteRecurringJobAsync<WorkerRefreshOrders>("refresh-orders-test");`. This uses the host pipeline and scope token. With JobScheduler registered, `IJobExecutionContext.InstanceId` exposes the supplied identity during the attempt.
+
+Use a Manual scheduler host to verify claims, retries or durable history. Synthetic attempts skip those steps. Raw fixtures call the job directly.
+
 ## Repository writes
 
 Use a [scenario factory](standards.md#factory-rules) with [database isolation](database-isolation.md). Import `Monica.Testing.Persistence`. `ExecuteAsync` starts the write pipeline in a fresh scope and requires `IUnitOfWorkManager`. Wrapping a generated command in it would change the transaction under test.

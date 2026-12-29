@@ -6,8 +6,8 @@ using Monica.Modules;
 namespace Monica.Markdown.Providers.FileSystem;
 
 /// <summary>
-/// File-system-based markdown document provider.
-/// Delegates scanning to <see cref="FileSystemMarkdownScanner"/> and reads content from disk.
+/// Scans Markdown groups and reads their content from disk. Custom providers can delegate to this
+/// implementation when they only need to transform a document's content.
 /// </summary>
 public class FileSystemMarkdownDocumentProvider(
     IMarkdownDocumentTitleResolver titleProvider,

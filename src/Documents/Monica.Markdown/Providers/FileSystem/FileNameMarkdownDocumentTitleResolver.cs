@@ -7,7 +7,7 @@ namespace Monica.Markdown.Providers.FileSystem;
 /// Default title provider that prefers front matter <c>title</c> and falls back
 /// to the file name without extension.
 /// </summary>
-public class FileNameMarkdownDocumentTitleResolver : IMarkdownDocumentTitleResolver
+internal sealed class FileNameMarkdownDocumentTitleResolver : IMarkdownDocumentTitleResolver
 {
     public string ResolveTitle(string filePath, MarkdownFrontMatter? frontMatter)
     {

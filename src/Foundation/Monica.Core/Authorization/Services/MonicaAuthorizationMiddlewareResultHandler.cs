@@ -13,7 +13,7 @@ using Monica.Core.Results.Services;
 namespace Monica.Core.Authorization;
 
 /// <summary>Preserves host challenge and forbid behavior and handles hosts without authentication schemes.</summary>
-public sealed class MonicaAuthorizationMiddlewareResultHandler(
+internal sealed class MonicaAuthorizationMiddlewareResultHandler(
     IStringLocalizer<AuthorizationResource> messages,
     IAuthenticationSchemeProvider? schemes = null) : IAuthorizationMiddlewareResultHandler
 {

@@ -82,7 +82,7 @@ Use `IAccessTokenIssuer` for access alone or `IJwtAuthManager.GenerateTokens` fo
 
 With no default challenge or forbid scheme, the middleware returns 401 or 403 directly. Monica envelope endpoints receive a safe result. Configured schemes keep their challenge headers, redirects and responses. A nonexistent explicit scheme is a configuration error.
 
-Configure CORS through ASP.NET Core. It requires no Monica authentication package. Choose trusted browser origins explicitly. Register the policy before building the app and place `UseCors` at the [host middleware boundary](../../monica-infra-hosting/references/host-composition.md#place-native-middleware).
+Configure CORS through ASP.NET Core. It requires no Monica authentication package. Choose trusted browser origins explicitly. Register the policy before building the app and place `UseCors` before authentication at the [host middleware boundary](../../monica-infra-hosting/references/host-composition.md#place-native-middleware).
 
 ```csharp
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy

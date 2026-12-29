@@ -33,7 +33,7 @@ namespace Monica.Modules;
 public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>, IManagementApiModule
 {
     /// <summary>
-    /// Resilience pipeline key used by <see cref="ServiceDiscoveryClientHostedService"/> for heartbeat retries.
+    /// Resilience pipeline key for service registration heartbeat retries.
     /// The module registers five retries with exponential backoff and jitter, starting at two seconds.
     /// </summary>
     public const string ResiliencePipelineName = "service-discovery";

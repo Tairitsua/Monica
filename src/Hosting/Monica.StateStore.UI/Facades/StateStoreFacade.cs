@@ -160,7 +160,7 @@ public sealed class StateStoreFacade(
 
         foreach (var snapshot in application.Modules.GetModuleProviders(typeof(ModuleStateStore)))
         {
-            if (snapshot.ModuleInstance is not IStateStoreModuleProvider moduleProvider)
+            if (snapshot.Provider is not IStateStoreModuleProvider moduleProvider)
             {
                 continue;
             }

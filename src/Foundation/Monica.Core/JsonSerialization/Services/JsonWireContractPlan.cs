@@ -9,7 +9,7 @@ namespace Monica.Core.JsonSerialization.Services;
 /// <summary>
 /// Compiles one host's ordered JSON contributions into an immutable serializer contract shared by supported adapters.
 /// </summary>
-public sealed class JsonWireContractPlan
+internal sealed class JsonWireContractPlan
 {
     private readonly ModuleJsonSerializationOption _options;
     private readonly List<Action<JsonSerializerOptions>> _contributions;

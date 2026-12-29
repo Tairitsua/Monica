@@ -65,7 +65,7 @@ public class ModuleUIConsole : MonicaModule<ModuleUIConsoleOption>, IWebHostRequ
     }
 
     /// <inheritdoc />
-    protected override ModuleWebStage GetApplicationBuilderStage() => ModuleWebStage.AfterRouting;
+    protected override ModuleWebStage GetApplicationBuilderStage() => ModuleWebStage.AfterAuthorization;
 }
 
 /// <summary>Shared workbench defaults and page contributions, independent of the navigation layout.</summary>

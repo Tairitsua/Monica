@@ -168,10 +168,10 @@ public class EventBusProviderDiscoveryService(
     {
         // A named module registration identifies its provider family. Multiple candidates remain unknown;
         // opening diagnostics must not instantiate clients to guess the winning transport implementation.
-        var candidates = ProviderSnapshots.Where(snapshot => snapshot.ModuleInstance is IEventBusProviderModule &&
+        var candidates = ProviderSnapshots.Where(snapshot => snapshot.Provider is IEventBusProviderModule &&
             (serviceKey is null || application.Modules.GetKeyedServiceKeys(snapshot.ModuleType).Contains(serviceKey)))
             .ToArray();
-        if (candidates.Length == 1 && candidates[0].ModuleInstance is IEventBusProviderModule provider)
+        if (candidates.Length == 1 && candidates[0].Provider is IEventBusProviderModule provider)
             return (provider.ProviderType, provider.Capabilities, candidates[0]);
         return (EventBusProviderKind.Unknown, EventBusProviderCapabilities.None, null);
     }

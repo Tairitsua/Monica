@@ -8,7 +8,7 @@ namespace Monica.EventBus.Services.Support;
 /// implementation.
 /// </summary>
 /// <typeparam name="TEvent">Event type.</typeparam>
-public class ActionEventHandler<TEvent>(Func<TEvent, CancellationToken, Task> action)
+internal sealed class ActionEventHandler<TEvent>(Func<TEvent, CancellationToken, Task> action)
     : IEventHandler<TEvent>
 {
     /// <summary>
@@ -31,7 +31,7 @@ public class ActionEventHandler<TEvent>(Func<TEvent, CancellationToken, Task> ac
 /// <summary>
 /// Factory for delegate-based event handlers.
 /// </summary>
-internal class ActionEventHandlerFactory<TEvent>(
+internal sealed class ActionEventHandlerFactory<TEvent>(
     Func<TEvent, CancellationToken, Task> action,
     IServiceScopeFactory serviceScopeFactory) : IEventHandlerFactory
     where TEvent : class

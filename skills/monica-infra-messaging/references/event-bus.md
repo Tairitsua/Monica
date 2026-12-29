@@ -1,6 +1,6 @@
 # Publish and receive events
 
-`monica.AddEventBus()` registers handler discovery, the subscription registry and the receive dispatcher. Select one provider per bus key. Inject a scoped `IEventBus` for publication. For application event and handler templates, follow `$monica-application-building-blocks` (`references/templates/domain-event.md` and `references/templates/event-handler.md`).
+`monica.AddEventBus()` registers handler discovery, the subscription registry and `IEventReceiveDispatcher`. Custom transports deliver incoming messages through that dispatcher. Select one provider per bus key. Inject a scoped `IEventBus` for publication. For application event and handler templates, follow `$monica-application-building-blocks` (`references/templates/domain-event.md` and `references/templates/event-handler.md`).
 
 ## Local and distributed setup
 

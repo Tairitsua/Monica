@@ -13,7 +13,7 @@ using Monica.Repository.UnitOfWork.Services;
 namespace Monica.Repository.Inbox.Services;
 
 /// <summary>Stages a consumer receipt and its handler effects inside the same operation transaction.</summary>
-public sealed class InboxExecutionBehavior<TInput, TResult>(
+internal sealed class InboxExecutionBehavior<TInput, TResult>(
     UnitOfWorkManager unitOfWork,
     IEventDeliveryContext delivery,
     TimeProvider time) : IExecutionBehavior<TInput, TResult>

@@ -1,11 +1,14 @@
-using Monica.Core.Authorization.Models;
 using System.Reflection;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Monica.Core;
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
@@ -224,7 +227,15 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
         services.AddScoped<JobExecutionScope>();
         services.AddScoped<IJobExecutionContext>(provider => provider.GetRequiredService<JobExecutionScope>());
         services.AddSingleton<IJobManager, JobManager>();
-        services.AddScoped<JobSchedulerFacade>();
+        services.AddScoped(static provider => new JobSchedulerFacade(
+            provider.GetRequiredService<IJobSchedulerStore>(),
+            provider.GetRequiredService<IOptions<ModuleJobSchedulerOption>>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<JobSchedulerRuntimeState>(),
+            provider.GetRequiredService<ILogger<JobSchedulerFacade>>(),
+            provider.GetRequiredService<IPermissionAuthorizer>(),
+            provider.GetRequiredService<IPermissionCatalog>(),
+            provider.GetRequiredService<IReadOnlyList<JobOwnerSnapshot>>()));
         if (Option.AutonomousWork && Option.HistoryCleanupLeaseStore is { } cleanupSelection)
             services.AddSingleton(provider => new HistoryCleanupLeaseStore(
                 provider.GetRequiredKeyedService<IExclusiveLeaseStore>(cleanupSelection.ServiceKey)));

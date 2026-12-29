@@ -21,7 +21,7 @@ namespace Monica.ChainTracing.Services;
 /// <param name="options">Chain tracing configuration options.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="jsonSerializerOptionsProvider">Global JSON serialization options.</param>
-public class AsyncLocalChainTracingService(IOptions<ModuleChainTracingOption> options, ILogger<AsyncLocalChainTracingService> logger, IJsonSerializerOptionsProvider jsonSerializerOptionsProvider) : IChainTracing
+internal sealed class AsyncLocalChainTracingService(IOptions<ModuleChainTracingOption> options, ILogger<AsyncLocalChainTracingService> logger, IJsonSerializerOptionsProvider jsonSerializerOptionsProvider) : IChainTracing
 {
     private readonly AsyncLocal<ChainTraceContext?> _chainContext = new();
     private readonly AsyncLocal<ChainTraceNode?> _currentNode = new();

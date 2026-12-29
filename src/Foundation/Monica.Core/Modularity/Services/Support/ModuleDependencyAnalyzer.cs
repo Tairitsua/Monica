@@ -13,11 +13,17 @@ namespace Monica.Core.Modularity.Services.Support;
 /// This service never owns a second dependency graph. <see cref="ModuleKey"/> values are generated only at the
 /// diagnostics boundary; CLR <see cref="Type"/> identity remains authoritative for composition.
 /// </remarks>
-public sealed class ModuleDependencyAnalyzer(MonicaApplication application)
+public sealed class ModuleDependencyAnalyzer
 {
+    private readonly MonicaApplication _application;
     private readonly object _projectionGate = new();
     private CompiledModuleGraph? _projectedGraph;
     private DependencyProjection? _projection;
+
+    internal ModuleDependencyAnalyzer(MonicaApplication application)
+    {
+        _application = application;
+    }
 
     /// <summary>
     /// Gets an immutable mapping from module types to diagnostic keys.
@@ -70,26 +76,15 @@ public sealed class ModuleDependencyAnalyzer(MonicaApplication application)
     }
 
     /// <summary>
-    /// Gets diagnostic keys and dependency-first execution orders by module type.
-    /// </summary>
-    public IReadOnlyDictionary<Type, (ModuleKey ModuleKey, int Order)> GetModuleRegistrationOrder()
-    {
-        var projection = GetProjection();
-        return application.Modules.Registrations.ToFrozenDictionary(
-            static entry => entry.Key,
-            entry => (projection.KeysByType[entry.Key], entry.Value.Order));
-    }
-
-    /// <summary>
     /// Builds a human-readable summary of the immutable graph and measured serial composition time.
     /// </summary>
-    public string GetModuleRegistrationSummary()
+    internal string GetModuleRegistrationSummary()
     {
         var projection = GetProjection();
-        var snapshots = application.Modules.RuntimeSnapshots
+        var snapshots = _application.Modules.RuntimeSnapshots
             .OrderBy(static snapshot => snapshot.RegisterInfo.Order)
             .ToArray();
-        var disabled = application.Modules.DisabledRegistrations;
+        var disabled = _application.Modules.DisabledRegistrations;
         var builder = new StringBuilder();
         builder.AppendLine("Module Registration Summary:");
         builder.AppendLine("=====================================");
@@ -169,7 +164,7 @@ public sealed class ModuleDependencyAnalyzer(MonicaApplication application)
 
     private DependencyProjection GetProjection()
     {
-        var graph = application.Modules.CompiledGraph;
+        var graph = _application.Modules.CompiledGraph;
         lock (_projectionGate)
         {
             if (ReferenceEquals(graph, _projectedGraph) && _projection is not null)

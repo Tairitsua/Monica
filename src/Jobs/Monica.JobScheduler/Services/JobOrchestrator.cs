@@ -14,7 +14,7 @@ namespace Monica.JobScheduler.Services;
 /// Runs one claimed job attempt in its own asynchronous dependency-injection scope and reports only the user-code
 /// outcome. The durable store remains the sole owner of lifecycle, retries, leases, and fencing.
 /// </summary>
-public sealed class JobOrchestrator(
+internal sealed class JobOrchestrator(
     IServiceScopeFactory serviceScopeFactory,
     JobExecutor jobExecutor,
     JobRegistry jobRegistry,

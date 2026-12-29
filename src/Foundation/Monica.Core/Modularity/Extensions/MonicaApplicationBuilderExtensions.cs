@@ -41,7 +41,7 @@ public static class MonicaApplicationBuilderExtensions
         application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.Authentication);
         pipeline?.BeforeAuthorizationActions?.Invoke(app);
         application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.Authorization);
-        application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.AfterRouting);
+        application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.AfterAuthorization);
         application.Modules.CompleteApplicationPipeline();
         return app;
     }

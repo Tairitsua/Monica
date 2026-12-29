@@ -16,7 +16,7 @@ namespace Monica.ServiceDiscovery.Services.Support;
 /// expire: event subscribers own asynchronous work that cannot be proven drained by this service. No normal shutdown
 /// deletes a role. External effects still require idempotency or resource-side fencing, especially with Redis failover.
 /// </remarks>
-public sealed class LeaderElectionService(
+internal sealed class LeaderElectionService(
     IServiceDiscoveryClientInfo clientInfo,
     IOptions<ModuleServiceDiscoveryOption> options,
     ILogger<LeaderElectionService> logger,

@@ -8,7 +8,7 @@ namespace Monica.Markdown.Providers.FileSystem;
 /// File-system-based change notifier using <see cref="FileSystemWatcher"/>.
 /// Monitors directories for markdown file changes and raises events.
 /// </summary>
-public class FileSystemMarkdownChangeNotifier : IMarkdownChangeNotifier
+internal sealed class FileSystemMarkdownChangeNotifier : IMarkdownChangeNotifier
 {
     private readonly ConcurrentDictionary<string, FileSystemWatcher> _watchers = new(
         StringComparer.OrdinalIgnoreCase);

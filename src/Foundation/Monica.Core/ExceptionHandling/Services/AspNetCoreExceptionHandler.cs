@@ -14,9 +14,9 @@ namespace Monica.Core.ExceptionHandling.Services;
 /// <summary>
 /// ASP.NET Core exception handler that converts unhandled exceptions into Monica responses.
 /// </summary>
-public class AspNetCoreExceptionHandler(IExceptionHandlerService handler) : IExceptionHandler
+internal sealed class AspNetCoreExceptionHandler(IExceptionHandlerService handler) : IExceptionHandler
 {
-    public virtual async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var res = await handler.HandleAsync(httpContext, exception, cancellationToken);
         handler.LogException(httpContext, exception, res);
@@ -26,7 +26,7 @@ public class AspNetCoreExceptionHandler(IExceptionHandlerService handler) : IExc
         return await WriteResponseAsync(httpContext, res, exception, cancellationToken);
     }
 
-    protected async ValueTask<bool> WriteResponseAsync(
+    private static async ValueTask<bool> WriteResponseAsync(
         HttpContext httpContext,
         Result response,
         Exception originalException,

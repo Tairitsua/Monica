@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Monica.Core.Results;
-using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.JobScheduler.Abstractions;
 using Monica.JobScheduler.Exceptions;
 using Monica.JobScheduler.Models;
@@ -25,22 +24,42 @@ namespace Monica.JobScheduler.Facades;
 /// The facade never reconstructs scheduler state from events or caches. Every operation delegates to the unified
 /// scheduler store, which owns admission, definition, policy, execution, lease, and cancellation atomicity.
 /// </remarks>
-public sealed partial class JobSchedulerFacade(
-    IJobSchedulerStore store,
-    IOptions<ModuleJobSchedulerOption> options,
-    TimeProvider timeProvider,
-    JobSchedulerRuntimeState runtimeState,
-    ILogger<JobSchedulerFacade> logger,
-    IPermissionAuthorizer authorizer,
-    IPermissionCatalog permissions,
-    IReadOnlyList<LocalJobDefinition>? localDefinitions = null,
-    ITypeActivationPolicy? activation = null)
+public sealed partial class JobSchedulerFacade
 {
     private const int MAX_PAGE_SIZE = 200;
     private const int EXECUTION_SAMPLE_LIMIT = 2000;
     private const int OVERVIEW_DEFINITION_LIMIT = 500;
 
-    private readonly string _schedulerScopeKey = options.Value.SchedulerScopeKey;
+    private readonly IJobSchedulerStore _store;
+    private readonly ModuleJobSchedulerOption _options;
+    private readonly TimeProvider _timeProvider;
+    private readonly JobSchedulerRuntimeState _runtimeState;
+    private readonly ILogger<JobSchedulerFacade> _logger;
+    private readonly IPermissionAuthorizer _authorizer;
+    private readonly IPermissionCatalog _permissions;
+    private readonly IReadOnlyList<JobOwnerSnapshot>? _localOwners;
+    private readonly string _schedulerScopeKey;
+
+    internal JobSchedulerFacade(
+        IJobSchedulerStore store,
+        IOptions<ModuleJobSchedulerOption> options,
+        TimeProvider timeProvider,
+        JobSchedulerRuntimeState runtimeState,
+        ILogger<JobSchedulerFacade> logger,
+        IPermissionAuthorizer authorizer,
+        IPermissionCatalog permissions,
+        IReadOnlyList<JobOwnerSnapshot>? localOwners = null)
+    {
+        _store = store;
+        _options = options.Value;
+        _timeProvider = timeProvider;
+        _runtimeState = runtimeState;
+        _logger = logger;
+        _authorizer = authorizer;
+        _permissions = permissions;
+        _localOwners = localOwners;
+        _schedulerScopeKey = _options.SchedulerScopeKey;
+    }
 
     /// <summary>
     /// Captures the serving host's effective configuration, storage identity, local scheduling-plane readiness,
@@ -52,16 +71,16 @@ public sealed partial class JobSchedulerFacade(
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(async () =>
         {
-            var option = options.Value;
-            var owners = await store.QueryOwnerSummariesAsync(_schedulerScopeKey, cancellationToken);
-            var coordination = await store.GetCoordinatorSnapshotAsync(_schedulerScopeKey, cancellationToken);
+            var option = _options;
+            var owners = await _store.QueryOwnerSummariesAsync(_schedulerScopeKey, cancellationToken);
+            var coordination = await _store.GetCoordinatorSnapshotAsync(_schedulerScopeKey, cancellationToken);
             return new JobSchedulerRuntimeOverview
             {
                 Configuration = new JobSchedulerRuntimeConfiguration
                 {
                     SchedulerScopeKey = option.SchedulerScopeKey,
                     OwnerKey = option.GetProjectName(),
-                    OwnerKeys = GetLocalOwnerKeys(),
+                    OwnerKeys = _localOwners?.Select(static owner => owner.OwnerKey).ToArray() ?? [option.GetProjectName()],
                     WorkerInstanceId = option.WorkerInstanceId,
                     AutonomousWork = option.AutonomousWork,
                     CronTimeZoneId = option.CronTimeZone.Id,
@@ -88,35 +107,24 @@ public sealed partial class JobSchedulerFacade(
                 Store = DescribeStore(),
                 LocalPlane = new JobSchedulerLocalPlaneSnapshot
                 {
-                    SchedulingReady = runtimeState.SchedulingReady,
-                    WorkerReady = runtimeState.WorkerReady,
-                    BlockedSlots = runtimeState.BlockedSlots,
-                    InFlightExecutions = runtimeState.InFlightExecutions,
-                    LastOwnerSchedulingWorkAtUtc = runtimeState.LastOwnerSchedulingWorkAtUtc,
-                    LastLeaseRecoveryWorkAtUtc = runtimeState.LastLeaseRecoveryWorkAtUtc,
-                    LastHistoryCleanupWorkAtUtc = runtimeState.LastHistoryCleanupWorkAtUtc
+                    SchedulingReady = _runtimeState.SchedulingReady,
+                    WorkerReady = _runtimeState.WorkerReady,
+                    BlockedSlots = _runtimeState.BlockedSlots,
+                    InFlightExecutions = _runtimeState.InFlightExecutions,
+                    LastOwnerSchedulingWorkAtUtc = _runtimeState.LastOwnerSchedulingWorkAtUtc,
+                    LastLeaseRecoveryWorkAtUtc = _runtimeState.LastLeaseRecoveryWorkAtUtc,
+                    LastHistoryCleanupWorkAtUtc = _runtimeState.LastHistoryCleanupWorkAtUtc
                 },
                 Owners = owners,
                 Coordination = coordination,
-                CapturedAtUtc = timeProvider.GetUtcNow()
+                CapturedAtUtc = _timeProvider.GetUtcNow()
             };
         }, "load the scheduler runtime overview", cancellationToken);
 
-    private IReadOnlyList<string> GetLocalOwnerKeys()
-    {
-        var owners = (localDefinitions ?? [])
-            .Select(definition => definition.OwnerKey)
-            .Concat(activation?.ActiveWorkloadOwners ?? [])
-            .ToHashSet(StringComparer.Ordinal);
-        if (activation?.ActiveWorkloadOwners is null && owners.Count == 0)
-            owners.Add(options.Value.GetProjectName());
-        return owners.Order(StringComparer.Ordinal).ToArray();
-    }
-
     private JobSchedulerStoreInfo DescribeStore() =>
-        store is IJobSchedulerStoreDescriptor descriptor
+        _store is IJobSchedulerStoreDescriptor descriptor
             ? new JobSchedulerStoreInfo { Kind = descriptor.StoreKind, Provider = descriptor.Provider }
-            : new JobSchedulerStoreInfo { Kind = store.GetType().Name };
+            : new JobSchedulerStoreInfo { Kind = _store.GetType().Name };
 
     /// <summary>
     /// Captures persisted definitions and active queue counts for the configured scope.
@@ -126,7 +134,7 @@ public sealed partial class JobSchedulerFacade(
     public Task<Result<JobSchedulerOverview>> GetOverviewAsync(CancellationToken cancellationToken = default) =>
         ExecuteAsync(async () =>
         {
-            var definitionsTask = store.QueryDefinitionsAsync(
+            var definitionsTask = _store.QueryDefinitionsAsync(
                 _schedulerScopeKey,
                 new JobDefinitionQuery
                 {
@@ -135,7 +143,7 @@ public sealed partial class JobSchedulerFacade(
                     SortField = JobDefinitionSortField.OwnerKey
                 },
                 cancellationToken);
-            var queueTask = store.GetQueueCountsAsync(_schedulerScopeKey, cancellationToken);
+            var queueTask = _store.GetQueueCountsAsync(_schedulerScopeKey, cancellationToken);
             await Task.WhenAll(definitionsTask, queueTask);
             var definitions = await definitionsTask;
             return new JobSchedulerOverview
@@ -143,7 +151,7 @@ public sealed partial class JobSchedulerFacade(
                 Definitions = definitions.Items,
                 TotalDefinitionCount = definitions.TotalCount,
                 Queue = await queueTask,
-                CapturedAtUtc = timeProvider.GetUtcNow()
+                CapturedAtUtc = _timeProvider.GetUtcNow()
             };
         }, "load the scheduler overview", cancellationToken);
 
@@ -156,7 +164,7 @@ public sealed partial class JobSchedulerFacade(
     {
         var bounded = BoundDefinitionQuery(query);
         return ExecuteAsync(
-            () => store.QueryDefinitionsAsync(_schedulerScopeKey, bounded, cancellationToken),
+            () => _store.QueryDefinitionsAsync(_schedulerScopeKey, bounded, cancellationToken),
             "query job definitions",
             cancellationToken);
     }
@@ -173,7 +181,7 @@ public sealed partial class JobSchedulerFacade(
     {
         var bounded = BoundDefinitionQuery(query);
         return ExecuteAsync(
-            () => store.QueryOperationalSummariesAsync(_schedulerScopeKey, bounded, cancellationToken),
+            () => _store.QueryOperationalSummariesAsync(_schedulerScopeKey, bounded, cancellationToken),
             "query job operational summaries",
             cancellationToken);
     }
@@ -188,7 +196,7 @@ public sealed partial class JobSchedulerFacade(
         JobId jobId,
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(
-            () => store.GetOperationalSummaryAsync(_schedulerScopeKey, jobId, cancellationToken),
+            () => _store.GetOperationalSummaryAsync(_schedulerScopeKey, jobId, cancellationToken),
             "load a job operational summary",
             cancellationToken);
 
@@ -199,7 +207,7 @@ public sealed partial class JobSchedulerFacade(
         JobId jobId,
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(
-            () => store.GetDefinitionAsync(_schedulerScopeKey, jobId.OwnerKey, jobId.JobKey, cancellationToken),
+            () => _store.GetDefinitionAsync(_schedulerScopeKey, jobId.OwnerKey, jobId.JobKey, cancellationToken),
             "load a job definition",
             cancellationToken);
 
@@ -214,9 +222,9 @@ public sealed partial class JobSchedulerFacade(
         ExecuteAsync(
             async () =>
             {
-                var policy = await store.UpdatePolicyAsync(_schedulerScopeKey, ownerKey, jobKey, change, cancellationToken);
-                runtimeState.WakeScheduler();
-                runtimeState.WakeWorker();
+                var policy = await _store.UpdatePolicyAsync(_schedulerScopeKey, ownerKey, jobKey, change, cancellationToken);
+                _runtimeState.WakeScheduler();
+                _runtimeState.WakeWorker();
                 return policy;
             },
             "update job policy", cancellationToken, JobSchedulerPermissions.UpdatePolicy,
@@ -264,8 +272,8 @@ public sealed partial class JobSchedulerFacade(
         return ExecuteAsync(
             async () =>
             {
-                var execution = await store.EnqueueAsync(enqueueRequest, cancellationToken);
-                runtimeState.WakeWorker();
+                var execution = await _store.EnqueueAsync(enqueueRequest, cancellationToken);
+                _runtimeState.WakeWorker();
                 return JobExecutionSummary.From(execution);
             },
             "trigger a job execution", cancellationToken, JobSchedulerPermissions.Trigger,
@@ -293,8 +301,8 @@ public sealed partial class JobSchedulerFacade(
         return ExecuteAsync(
             async () =>
             {
-                var execution = await store.RunRecurringNowAsync(command, cancellationToken);
-                runtimeState.WakeWorker();
+                var execution = await _store.RunRecurringNowAsync(command, cancellationToken);
+                _runtimeState.WakeWorker();
                 return JobExecutionSummary.From(execution);
             },
             "run a recurring job immediately", cancellationToken, JobSchedulerPermissions.Trigger,
@@ -316,7 +324,7 @@ public sealed partial class JobSchedulerFacade(
             PageSize = Math.Clamp(query.PageSize, 1, MAX_PAGE_SIZE)
         };
         return ExecuteAsync(
-            () => store.QueryExecutionsAsync(bounded, cancellationToken),
+            () => _store.QueryExecutionsAsync(bounded, cancellationToken),
             "query job executions",
             cancellationToken);
     }
@@ -343,7 +351,7 @@ public sealed partial class JobSchedulerFacade(
             SortDescending = true
         };
         return ExecuteAsync(
-            () => store.QueryExecutionsAsync(bounded, cancellationToken),
+            () => _store.QueryExecutionsAsync(bounded, cancellationToken),
             "load the job execution sample",
             cancellationToken);
     }
@@ -360,7 +368,7 @@ public sealed partial class JobSchedulerFacade(
     {
         ArgumentNullException.ThrowIfNull(query);
         return ExecuteAsync(
-            () => store.GetExecutionAnalyticsAsync(_schedulerScopeKey, query, cancellationToken),
+            () => _store.GetExecutionAnalyticsAsync(_schedulerScopeKey, query, cancellationToken),
             "load job execution analytics",
             cancellationToken);
     }
@@ -374,7 +382,7 @@ public sealed partial class JobSchedulerFacade(
     {
         ArgumentNullException.ThrowIfNull(query);
         var bounded = query with { SchedulerScopeKey = _schedulerScopeKey, States = null, PageNumber = 1, PageSize = 1 };
-        return ExecuteAsync(() => store.GetExecutionDistributionAsync(bounded, bucketCount, cancellationToken),
+        return ExecuteAsync(() => _store.GetExecutionDistributionAsync(bounded, bucketCount, cancellationToken),
             "load execution distribution", cancellationToken);
     }
 
@@ -424,7 +432,7 @@ public sealed partial class JobSchedulerFacade(
         string instanceId, CancellationToken cancellationToken = default) =>
         ExecuteAsync(async () =>
         {
-            var execution = await store.GetExecutionAsync(_schedulerScopeKey, instanceId, cancellationToken);
+            var execution = await _store.GetExecutionAsync(_schedulerScopeKey, instanceId, cancellationToken);
             return execution is null ? null : JobExecutionSummary.From(execution, includeHistory: true);
         }, "load a job execution", cancellationToken);
 
@@ -440,7 +448,7 @@ public sealed partial class JobSchedulerFacade(
         string instanceId, string? reason = null, CancellationToken cancellationToken = default) =>
         ExecuteForExecutionAsync(instanceId, JobSchedulerPermissions.Cancel, async execution =>
         {
-            var result = await store.RequestCancellationAsync(_schedulerScopeKey, execution.InstanceId,
+            var result = await _store.RequestCancellationAsync(_schedulerScopeKey, execution.InstanceId,
                 reason ?? "Cancellation requested by an operator", cancellationToken);
             return new JobCancellationSummary(result.Status,
                 result.Execution is null ? null : JobExecutionSummary.From(result.Execution));
@@ -450,18 +458,18 @@ public sealed partial class JobSchedulerFacade(
         Func<JobExecutionInstance, Task<T>> action, string operation, CancellationToken ct) =>
         ExecuteResultAsync(async () =>
         {
-            var required = permissions.GetPolicy(permission).EffectiveResourceMode == PermissionResourceMode.Required;
+            var required = _permissions.GetPolicy(permission).EffectiveResourceMode == PermissionResourceMode.Required;
             if (!required)
             {
-                var coarse = await authorizer.AuthorizeAsync(permission, ct: ct);
+                var coarse = await _authorizer.AuthorizeAsync(permission, ct: ct);
                 if (!coarse.IsAllowed) return coarse.ToFailure<T>();
             }
 
-            var execution = await store.GetExecutionAsync(_schedulerScopeKey, instanceId, ct);
+            var execution = await _store.GetExecutionAsync(_schedulerScopeKey, instanceId, ct);
             if (execution is not null)
             {
                 var resource = new JobAuthorizationResource(_schedulerScopeKey, execution.Template.OwnerKey, execution.Template.JobKey);
-                var decision = await authorizer.AuthorizeAsync(permission, resource, ct);
+                var decision = await _authorizer.AuthorizeAsync(permission, resource, ct);
                 if (decision.IsAllowed) return Result.Success(await action(execution));
                 if (!required) return decision.ToFailure<T>();
             }
@@ -476,7 +484,7 @@ public sealed partial class JobSchedulerFacade(
         string permission = JobSchedulerPermissions.View, JobAuthorizationResource? resource = null) =>
         ExecuteResultAsync(async () =>
         {
-            var decision = await authorizer.AuthorizeAsync(permission, resource, cancellationToken);
+            var decision = await _authorizer.AuthorizeAsync(permission, resource, cancellationToken);
             return decision.IsAllowed ? Result.Success(await action()) : decision.ToFailure<T>();
         }, operation, cancellationToken);
 
@@ -502,11 +510,11 @@ public sealed partial class JobSchedulerFacade(
             };
             if (status == ResultStatus.InternalError)
             {
-                logger.LogError(exception, "Failed to {SchedulerOperation}.", operation);
+                _logger.LogError(exception, "Failed to {SchedulerOperation}.", operation);
                 return Result.Failure<T>($"Failed to {operation}.", status);
             }
 
-            logger.LogWarning(exception, "Cannot {SchedulerOperation}.", operation);
+            _logger.LogWarning(exception, "Cannot {SchedulerOperation}.", operation);
             return Result.Failure<T>(exception.Message, status);
         }
     }

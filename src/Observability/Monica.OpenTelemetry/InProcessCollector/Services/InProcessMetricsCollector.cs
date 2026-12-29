@@ -11,7 +11,7 @@ namespace Monica.OpenTelemetry.InProcessCollector.Services;
 /// <summary>
 /// Bounded in-process metric collector backed by a single <see cref="MeterListener"/>.
 /// </summary>
-public sealed class InProcessMetricsCollector(
+internal sealed class InProcessMetricsCollector(
     IOptions<ModuleOpenTelemetryOption> options,
     ILogger<InProcessMetricsCollector> logger)
     : IHostedService, IDisposable

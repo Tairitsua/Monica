@@ -13,7 +13,7 @@ namespace Monica.JobScheduler.Services;
 /// The local catalog is built once when this worker singleton is created. Durable owner snapshots never mutate the
 /// process-local CLR-type catalog.
 /// </remarks>
-public class JobRegistry(
+internal sealed class JobRegistry(
     IReadOnlyList<LocalJobDefinition> localJobDefinitions,
     ILogger<JobRegistry> logger)
 {

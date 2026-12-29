@@ -8,7 +8,7 @@ using Monica.Core.Identity;
 namespace Monica.Core.Authorization;
 
 /// <summary>Authorizes execution using the native combined policy and the current operation's caller.</summary>
-public sealed class ExecutionAuthorizationBehavior<TInput, TResult>(
+internal sealed class ExecutionAuthorizationBehavior<TInput, TResult>(
     ICallerPrincipalResolver caller,
     IAuthorizationPolicyProvider policies,
     IAuthorizationService authorization,

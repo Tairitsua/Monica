@@ -9,7 +9,7 @@ namespace Monica.JobScheduler.Models;
 /// This model is process-local and is never persisted. Durable definition and execution records use stable string
 /// identities so any host can present the full operational view without loading worker assemblies.
 /// </remarks>
-public sealed record LocalJobDefinition
+internal sealed record LocalJobDefinition
 {
     /// <summary>
     /// Gets the logical owner whose durable definition and executions this process can publish and execute.

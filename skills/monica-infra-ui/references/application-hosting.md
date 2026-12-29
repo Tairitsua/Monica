@@ -42,7 +42,7 @@ builder.AddMonica(monica =>
 });
 ```
 
-Import `Monica.Modules`, `Monica.Core.Modularity.Extensions` and the product types. Complete the host with `app.UseMonica()` and `app.MapMonica()`. Configure authentication and policies in the host.
+Import `Monica.Modules`, `Monica.Core.Modularity.Extensions` and the product types. Configure authentication and policies in the host. `app.UseMonica()` applies UI Host and Console contributions at `ModuleWebStage.AfterAuthorization`. Call `app.MapMonica()` to map endpoints.
 
 For pages that inject generated application clients, add `monica.AddApplicationInvocation()` inside the callback. This includes application execution. Pages that only need local execution can register `monica.AddApplication()` alongside the host. For placement and credentials see `$monica-infra-execution` → `references/invocation.md#application-hosts-placement-and-authority`.
 

@@ -7,7 +7,7 @@ namespace Monica.JobScheduler.Models;
 /// Provides execution context for job execution.
 /// Contains all necessary information for both recurring and triggered jobs.
 /// </summary>
-public sealed class JobExecutionContext : IJobExecutionContext
+internal sealed class JobExecutionContext : IJobExecutionContext
 {
     /// <summary>
     /// Gets the durable execution identifier being executed.

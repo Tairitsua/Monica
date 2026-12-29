@@ -481,7 +481,10 @@
         "RegisterServices": "注册宿主服务",
         "PostConfigureServices": "服务后置配置",
         "BeforeRouting": "装配路由前中间件",
-        "AfterRouting": "装配路由后中间件",
+        "AfterRoutingAdmission": "装配路由后准入中间件",
+        "Authentication": "装配身份认证中间件",
+        "Authorization": "装配访问授权中间件",
+        "AfterAuthorization": "装配授权后中间件",
         "ConfigureEndpoints": "映射 HTTP 与 Hub 端点",
         "Other": "框架阶段"
       },

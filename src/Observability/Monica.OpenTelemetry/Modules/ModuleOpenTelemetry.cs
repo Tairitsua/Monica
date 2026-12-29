@@ -1,7 +1,10 @@
-using Monica.Core.Execution;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
 using Monica.Core;
+using Monica.Core.Authorization;
+using Monica.Core.Execution;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
@@ -117,7 +120,11 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>
         context.Composition.AdmitHostedLifecycle(
             services.Last(descriptor => descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)),
             typeof(InProcessMetricsCollector));
-        services.AddScoped<OpenTelemetryFacade>();
+        services.AddScoped(static provider => new OpenTelemetryFacade(
+            provider.GetRequiredService<IPermissionAuthorizer>(),
+            provider.GetRequiredService<InProcessMetricsCollector>(),
+            provider.GetRequiredService<ILogger<OpenTelemetryFacade>>(),
+            provider.GetRequiredService<IStringLocalizer<OpenTelemetryResource>>()));
     }
 
     private static void ConfigureResource(ResourceBuilder resource, ModuleOpenTelemetryOption option)

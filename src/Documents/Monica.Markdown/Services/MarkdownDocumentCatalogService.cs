@@ -11,7 +11,7 @@ namespace Monica.Markdown.Services;
 /// Uses lazy async initialization with SemaphoreSlim for thread safety.
 /// Delegates scanning and content retrieval to <see cref="IMarkdownDocumentProvider"/>.
 /// </summary>
-public class MarkdownDocumentCatalogService(
+internal sealed class MarkdownDocumentCatalogService(
     IOptions<ModuleMarkdownOption> options,
     IMarkdownDocumentProvider documentProvider,
     ILogger<MarkdownDocumentCatalogService> logger) : IMarkdownDocumentCatalog, IDisposable

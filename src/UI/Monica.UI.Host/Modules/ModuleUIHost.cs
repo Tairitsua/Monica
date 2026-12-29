@@ -178,7 +178,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
     }
 
     /// <inheritdoc />
-    protected override ModuleWebStage GetApplicationBuilderStage() => ModuleWebStage.AfterRouting;
+    protected override ModuleWebStage GetApplicationBuilderStage() => ModuleWebStage.AfterAuthorization;
 }
 
 /// <summary>Configures page discovery and Interactive Server hosting independently of navigation.</summary>

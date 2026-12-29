@@ -481,7 +481,10 @@
         "RegisterServices": "Register host services",
         "PostConfigureServices": "Post-configure services",
         "BeforeRouting": "Assemble middleware before routing",
-        "AfterRouting": "Assemble middleware after routing",
+        "AfterRoutingAdmission": "Assemble request admission middleware",
+        "Authentication": "Assemble authentication middleware",
+        "Authorization": "Assemble authorization middleware",
+        "AfterAuthorization": "Assemble middleware after authorization",
         "ConfigureEndpoints": "Map HTTP and hub endpoints",
         "Other": "Framework stage"
       },

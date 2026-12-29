@@ -6,7 +6,7 @@ namespace Monica.JobScheduler.Services.Support;
 /// Holds the local host's readiness facts without duplicating durable scheduler state. Reads are safe from any
 /// thread; only the scheduler's own hosted services mutate the state through its internal members.
 /// </summary>
-public sealed class JobSchedulerRuntimeState
+internal sealed class JobSchedulerRuntimeState
 {
     internal volatile string? OwnerWarning;
     internal volatile string? CleanupWarning;

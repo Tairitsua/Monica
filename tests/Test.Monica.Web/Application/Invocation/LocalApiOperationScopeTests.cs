@@ -7,8 +7,6 @@ using Monica.Authority.Identity.Services;
 using Monica.Core.Execution;
 using Monica.Core.Results;
 using Monica.JobScheduler.Abstractions;
-using Monica.JobScheduler.Models;
-using Monica.JobScheduler.Services;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
 using Monica.Testing.Hosting;
@@ -262,13 +260,7 @@ public sealed class LocalApiOperationScopeTests
     private static Task RunJobAsync(MonicaTestScope caller, Func<CancellationToken, Task> work)
     {
         caller.Resolve<ScriptedRecurringJob>().Work = work;
-        return new JobExecutor().ExecuteRecurringJobAsync(new JobExecutionContext
-        {
-            InstanceId = "scope-test",
-            ServiceProvider = caller.ServiceProvider,
-            JobType = typeof(ScriptedRecurringJob),
-            CancellationToken = caller.CancellationToken
-        });
+        return caller.ExecuteRecurringJobAsync<ScriptedRecurringJob>("scope-test");
     }
 
     private sealed class OperationScopeFactory(bool application) : TransactionFactory(application: application)

@@ -9,7 +9,7 @@ namespace Monica.Markdown.Providers.FileSystem;
 /// Scans a directory for markdown files and builds a document group
 /// with hierarchical tree structure.
 /// </summary>
-public static class FileSystemMarkdownScanner
+internal static class FileSystemMarkdownScanner
 {
     /// <summary>
     /// Scans a document group registration and produces a runtime <see cref="MarkdownDocumentGroup"/>.

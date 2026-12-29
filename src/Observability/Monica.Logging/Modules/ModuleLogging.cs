@@ -54,7 +54,7 @@ public static class ModuleLoggingBuilderExtensions
                     configure?.Invoke(options);
                 }))
                 .ConfigureApplicationBuilder(context => context.ApplicationBuilder.UseHttpLogging(),
-                    ModuleWebStage.AfterRouting);
+                    ModuleWebStage.AfterAuthorization);
         }
     }
 }

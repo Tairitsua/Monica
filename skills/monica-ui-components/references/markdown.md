@@ -22,6 +22,7 @@ Controls use the request's UI culture, with English and Simplified Chinese resou
 Grant `Markdown.View` to read, search and refresh the catalog through the scoped `MarkdownFacade` or browse it at `/markdown`. Local document assets require the same permission. Publish only content suitable for that audience. Rendering a supplied string does not authorize a catalog read.
 
 - `Monica.Markdown` provides `AddMarkdown()` for the searchable catalog and `MarkdownFacade`. Register each root with `AddDocumentGroup(key, title, basePath)`. If your application uses `Monica.EventBus`, reference it directly.
+- For custom storage, implement `IMarkdownDocumentProvider` and call `AddMarkdown().UseDocumentProvider<TProvider>()`. To expand tokens while retaining disk scanning and change notifications, delegate those operations to `FileSystemMarkdownDocumentProvider` and transform the content returned by `GetDocumentContentAsync`.
 - `Monica.Markdown.UI` provides `AddMarkdownUI()` for `/markdown` and local images. The web host calls `app.UseMonica()` and `app.MapMonica()`.
 
 ```csharp

@@ -10,7 +10,7 @@ using Monica.EventBus.Services.Support;
 namespace Monica.EventBus.Services;
 
 /// <summary>Default receive dispatcher backed by the host subscription registry.</summary>
-public sealed class EventReceiveDispatcher(
+internal sealed class EventReceiveDispatcher(
     IEventSubscriptionRegistry registry,
     IEventHandlerInvoker invoker,
     IJsonSerializerOptionsProvider jsonOptions,

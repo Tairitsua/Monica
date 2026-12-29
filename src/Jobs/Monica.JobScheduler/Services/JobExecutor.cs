@@ -12,7 +12,7 @@ namespace Monica.JobScheduler.Services;
 /// Executes one scheduler-owned job attempt through the shared execution pipeline.
 /// The durable store and worker remain responsible for state, timeout, concurrency, retry, and fencing.
 /// </summary>
-public sealed class JobExecutor
+internal sealed class JobExecutor
 {
     private static readonly ConcurrentDictionary<Type, Func<JobExecutor, object, JobExecutionContext, Task>>
         TRIGGERED_EXECUTORS = new();

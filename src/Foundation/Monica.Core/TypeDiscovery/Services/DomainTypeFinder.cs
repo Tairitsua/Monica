@@ -15,7 +15,7 @@ namespace Monica.Core.TypeDiscovery.Services;
 /// </remarks>
 /// <param name="options">The type finder options.</param>
 /// <param name="logger">The host-owned logger used for discovery diagnostics.</param>
-public class DomainTypeFinder(TypeFinderOptions options, ILogger<DomainTypeFinder> logger) : ITypeFinder
+internal sealed class DomainTypeFinder(TypeFinderOptions options, ILogger<DomainTypeFinder> logger) : ITypeFinder
 {
     private readonly object _discoveryGate = new();
     private volatile bool _assemblyListLoaded;
@@ -28,7 +28,7 @@ public class DomainTypeFinder(TypeFinderOptions options, ILogger<DomainTypeFinde
     /// <summary>
     /// Loads the assembly list once.
     /// </summary>
-    protected virtual void LoadAssemblies()
+    private void LoadAssemblies()
     {
         if (_assemblyListLoaded)
         {
@@ -62,7 +62,7 @@ public class DomainTypeFinder(TypeFinderOptions options, ILogger<DomainTypeFinde
     /// Gets all related assemblies.
     /// </summary>
     /// <returns>The related assemblies.</returns>
-    public virtual IReadOnlyList<Assembly> GetAssemblies()
+    public IReadOnlyList<Assembly> GetAssemblies()
     {
         LoadAssemblies();
         return _assemblySnapshot;
@@ -90,7 +90,7 @@ public class DomainTypeFinder(TypeFinderOptions options, ILogger<DomainTypeFinde
     /// Both successful partial loads and terminal scan exceptions are cached. This guarantees that an assembly is
     /// never repeatedly reflected because multiple module-system consumers request the host's business types.
     /// </remarks>
-    public virtual IReadOnlyList<Type> GetTypes()
+    public IReadOnlyList<Type> GetTypes()
     {
         LoadAssemblies();
 

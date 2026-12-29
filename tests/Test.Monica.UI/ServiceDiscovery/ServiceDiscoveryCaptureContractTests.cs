@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Results;
 using Monica.Locker.Leases;
@@ -237,7 +238,8 @@ public sealed class ServiceDiscoveryCaptureContractTests
 
     internal static async Task StopLocalRegistrationAsync(MonicaTestApplication application)
     {
-        await application.Services.GetRequiredService<ServiceDiscoveryClientHostedService>()
+        await application.Services.GetServices<IHostedService>()
+            .Single(static service => service is IServiceRegistrationCoordinator)
             .StopAsync(TestContext.Current.CancellationToken);
         var store = application.Services.GetRequiredKeyedService<IStateStore>(nameof(ModuleServiceDiscovery));
         await store.DeleteBulkStateAsync(await store.ScanKeysAsync("reg:*", TestContext.Current.CancellationToken),

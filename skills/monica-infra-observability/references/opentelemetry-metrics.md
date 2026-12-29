@@ -74,7 +74,7 @@ A job retry is a new attempt. Nested handlers have their own executions. Use `mo
 
 Grant `OpenTelemetry.View` for the dashboard and scoped facade. Instrument dimensions and raw tag values can expose host or application details.
 
-Use `monica.AddOpenTelemetryUI()` to expose the pages. Without explicit `UseInProcessCollector()` they report that local collection is disabled and leave the SDK and collector unchanged. `OpenTelemetryDashboardPage` owns both the primary route `/telemetry` and `/telemetry/series`. Both require `OpenTelemetry.View` and have separate entries in the optional Shell. See `$monica-infra-ui` → `references/shell-and-access.md` for page authorization. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. The snapshot stays in process.
+Use `monica.AddOpenTelemetryUI()` to expose the pages. Without explicit `UseInProcessCollector()` they report that local collection is disabled and leave the SDK and collector unchanged. `OpenTelemetryDashboardPage` owns both the primary route `/telemetry` and `/telemetry/series`. Both require `OpenTelemetry.View` and have separate entries in the optional Shell. See `$monica-infra-ui` → `references/shell-and-access.md` for page authorization. `UseInProcessCollector()` registers a host-owned collector. Resolve `OpenTelemetryFacade` in the caller's scope and use `GetSnapshotAsync()` for this process or `GetDashboardSnapshotAsync(instrumentId, seriesKey)` for one series.
 
 ```csharp
 builder.AddMonica(monica =>

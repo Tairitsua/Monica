@@ -1,6 +1,6 @@
 # UnitOfWork transactions
 
-Monica's automatic UnitOfWork owns saving and commit for an operation. Register `RepositoryDbContext<TContext>` in `DbContextProviderType.UnitOfWork` mode (see [repositories](repositories.md), which requires `ModuleUnitOfWork`) and resolve operations, repositories, and contexts from the operation's DI scope.
+Monica's automatic UnitOfWork owns saving and commit for an operation. Register `RepositoryDbContext<TContext>` in `DbContextProviderType.UnitOfWork` mode (see [repositories](repositories.md), which requires `ModuleUnitOfWork`) and resolve operations, repositories, and contexts from the operation's DI scope. The UnitOfWork and Repository modules register their own execution behaviors. Configure transaction mode and Inbox participation on the operation or handler.
 
 ## Ordinary writes and adapter defaults
 

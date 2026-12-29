@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Monica.Core;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.JsonSerialization.Services;
 using Monica.Core.Modularity.Extensions;
@@ -41,6 +42,13 @@ public sealed class RedisStateStoreTests
         builder.Services.AddSingleton(factory);
 
         using var host = builder.Build();
+        var modules = host.Services.GetRequiredService<MonicaApplication>().Modules;
+        var snapshot = Assert.Single(modules.GetModuleProviders(typeof(ModuleStateStore)));
+        var provider = Assert.IsAssignableFrom<IStateStoreModuleProvider>(snapshot.Provider);
+        Assert.Equal(EStateStoreProviderType.Redis, provider.ProviderType);
+        Assert.True(snapshot.HasOptionProfile("blue"));
+        Assert.Null(Assert.Single(modules.RuntimeSnapshots, item => item.ModuleType == typeof(ModuleStateStore)).Provider);
+
         var blue = Assert.IsType<RedisStateStore>(host.Services.GetRequiredKeyedService<IStateStore>("blue"));
         var green = Assert.IsType<RedisStateStore>(host.Services.GetRequiredKeyedService<IStateStore>("green"));
         var common = Assert.IsType<RedisStateStore>(host.Services.GetRequiredService<IStateStore>());

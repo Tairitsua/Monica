@@ -80,6 +80,7 @@ internal static class ModuleDiagnosticsDisplay
             if (span.SystemStage is { } stage)
                 return new(Stage(stage, localizer), localizer[$"Workbench:Timing:Activities:{stage}"]);
 
+            const string webStagePrefix = "ConfigApplicationPipeline_";
             var phaseName = span.Name switch
             {
                 "Describe" => "Describe",
@@ -87,8 +88,7 @@ internal static class ModuleDiagnosticsDisplay
                 "DeclareContracts" => "DeclareContracts",
                 "ConfigureBuilder / ConfigureServices" or "ConfigureServices" => "RegisterServices",
                 "PostConfigureServices" => "PostConfigureServices",
-                "ConfigApplicationPipeline_BeforeRouting" => "BeforeRouting",
-                "ConfigApplicationPipeline_AfterRouting" => "AfterRouting",
+                string name when name.StartsWith(webStagePrefix, StringComparison.Ordinal) => name[webStagePrefix.Length..],
                 "ConfigureEndpoints" => "ConfigureEndpoints",
                 _ => "Other"
             };

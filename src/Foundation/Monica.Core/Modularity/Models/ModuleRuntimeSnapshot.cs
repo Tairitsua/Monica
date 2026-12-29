@@ -21,10 +21,13 @@ public sealed class ModuleRuntimeSnapshot
         ModuleType = moduleInstance.GetType();
     }
 
+    internal MonicaModule ModuleInstance { get; }
+
     /// <summary>
-    /// Gets the host-owned module strategy instance.
+    /// Gets the module's provider contract for discovery, or <see langword="null"/> for a non-provider module.
     /// </summary>
-    public MonicaModule ModuleInstance { get; }
+    /// <remarks>Use the provider family interface to inspect metadata for this host.</remarks>
+    public IModuleProvider? Provider => ModuleInstance as IModuleProvider;
 
     /// <summary>
     /// Gets the concrete module strategy type.

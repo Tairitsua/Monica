@@ -39,7 +39,7 @@ app.MapMonica();
 ```
 
 - `BeforeRouting` runs inside pre-routing modules such as exception handling and before route matching. Wrap the rest of the pipeline here to observe rejected requests.
-- `AfterRouting` sees the selected endpoint after port and application admission checks, before Monica authentication. Earlier rejections skip it.
+- `AfterRouting` sees the selected endpoint after port and application admission checks, before Monica authentication. Earlier rejections skip it. Module middleware that needs an authorized request uses `ModuleWebStage.AfterAuthorization`.
 - `BeforeAuthorization` runs after Monica authentication and before authorization. Use it for claims enrichment. Both identity-related boundaries run even when the corresponding modules are absent.
 
 Callbacks configure the same application builder once at startup. Each boundary appends calls in registration order. Place outer middleware such as forwarded headers before `UseMonica`. Place middleware that needs an authorized request between `UseMonica` and `MapMonica`. Map native host routes with `app.MapGet` and similar APIs.

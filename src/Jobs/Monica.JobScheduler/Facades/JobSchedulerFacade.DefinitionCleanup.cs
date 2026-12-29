@@ -14,7 +14,7 @@ public sealed partial class JobSchedulerFacade
         CancellationToken cancellationToken = default) => ExecuteAsync(() =>
         {
             EnsureDefinitionMaintenanceEnabled();
-            return store.QueryDefinitionCleanupAsync(_schedulerScopeKey, query, cancellationToken);
+            return _store.QueryDefinitionCleanupAsync(_schedulerScopeKey, query, cancellationToken);
         }, "assess definition cleanup", cancellationToken);
 
     /// <summary>Freezes the exact removal selection and explicit queue-cancellation choice for review.</summary>
@@ -25,7 +25,7 @@ public sealed partial class JobSchedulerFacade
         return ExecuteAsync(() =>
         {
             EnsureDefinitionMaintenanceEnabled();
-            return store.PreviewDefinitionCleanupAsync(_schedulerScopeKey, frozen, cancelQueued, cancellationToken);
+            return _store.PreviewDefinitionCleanupAsync(_schedulerScopeKey, frozen, cancelQueued, cancellationToken);
         }, "preview definition cleanup", cancellationToken);
     }
 
@@ -41,16 +41,16 @@ public sealed partial class JobSchedulerFacade
             foreach (var target in frozen.Targets)
             {
                 var resource = new JobAuthorizationResource(_schedulerScopeKey, target.Id.OwnerKey, target.Id.JobKey);
-                var remove = await authorizer.AuthorizeAsync(JobSchedulerPermissions.RemoveDefinition, resource, cancellationToken);
+                var remove = await _authorizer.AuthorizeAsync(JobSchedulerPermissions.RemoveDefinition, resource, cancellationToken);
                 if (!remove.IsAllowed) return remove.ToFailure<JobDefinitionMaintenanceResult>();
                 if (!frozen.CancelQueued) continue;
-                var cancel = await authorizer.AuthorizeAsync(JobSchedulerPermissions.Cancel, resource, cancellationToken);
+                var cancel = await _authorizer.AuthorizeAsync(JobSchedulerPermissions.Cancel, resource, cancellationToken);
                 if (!cancel.IsAllowed) return cancel.ToFailure<JobDefinitionMaintenanceResult>();
             }
 
             EnsureDefinitionMaintenanceEnabled();
-            var result = await store.RemoveDefinitionsAsync(_schedulerScopeKey, frozen, cancellationToken);
-            logger.LogInformation("Definition cleanup in scope {SchedulerScope}: {Status}, {Definitions} definitions, {Cancelled} queued cancellations, {Retained} retained executions.",
+            var result = await _store.RemoveDefinitionsAsync(_schedulerScopeKey, frozen, cancellationToken);
+            _logger.LogInformation("Definition cleanup in scope {SchedulerScope}: {Status}, {Definitions} definitions, {Cancelled} queued cancellations, {Retained} retained executions.",
                 _schedulerScopeKey, result.Status, result.Definitions, result.CancelledCount, result.RetainedExecutionCount);
             return Result.Success(result);
         }, "remove obsolete definitions", cancellationToken);
@@ -61,7 +61,7 @@ public sealed partial class JobSchedulerFacade
         CancellationToken cancellationToken = default) => ExecuteAsync(() =>
         {
             EnsureDefinitionMaintenanceEnabled();
-            return store.PreviewOwnerRetirementAsync(_schedulerScopeKey, ownerKey, cancellationToken);
+            return _store.PreviewOwnerRetirementAsync(_schedulerScopeKey, ownerKey, cancellationToken);
         }, "preview owner retirement", cancellationToken);
 
     /// <summary>After confirmed publisher shutdown, permanently fences an exact owner and marks its definitions absent.</summary>
@@ -70,8 +70,8 @@ public sealed partial class JobSchedulerFacade
         CancellationToken cancellationToken = default) => ExecuteAsync(async () =>
         {
             EnsureDefinitionMaintenanceEnabled();
-            var result = await store.RetireOwnerAsync(_schedulerScopeKey, ownerKey, expectedStamp, cancellationToken);
-            logger.LogInformation("Owner retirement in scope {SchedulerScope} for {OwnerKey}: {Status}, {Definitions} definitions.",
+            var result = await _store.RetireOwnerAsync(_schedulerScopeKey, ownerKey, expectedStamp, cancellationToken);
+            _logger.LogInformation("Owner retirement in scope {SchedulerScope} for {OwnerKey}: {Status}, {Definitions} definitions.",
                 _schedulerScopeKey, ownerKey, result.Status, result.Definitions.Count);
             return result;
         }, "retire a scheduler owner", cancellationToken, JobSchedulerPermissions.RetireOwner,
@@ -79,7 +79,7 @@ public sealed partial class JobSchedulerFacade
 
     private void EnsureDefinitionMaintenanceEnabled()
     {
-        if (!options.Value.AutonomousWork)
+        if (!_options.AutonomousWork)
             throw new ManualMaintenanceException();
     }
 

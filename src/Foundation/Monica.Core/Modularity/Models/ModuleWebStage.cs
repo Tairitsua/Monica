@@ -1,8 +1,12 @@
 namespace Monica.Core.Modularity.Models;
 
 /// <summary>
-/// Identifies the named ASP.NET Core routing boundary at which a module contributes middleware.
+/// Identifies the ASP.NET Core pipeline stage at which a module contributes middleware.
 /// </summary>
+/// <remarks>
+/// The host runs BeforeRouting, AfterRoutingAdmission, Authentication, Authorization and AfterAuthorization
+/// in that order. The numeric values do not determine execution order.
+/// </remarks>
 public enum ModuleWebStage
 {
     /// <summary>
@@ -11,12 +15,12 @@ public enum ModuleWebStage
     BeforeRouting,
 
     /// <summary>
-    /// Runs after the host pipeline callbacks and Monica authorization.
+    /// Runs after Monica authorization. Earlier admission or authorization rejections can short-circuit this stage.
     /// </summary>
-    AfterRouting,
+    AfterAuthorization,
 
     /// <summary>
-    /// Runs immediately after routing, before regular post-routing middleware can read the request body.
+    /// Runs after matching and port checks, before the host calls <c>AfterRouting</c> and before authentication.
     /// </summary>
     AfterRoutingAdmission,
 

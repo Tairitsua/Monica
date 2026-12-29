@@ -26,11 +26,12 @@ namespace Monica.Core.Modularity.Services;
 /// <summary>
 /// Central registry that drives the module registration lifecycle and manages module configuration and initialization.
 /// </summary>
-public sealed class ModuleRegistry(MonicaApplication application)
+public sealed class ModuleRegistry
 {
     private const string CONFIGURE_BUILDER_AND_SERVICES_PHASE =
         nameof(ModulePhase.ConfigureBuilder) + " / " + nameof(ModulePhase.ConfigureServices);
 
+    private readonly MonicaApplication _application;
     private readonly ModuleCompositionState _composition = new();
     private readonly object _compositionCallbackGate = new();
     private readonly object _diagnosticsGate = new();
@@ -52,6 +53,11 @@ public sealed class ModuleRegistry(MonicaApplication application)
     private ModuleServiceRegistrationWriter? _registrationWriter;
     private long _diagnosticsRevision;
 
+    internal ModuleRegistry(MonicaApplication application)
+    {
+        _application = application;
+    }
+
     /// <summary>
     /// Gets a read-only view of registration errors owned by this Monica host.
     /// </summary>
@@ -66,7 +72,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         get { lock (_diagnosticsGate) return _state.RegistrationErrors.Count; }
     }
 
-    public ILogger Logger => application.CreateLogger(typeof(ModuleRegistry));
+    internal ILogger Logger => _application.CreateLogger(typeof(ModuleRegistry));
 
     /// <summary>
     /// Gets a read-only view of module snapshots captured after successful registration.
@@ -175,9 +181,9 @@ public sealed class ModuleRegistry(MonicaApplication application)
         ArgumentNullException.ThrowIfNull(registration);
         lock (_diagnosticsGate)
         {
-            application.Profiling.StartModulePhase(
+            _application.Profiling.StartModulePhase(
                 registration.ModuleType,
-                application.Dependencies.ResolveModuleKey(registration.ModuleType),
+                _application.Dependencies.ResolveModuleKey(registration.ModuleType),
                 registration.Order,
                 phase,
                 kind,
@@ -234,7 +240,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
                 $"Its options must derive from {optionBaseType.GetCleanFullName()}.");
         }
 
-        var registration = new ModuleRegistrationState(application, module, introduction);
+        var registration = new ModuleRegistrationState(_application, module, introduction);
         if (!_state.TryAddRegistration(moduleType, registration))
         {
             throw new ModuleRegistrationException($"Module type {moduleType.FullName} is already registered.");
@@ -468,7 +474,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
                 services.PostConfigure<LoggerFilterOptions>(HostingDiagnosticsLogging.Apply);
             var snapshots = ExecuteBuilderAndServiceConfiguration(builder, services, registrations);
             ReachStartupWorkBarrier(ModuleStartupWorkBarrier.BeforeTypeDiscovery);
-            application.FreezeTypeActivation();
+            _application.FreezeTypeActivation();
 
             _registrationWriter = new ModuleServiceRegistrationWriter(services);
             try
@@ -486,7 +492,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
 
             ExecutePostConfigureServices(builder, services, snapshots);
             ReachStartupWorkBarrier(ModuleStartupWorkBarrier.BeforeServiceRegistrationCompletion);
-            application.Composition.FinalizeServices(services, () => ApplyHostedServiceActivation(services));
+            _application.Composition.FinalizeServices(services, () => ApplyHostedServiceActivation(services));
             ValidateServiceRequirements(services, registrations);
 
             lock (_diagnosticsGate)
@@ -494,8 +500,8 @@ public sealed class ModuleRegistry(MonicaApplication application)
                 _state.AddRuntimeSnapshots(snapshots);
                 RecordDiagnosticsMutationUnderLock();
             }
-            application.Errors.RaiseModuleErrors();
-            application.Profiling.RecordMilestone(ModuleCompositionMilestone.ServiceRegistrationCompleted);
+            _application.Errors.RaiseModuleErrors();
+            _application.Profiling.RecordMilestone(ModuleCompositionMilestone.ServiceRegistrationCompleted);
             if (builder is not WebApplicationBuilder)
             {
                 CompleteComposition(ModuleCompositionCompletionPoint.ServiceRegistration);
@@ -521,10 +527,10 @@ public sealed class ModuleRegistry(MonicaApplication application)
             && registration.ModuleSingleton is IApplicationCompositionModule).ToArray();
         if (authorities.Length > 1)
             throw new InvalidOperationException("A host may declare only one application composition authority.");
-        application.ResolveApplicationInputs();
+        _application.ResolveApplicationInputs();
         if (authorities.Length == 0)
         {
-            application.FreezeApplicationInputs();
+            _application.FreezeApplicationInputs();
             return;
         }
         var registration = authorities[0];
@@ -532,16 +538,16 @@ public sealed class ModuleRegistry(MonicaApplication application)
         try { registration.FinalizeOptions(); }
         finally { registration.EndModulePhase(ModulePhase.FinalizeOptions); }
         var authority = (IApplicationCompositionModule)registration.ModuleSingleton;
-        application.PrepareApplication(() => authority.PrepareApplication(monica, builder));
-        application.FreezeApplicationInputs();
-        if (application.TypeActivation is Monica.Core.ApplicationRoles.IRolePlacement policy)
+        _application.PrepareApplication(() => authority.PrepareApplication(monica, builder));
+        _application.FreezeApplicationInputs();
+        if (_application.TypeActivation is Monica.Core.ApplicationRoles.IRolePlacement policy)
         {
             foreach (var preflight in Registrations.Values.Where(item => item.DisabledReason is null)
                          .Select(item => item.ModuleSingleton).OfType<Monica.Core.ApplicationRoles.IRoleStartupPreflight>())
-                preflight.ValidateRoleStartup(application, policy);
+                preflight.ValidateRoleStartup(_application, policy);
         }
         _hasMutatedHost = true;
-        application.Composition.RegisterApplication(() => authority.RegisterApplication(monica, builder));
+        _application.Composition.RegisterApplication(() => authority.RegisterApplication(monica, builder));
         DescribeModules();
         if (Registrations.Values.Any(candidate => candidate.ModuleSingleton is IApplicationCompositionModule
             && !ReferenceEquals(candidate, registration) && candidate.DisabledReason is null))
@@ -550,7 +556,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
 
     private void DescribeModules()
     {
-        application.Profiling.StartPhase(nameof(ModulePhase.Describe));
+        _application.Profiling.StartPhase(nameof(ModulePhase.Describe));
         try
         {
             while (Registrations.Values
@@ -566,7 +572,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
                     try
                     {
                         _activeDescriptorModuleType = info.ModuleType;
-                        info.ModuleSingleton.Describe(new ModuleDescriptor(application, info.ModuleType));
+                        info.ModuleSingleton.Describe(new ModuleDescriptor(_application, info.ModuleType));
                     }
                     finally
                     {
@@ -578,25 +584,25 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
         finally
         {
-            application.Profiling.StopPhase(nameof(ModulePhase.Describe));
+            _application.Profiling.StopPhase(nameof(ModulePhase.Describe));
         }
     }
 
     private void ApplyHostedServiceActivation(IServiceCollection services)
     {
-        if (application.TypeActivation is not { } activation) return;
+        if (_application.TypeActivation is not { } activation) return;
         var hostedDescriptors = services.Where(descriptor => !descriptor.IsKeyedService
             && descriptor.ServiceType == typeof(IHostedService)).ToArray();
         for (var index = 0; index < hostedDescriptors.Length; index++)
         {
             var descriptor = hostedDescriptors[index];
-            var admitted = application.Composition.GetAdmittedHostedLifecycle(descriptor);
+            var admitted = _application.Composition.GetAdmittedHostedLifecycle(descriptor);
             var implementation = admitted ?? descriptor.ImplementationType ?? descriptor.ImplementationInstance?.GetType();
-            var owner = application.Composition.GetServiceRegistrationOwner(descriptor);
+            var owner = _application.Composition.GetServiceRegistrationOwner(descriptor);
             // Opaque factories have no inspectable initializer attributes; never execute them for metadata.
             var mode = admitted is not null ? ActivationMode.Automatic
                 : activation.GetActivation(implementation ?? typeof(IHostedService), TypeActivationKind.HostedService, owner);
-            application.RecordActivation(new ResourceActivation
+            _application.RecordActivation(new ResourceActivation
             {
                 Key = $"hosted:{index}:{implementation?.FullName ?? "factory"}",
                 ImplementationType = implementation,
@@ -672,7 +678,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
     internal ModuleRegistrationFailure DescribeFailure(Type moduleType, string reason,
         ImmutableArray<string> missingFeatures = default)
     {
-        var path = ModuleExplanationProjector.GetInclusionPath(application, moduleType);
+        var path = ModuleExplanationProjector.GetInclusionPath(_application, moduleType);
         return new(path[^1].ModuleId, reason, missingFeatures.IsDefault ? [] : missingFeatures, path);
     }
 
@@ -709,7 +715,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
             .OrderBy(static info => info.Order)
             .ToArray();
 
-        application.Profiling.StartPhase(nameof(ModulePhase.FinalizeOptions));
+        _application.Profiling.StartPhase(nameof(ModulePhase.FinalizeOptions));
         try
         {
             foreach (var info in registrations)
@@ -739,13 +745,13 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
         finally
         {
-            application.Profiling.StopPhase(nameof(ModulePhase.FinalizeOptions));
+            _application.Profiling.StopPhase(nameof(ModulePhase.FinalizeOptions));
         }
     }
 
     private void DeclareModuleContracts(IReadOnlyList<ModuleRegistrationState> registrations)
     {
-        application.Profiling.StartPhase(nameof(ModulePhase.DeclareContracts));
+        _application.Profiling.StartPhase(nameof(ModulePhase.DeclareContracts));
         try
         {
             foreach (var registration in registrations)
@@ -763,7 +769,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
         finally
         {
-            application.Profiling.StopPhase(nameof(ModulePhase.DeclareContracts));
+            _application.Profiling.StopPhase(nameof(ModulePhase.DeclareContracts));
         }
     }
 
@@ -804,13 +810,13 @@ public sealed class ModuleRegistry(MonicaApplication application)
 
     private void RegisterCoreServices(IServiceCollection services)
     {
-        services.AddSingleton<MonicaApplication>(_ => application);
+        services.AddSingleton<MonicaApplication>(_ => _application);
         // HostOptions is resolved during Build, even if the host never starts. Materialize the application
         // for container disposal and switch subsequent module diagnostics to the host provider pipeline.
         services.AddOptions<HostOptions>()
             .Configure<MonicaApplication, ILoggerFactory>(static (_, app, factory) => app.UseHostLoggerFactory(factory));
-        services.AddSingleton<IMonicaApplicationOptions>(application.Application);
-        services.AddSingleton<IMonicaModuleSystemOptions>(application.ModuleSystem);
+        services.AddSingleton<IMonicaApplicationOptions>(_application.Application);
+        services.AddSingleton<IMonicaModuleSystemOptions>(_application.ModuleSystem);
         RegisterStartupValidation(services);
 
         foreach (var registration in Registrations.Values
@@ -827,7 +833,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         IReadOnlyList<ModuleRegistrationState> registrations)
     {
         var snapshots = new List<ModuleRuntimeSnapshot>(registrations.Count);
-        application.Profiling.StartPhase(CONFIGURE_BUILDER_AND_SERVICES_PHASE);
+        _application.Profiling.StartPhase(CONFIGURE_BUILDER_AND_SERVICES_PHASE);
         try
         {
             foreach (var info in registrations)
@@ -838,14 +844,14 @@ public sealed class ModuleRegistry(MonicaApplication application)
             foreach (var info in registrations)
             {
                 ExecuteConfigurationRequests(builder, services, info, ModulePhase.ConfigureServices);
-                snapshots.Add(new ModuleRuntimeSnapshot(application, info.ModuleSingleton!, info));
+                snapshots.Add(new ModuleRuntimeSnapshot(_application, info.ModuleSingleton!, info));
             }
 
             return snapshots;
         }
         finally
         {
-            application.Profiling.StopPhase(CONFIGURE_BUILDER_AND_SERVICES_PHASE);
+            _application.Profiling.StopPhase(CONFIGURE_BUILDER_AND_SERVICES_PHASE);
         }
     }
 
@@ -864,7 +870,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
                 BeginCompositionCallback(registration);
                 try
                 {
-                    application.Composition.RunOwned(request.RegistrationOwner, () => request.Configure(
+                    _application.Composition.RunOwned(request.RegistrationOwner, () => request.Configure(
                         new ModuleConfigurationContext(services, null, builder, registration, request.RegistrationOwner)));
                 }
                 finally
@@ -912,7 +918,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         Type? declaringModule = null;
         try
         {
-            application.Profiling.StartStage(ModuleSystemStage.TypeDiscoveryPlanDeclaration);
+            _application.Profiling.StartStage(ModuleSystemStage.TypeDiscoveryPlanDeclaration);
             try
             {
                 foreach (var registration in registrations)
@@ -941,38 +947,38 @@ public sealed class ModuleRegistry(MonicaApplication application)
             }
             finally
             {
-                application.Profiling.StopStage(ModuleSystemStage.TypeDiscoveryPlanDeclaration);
+                _application.Profiling.StopStage(ModuleSystemStage.TypeDiscoveryPlanDeclaration);
             }
 
             var assemblyCount = 0;
-            application.Profiling.StartStage(ModuleSystemStage.TypeDiscoveryAssemblyResolution);
+            _application.Profiling.StartStage(ModuleSystemStage.TypeDiscoveryAssemblyResolution);
             try
             {
                 if (plans.Count != 0)
                 {
-                    assemblyCount = application.TypeFinder.GetAssemblies().Count;
+                    assemblyCount = _application.TypeFinder.GetAssemblies().Count;
                 }
             }
             finally
             {
-                application.Profiling.StopStage(ModuleSystemStage.TypeDiscoveryAssemblyResolution);
+                _application.Profiling.StopStage(ModuleSystemStage.TypeDiscoveryAssemblyResolution);
             }
 
             IReadOnlyList<Type> businessTypes = [];
-            application.Profiling.StartStage(ModuleSystemStage.TypeDiscoveryTypeEnumeration);
+            _application.Profiling.StartStage(ModuleSystemStage.TypeDiscoveryTypeEnumeration);
             try
             {
                 if (plans.Count != 0)
                 {
-                    businessTypes = application.TypeFinder.GetTypes();
+                    businessTypes = _application.TypeFinder.GetTypes();
                 }
             }
             finally
             {
-                application.Profiling.StopStage(ModuleSystemStage.TypeDiscoveryTypeEnumeration);
+                _application.Profiling.StopStage(ModuleSystemStage.TypeDiscoveryTypeEnumeration);
             }
 
-            application.Profiling.StartStage(ModuleSystemStage.TypeDiscoveryQueryEvaluation);
+            _application.Profiling.StartStage(ModuleSystemStage.TypeDiscoveryQueryEvaluation);
             try
             {
                 compilation = TypeDiscoveryCompiler.Compile(
@@ -981,7 +987,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
             }
             finally
             {
-                application.Profiling.StopStage(ModuleSystemStage.TypeDiscoveryQueryEvaluation);
+                _application.Profiling.StopStage(ModuleSystemStage.TypeDiscoveryQueryEvaluation);
             }
 
             var querySummaries = compilation.Queries
@@ -990,14 +996,14 @@ public sealed class ModuleRegistry(MonicaApplication application)
                     QueryId = $"query-{index + 1:D4}",
                     ConsumerModules = plans
                         .Where(plan => plan.Plan.Registrations.Any(registration => registration.Query.Equals(query)))
-                        .Select(plan => application.Dependencies.ResolveModuleKey(plan.Registration.ModuleType))
+                        .Select(plan => _application.Dependencies.ResolveModuleKey(plan.Registration.ModuleType))
                         .Distinct()
                         .ToImmutableArray(),
                     MatchCount = compilation.GetMatches(query).Count,
                     Criteria = TypeQueryDiagnostics.Describe(query)
                 })
                 .ToArray();
-            application.Profiling.RecordTypeDiscoveryCompilation(
+            _application.Profiling.RecordTypeDiscoveryCompilation(
                 new TypeDiscoveryStatistics
                 {
                     AssemblyCount = assemblyCount,
@@ -1036,7 +1042,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         CompiledTypeDiscovery discovery)
     {
         var commitCallbackCount = 0;
-        application.Profiling.StartStage(ModuleSystemStage.TypeDiscoveryRegistrationCommit);
+        _application.Profiling.StartStage(ModuleSystemStage.TypeDiscoveryRegistrationCommit);
         try
         {
             foreach (var discoveryPlan in discovery.Plans)
@@ -1080,10 +1086,10 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
         finally
         {
-            application.Profiling.RecordTypeDiscoveryCommit(
+            _application.Profiling.RecordTypeDiscoveryCommit(
                 commitCallbackCount,
                 _registrationWriter?.GetStatistics() ?? new TypeDiscoveryServiceRegistrationStatistics());
-            application.Profiling.StopStage(ModuleSystemStage.TypeDiscoveryRegistrationCommit);
+            _application.Profiling.StopStage(ModuleSystemStage.TypeDiscoveryRegistrationCommit);
         }
     }
 
@@ -1216,19 +1222,19 @@ public sealed class ModuleRegistry(MonicaApplication application)
 
         if (_startupWork is null)
         {
-            _startupWork = new ModuleStartupWorkScheduler(application.ModuleSystem.MaxConcurrentStartupWorkItems);
-            application.Profiling.AttachStartupWorkDiagnostics(_startupWork);
+            _startupWork = new ModuleStartupWorkScheduler(_application.ModuleSystem.MaxConcurrentStartupWorkItems);
+            _application.Profiling.AttachStartupWorkDiagnostics(_startupWork);
         }
 
-        var registrationOwner = application.Composition.RegistrationOwner;
+        var registrationOwner = _application.Composition.RegistrationOwner;
         _startupWork.Schedule(
             moduleType,
-            application.Dependencies.ResolveModuleKey(moduleType),
+            _application.Dependencies.ResolveModuleKey(moduleType),
             info.Order,
             name,
             info.ModulePhase,
             barrier,
-            () => application.Composition.RunOwned(registrationOwner, work, captureServices: false),
+            () => _application.Composition.RunOwned(registrationOwner, work, captureServices: false),
             commit is null ? null : result => CommitStartupWork(info, result, registrationOwner, commit));
     }
 
@@ -1261,9 +1267,9 @@ public sealed class ModuleRegistry(MonicaApplication application)
 
     private void RegisterStartupValidation(IServiceCollection services)
     {
-        var activationDescriptor = ServiceDescriptor.Singleton<ITypeActivationPolicy>(application.TypeActivation!);
+        var activationDescriptor = ServiceDescriptor.Singleton<ITypeActivationPolicy>(_application.TypeActivation!);
         services.Add(activationDescriptor);
-        application.Composition.OnServicesFinalized(static _ => { }, descriptors =>
+        _application.Composition.OnServicesFinalized(static _ => { }, descriptors =>
         {
             var policies = descriptors.Where(descriptor => !descriptor.IsKeyedService
                 && descriptor.ServiceType == typeof(ITypeActivationPolicy)).ToArray();
@@ -1272,10 +1278,10 @@ public sealed class ModuleRegistry(MonicaApplication application)
                     "Runtime activation must retain exactly the frozen ITypeActivationPolicy singleton registered by Monica.");
         });
         services.AddSingleton<IValidateOptions<ModuleStartupValidationOptions>>(
-            new ModuleStartupValidator(application));
+            new ModuleStartupValidator(_application));
         services.AddOptions<ModuleStartupValidationOptions>().ValidateOnStart();
         services.AddHostedService<MonicaApplicationLifecycle>();
-        application.Composition.AdmitHostedLifecycle(services.Last(descriptor => !descriptor.IsKeyedService && descriptor.ServiceType == typeof(IHostedService)
+        _application.Composition.AdmitHostedLifecycle(services.Last(descriptor => !descriptor.IsKeyedService && descriptor.ServiceType == typeof(IHostedService)
             && descriptor.ImplementationType == typeof(MonicaApplicationLifecycle)), typeof(MonicaApplicationLifecycle));
     }
 
@@ -1284,7 +1290,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         IServiceCollection services,
         IReadOnlyList<ModuleRuntimeSnapshot> snapshots)
     {
-        application.Profiling.StartPhase(nameof(ModulePhase.PostConfigureServices));
+        _application.Profiling.StartPhase(nameof(ModulePhase.PostConfigureServices));
         try
         {
             foreach (var module in snapshots)
@@ -1298,7 +1304,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
         finally
         {
-            application.Profiling.StopPhase(nameof(ModulePhase.PostConfigureServices));
+            _application.Profiling.StopPhase(nameof(ModulePhase.PostConfigureServices));
         }
     }
 
@@ -1308,9 +1314,9 @@ public sealed class ModuleRegistry(MonicaApplication application)
             return;
 
         foreach (var result in release.WorkItems.Where(item => item.Failure is not null))
-            application.Errors.RecordStartupWorkError(result);
+            _application.Errors.RecordStartupWorkError(result);
 
-        application.Errors.RaiseModuleErrors();
+        _application.Errors.RaiseModuleErrors();
     }
 
     private void CommitStartupWork(
@@ -1322,12 +1328,12 @@ public sealed class ModuleRegistry(MonicaApplication application)
         registration.StartModulePhase(result.OriginPhase, ModuleCallbackKind.StartupWorkCommit, result.WorkItemId);
         try
         {
-            application.Composition.RunOwned(registrationOwner, commit);
+            _application.Composition.RunOwned(registrationOwner, commit);
         }
         catch (Exception exception)
         {
-            application.Errors.RecordStartupWorkCommitError(result, exception);
-            application.Errors.RaiseModuleErrors();
+            _application.Errors.RecordStartupWorkCommitError(result, exception);
+            _application.Errors.RaiseModuleErrors();
             throw;
         }
         finally
@@ -1358,7 +1364,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         lock (_diagnosticsGate)
         {
             _composition.BeginApplicationPipeline(app);
-            application.Profiling.RecordMilestone(ModuleCompositionMilestone.ApplicationPipelineStarted);
+            _application.Profiling.RecordMilestone(ModuleCompositionMilestone.ApplicationPipelineStarted);
             RecordDiagnosticsMutationUnderLock();
         }
     }
@@ -1370,7 +1376,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
     {
         lock (_diagnosticsGate)
         {
-            application.Profiling.RecordMilestone(ModuleCompositionMilestone.ApplicationPipelineCompleted);
+            _application.Profiling.RecordMilestone(ModuleCompositionMilestone.ApplicationPipelineCompleted);
             RecordDiagnosticsMutationUnderLock();
         }
     }
@@ -1383,7 +1389,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         lock (_diagnosticsGate)
         {
             _composition.BeginEndpointMapping(app);
-            application.Profiling.RecordMilestone(ModuleCompositionMilestone.EndpointMappingStarted);
+            _application.Profiling.RecordMilestone(ModuleCompositionMilestone.EndpointMappingStarted);
             RecordDiagnosticsMutationUnderLock();
         }
     }
@@ -1405,21 +1411,21 @@ public sealed class ModuleRegistry(MonicaApplication application)
 
         try
         {
-            application.Errors.RaiseModuleErrors();
+            _application.Errors.RaiseModuleErrors();
 
-            if (application.ModuleSystem.EnableSummaryLog)
+            if (_application.ModuleSystem.EnableSummaryLog)
             {
                 Logger.LogInformation("Module system performance summary:\n{PerformanceSummary}",
-                    application.Profiling.GetPerformanceSummary());
+                    _application.Profiling.GetPerformanceSummary());
                 Logger.LogInformation("Module system register order summary:\n{Order}",
-                    application.Dependencies.GetModuleRegistrationSummary());
+                    _application.Dependencies.GetModuleRegistrationSummary());
             }
 
             lock (_diagnosticsGate)
             {
                 _composition.CommitCompletion();
-                application.Profiling.RecordMilestone(ModuleCompositionMilestone.CompositionCompleted);
-                application.Profiling.StopModuleSystem();
+                _application.Profiling.RecordMilestone(ModuleCompositionMilestone.CompositionCompleted);
+                _application.Profiling.StopModuleSystem();
                 RecordDiagnosticsMutationUnderLock();
             }
         }
@@ -1456,7 +1462,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
     private void RecordDiagnosticsMutationUnderLock()
     {
         _diagnosticsRevision++;
-        application.Profiling.RecordExternalMutation();
+        _application.Profiling.RecordExternalMutation();
     }
 
     private static void AddEdge(
@@ -1492,7 +1498,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
 
         var phaseName = $"{nameof(ConfigApplicationPipeline)}_{stage}";
-        application.Profiling.StartPhase(phaseName);
+        _application.Profiling.StartPhase(phaseName);
 
         try
         {
@@ -1513,7 +1519,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
                         BeginCompositionCallback(module.RegisterInfo);
                         try
                         {
-                            application.Composition.RunOwned(request.RegistrationOwner, () => request.Configure(
+                            _application.Composition.RunOwned(request.RegistrationOwner, () => request.Configure(
                                 new ModuleConfigurationContext(null, app, null, module.RegisterInfo, request.RegistrationOwner)),
                                 captureServices: false);
                         }
@@ -1536,7 +1542,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
         finally
         {
-            application.Profiling.StopPhase(phaseName);
+            _application.Profiling.StopPhase(phaseName);
         }
     }
 
@@ -1546,7 +1552,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
     /// <param name="app">The application builder.</param>
     internal void ConfigEndpoints(IApplicationBuilder app)
     {
-        application.Profiling.StartPhase(nameof(ModulePhase.ConfigureEndpoints));
+        _application.Profiling.StartPhase(nameof(ModulePhase.ConfigureEndpoints));
 
         try
         {
@@ -1564,7 +1570,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
                         BeginCompositionCallback(module.RegisterInfo);
                         try
                         {
-                            application.Composition.RunOwned(request.RegistrationOwner, () => request.Configure(
+                            _application.Composition.RunOwned(request.RegistrationOwner, () => request.Configure(
                                 new ModuleConfigurationContext(null, app, null, module.RegisterInfo, request.RegistrationOwner)),
                                 captureServices: false);
                         }
@@ -1587,7 +1593,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
         finally
         {
-            application.Profiling.StopPhase(nameof(ModulePhase.ConfigureEndpoints));
+            _application.Profiling.StopPhase(nameof(ModulePhase.ConfigureEndpoints));
         }
 
         CompleteComposition(ModuleCompositionCompletionPoint.EndpointMapping);
@@ -1598,7 +1604,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
         lock (_diagnosticsGate)
         {
             _composition.FailCompletion(exception, failureKind);
-            application.Profiling.StopModuleSystem();
+            _application.Profiling.StopModuleSystem();
             RecordDiagnosticsMutationUnderLock();
         }
     }
@@ -1611,24 +1617,8 @@ public sealed class ModuleRegistry(MonicaApplication application)
     public IReadOnlyList<ModuleRuntimeSnapshot> GetModuleProviders(Type targetModuleType)
     {
         return Array.AsReadOnly(RuntimeSnapshots
-            .Where(snapshot => snapshot.ModuleInstance is IModuleProvider provider
+            .Where(snapshot => snapshot.Provider is { } provider
                                && provider.ProvidesFor == targetModuleType)
-            .ToArray());
-    }
-
-    /// <summary>
-    /// Gets all module providers of a specific type for a target module.
-    /// </summary>
-    /// <typeparam name="TProvider">The provider interface type</typeparam>
-    /// <param name="targetModuleType">The target module strategy type.</param>
-    /// <returns>A detached, read-only list of provider instances.</returns>
-    public IReadOnlyList<TProvider> GetModuleProviders<TProvider>(Type targetModuleType)
-        where TProvider : class, IModuleProvider
-    {
-        return Array.AsReadOnly(RuntimeSnapshots
-            .Select(static snapshot => snapshot.ModuleInstance)
-            .OfType<TProvider>()
-            .Where(provider => provider.ProvidesFor == targetModuleType)
             .ToArray());
     }
 

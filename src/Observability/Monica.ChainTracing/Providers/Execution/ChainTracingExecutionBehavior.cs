@@ -13,7 +13,7 @@ namespace Monica.ChainTracing.Providers.Execution;
 /// An execution without an inherited chain owns a new chain and completes it on every terminal path.
 /// Nested executions leave their caller's chain lifetime unchanged.
 /// </summary>
-public sealed class ChainTracingExecutionBehavior<TInput, TResult>(IChainTracing chainTracing)
+internal sealed class ChainTracingExecutionBehavior<TInput, TResult>(IChainTracing chainTracing)
     : IExecutionBehavior<TInput, TResult>
 {
     /// <inheritdoc />
