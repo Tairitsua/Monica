@@ -1,3 +1,4 @@
+using Monica.Authority.Authentication.Models;
 using Monica.Testing.Authorization;
 using Monica.Core.Results;
 using System.Security.Claims;
@@ -31,7 +32,7 @@ public sealed class SignalRDebugTestTokenServiceTests
     }
 
     [Fact]
-    public async Task GenerateTestUserTokenAsync_InDevelopmentWithoutOverride_ShouldMintTokenForRandomNonSystemUser()
+    public async Task GenerateTestUserTokenAsync_InDevelopmentWithoutOverride_ShouldMintTokenForRandomUser()
     {
         var issuer = new RecordingAccessTokenIssuer();
         var service = CreateService(issuer, environmentName: Environments.Development, enableTestUserConnection: null);
@@ -48,7 +49,7 @@ public sealed class SignalRDebugTestTokenServiceTests
 
         var userIdClaim = claims.Single(claim => claim.Type == AuthorityClaimTypes.UserId).Value;
         Guid.TryParse(userIdClaim, out var userId).Should().BeTrue();
-        userId.ToString().Should().NotStartWith("00000000-0000-0000-0000-");
+        userId.Should().NotBeEmpty();
     }
 
     [Fact]
@@ -119,10 +120,14 @@ public sealed class SignalRDebugTestTokenServiceTests
     {
         public (string Username, Claim[] Claims)? LastCall { get; private set; }
 
-        public string GenerateTokens(string username, Claim[] claims, DateTime? now = null)
+        public IssuedAccessToken Issue(Claim[] claims)
         {
+            var username = claims.Single(claim => claim.Type == AuthorityClaimTypes.Username).Value;
             LastCall = (username, claims);
-            return $"token-{username}";
+            return new IssuedAccessToken
+            {
+                Token = $"token-{username}", IssuedAt = DateTimeOffset.UnixEpoch, ExpiresAt = DateTimeOffset.UnixEpoch.AddHours(1)
+            };
         }
     }
 

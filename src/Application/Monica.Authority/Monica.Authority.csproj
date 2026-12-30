@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <PackageDescription>Authentication and authorization infrastructure for Monica framework with JWT bearer token support and role-based access control.</PackageDescription>
+    <PackageDescription>Optional JWT bearer authentication, access tokens and host-local refresh sessions for Monica.</PackageDescription>
   </PropertyGroup>
 
   <ItemGroup>
@@ -10,9 +10,5 @@
   <ItemGroup>
     <ProjectReference Include="..\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="Localization\**\*.json" />
   </ItemGroup>
 </Project>

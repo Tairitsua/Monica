@@ -741,8 +741,6 @@
           "src/Application/Monica.ApplicationModel/Annotations/CollectionResponseAttribute.cs",
           "src/Application/Monica.ApplicationModel/Annotations/BuildingBlockMetadataAttribute.cs",
           "src/Application/Monica.ApplicationModel/Annotations/BuildingBlockRequirementAttribute.cs",
-          "src/Application/Monica.ApplicationModel/Annotations/PermissionBitBaseAttribute.cs",
-          "src/Application/Monica.ApplicationModel/Abstractions/IPermissionBitData.cs",
           "src/Application/Monica.ApplicationModel/Authority"
         ]
       }

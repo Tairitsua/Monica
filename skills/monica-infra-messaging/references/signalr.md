@@ -68,7 +68,7 @@ Add `Monica.SignalR.UI` and `monica.AddSignalRUI()` alongside the mapped registr
 | `SignalR.Send` | Invoke methods, quick send and probe a callback. |
 | `SignalR.IssueTestToken` | Issue a real JWT for a random test user when enabled. |
 
-`ModuleSignalRUIOption.DefaultAccessToken` and `EnableTestUserConnection` default to null. Test-user issuance requires `IAccessTokenIssuer` and defaults to Development only. An explicit switch overrides the environment check. Restrict issuance to trusted debug hosts.
+`ModuleSignalRUIOption.DefaultAccessToken` and `EnableTestUserConnection` default to null. Test-user issuance defaults to Development and calls `IAccessTokenIssuer.Issue(claims)` for a random identity with no business grants or refresh session. Register the issuer with `monica.AddAuthentication(...)` from `Monica.Authority`. An explicit switch overrides the environment check. Restrict issuance to trusted debug hosts.
 
 At `/signalr`, connect to the mapped hub. If negotiation fails, check endpoint mapping, client asset loading and authentication. Changing a draft route leaves the existing connection on its original hub. Reconnect to change the target. The three sibling routes retain one browser session until you leave the family.
 

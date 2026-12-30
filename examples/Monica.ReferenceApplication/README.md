@@ -74,6 +74,8 @@ From the repository root, run the [backlog example](RoleSplit/Program.cs) with t
 dotnet run --project examples/Monica.ReferenceApplication/RoleSplit -c Release
 ```
 
+The [Ordering grant handler](src/Domains/Ordering/Roles.Ordering.Reporting/OrderingGrantHandler.cs) maps an authenticated `permission` claim to `Ordering.ReadBacklog`. The worker enters an explicit caller scope for the local query. Only that scope can request its outbound bearer token. The reporting process checks both peer admission and the same named grant. See [application authorization](../../skills/monica-infra-web/references/application-authorization.md) for the host setup.
+
 The [headless host](RoleSplit/OrderingHost.cs) reuses the reference roles, generated query API and permission checks. Each run supplies its own role map, loopback ports and temporary credentials. It leaves the product launch profiles unchanged.
 
 | Call to `GetOrderBacklogAsync` | Expected result |

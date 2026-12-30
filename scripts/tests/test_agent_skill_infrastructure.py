@@ -261,7 +261,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/Foundation/Monica.Core/Modules/ModuleAuthorization.cs",
                 "src/Application/Monica.Application/FileDownload.cs",
                 "src/Application/Monica.ApplicationModel/Annotations/BuildingBlockMetadataAttribute.cs",
-                "src/Application/Monica.ApplicationModel/Abstractions/IPermissionBitData.cs",
+                "src/Application/Monica.Authority/Authentication/Abstractions/IAccessTokenIssuer.cs",
                 "src/Application/Monica.ApplicationModel/Annotations/CollectionResponseAttribute.cs",
                 "src/Application/Monica.ApplicationModel/ModelQuery/", "src/Application/Monica.ModelQuery/",
                 "src/Web/Monica.WebApi/ApplicationEndpoints/",

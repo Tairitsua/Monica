@@ -20,6 +20,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Modules;
 using Monica.Testing.Hosting;
+using Monica.Testing.Time;
 using Xunit;
 
 namespace Test.Monica.Authority.Authorization;
@@ -108,10 +109,10 @@ public sealed class PermissionHttpTests
     [InlineData(false, ResultErrorCodes.Unauthorized)]
     public async Task Request_WhenBearerAuthenticationFails_ShouldPreserveTokenFailure(bool expired, string code)
     {
-        await using var app = await new JwtFactory().CreateAsync(cancellationToken: Token);
+        await using var app = await new JwtFactory(expired).CreateAsync(cancellationToken: Token);
         using var client = Server(app).CreateClient();
         var value = expired
-            ? app.Services.GetRequiredService<IAccessTokenIssuer>().GenerateTokens("reader", [], DateTime.UtcNow.AddDays(-1))
+            ? app.Services.GetRequiredService<IAccessTokenIssuer>().Issue([]).Token
             : "invalid-token";
         client.DefaultRequestHeaders.Authorization = new("Bearer", value);
         using var response = await client.GetAsync("/jwt", Token);
@@ -131,12 +132,12 @@ public sealed class PermissionHttpTests
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
         Assert.Equal(JwtFactory.Origin, Assert.Single(denied.Headers.GetValues("Access-Control-Allow-Origin")));
 
-        var token = app.Services.GetRequiredService<IAccessTokenIssuer>().GenerateTokens("reader", []);
+        var token = app.Services.GetRequiredService<IAccessTokenIssuer>().Issue([]).Token;
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
         Assert.Equal("orders", await client.GetStringAsync("/tenant", Token));
     }
 
-    private sealed class JwtFactory : MonicaTestApplicationFactory<PermissionHttpTests>
+    private sealed class JwtFactory(bool expired = false) : MonicaTestApplicationFactory<PermissionHttpTests>
     {
         protected override Func<Type, bool> FilterDiscoveredType => TestTypeDiscovery.InNamespace("Test.Monica.Authority");
 
@@ -144,6 +145,7 @@ public sealed class PermissionHttpTests
 
         protected override void ConfigureHost(WebApplicationBuilder builder)
         {
+            if (expired) builder.Services.AddSingleton<TimeProvider>(new ControllableTimeProvider(DateTimeOffset.UtcNow.AddDays(-1)));
             builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.WithOrigins(Origin)));
             builder.Services.AddAuthorization(options => options.AddPolicy("tenant",
                 policy => policy.RequireClaim("tenant", "orders")));

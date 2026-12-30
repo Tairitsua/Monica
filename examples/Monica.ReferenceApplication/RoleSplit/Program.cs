@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
-using Monica.Authority.Identity.Abstractions;
 using Monica.Core.Identity;
 using Monica.Core.Results;
 using Platform.Protocol.Domains.Ordering;
@@ -59,8 +58,7 @@ static async Task CheckBacklogAsync(WebApplication app, int? expected)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var services = scope.ServiceProvider;
-    using var caller = services.GetRequiredService<CallerPrincipalScope>()
-        .Use(services.GetRequiredService<ISystemUserManager>().GetCurSystemUserPrinciple());
+    using var caller = UseWorker(services.GetRequiredService<CallerPrincipalScope>());
     var result = await services.GetRequiredService<IOrderingQueryApi>().GetOrderBacklogAsync();
     Console.WriteLine($"Caller {Environment.ProcessId}: {result.Status}, drafts = {result.Data?.DraftOrders.ToString() ?? "unavailable"}.");
     if (result.Status != (expected == null ? ResultStatus.ServiceUnavailable : ResultStatus.Ok)

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+using Roles.Ordering.Reporting;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -7,7 +9,8 @@ using Domains.Ordering.Repositories;
 using Microsoft.Extensions.Http;
 using Monica.ApplicationModel.Annotations;
 using Monica.ApplicationModel.Models;
-using Monica.Authority.Identity.Abstractions;
+using Monica.Authority.Authentication.Abstractions;
+using System.Security.Claims;
 using Monica.Core.Authorization.Models;
 using Monica.Core.Identity;
 using Monica.Core.Modularity.Extensions;
@@ -34,8 +37,7 @@ internal static class OrderingHost
         });
         builder.Logging.ClearProviders();
         builder.Services.AddSingleton<IRepositoryOrder, RepositoryOrder>();
-        builder.Services.AddAuthorization(options => options.AddPolicy("ReadOrderBacklog",
-            policy => policy.RequireAuthenticatedUser().RequireUserName("System")));
+        builder.Services.AddSingleton<IAuthorizationHandler, OrderingGrantHandler>();
         builder.Services.AddSingleton<IApplicationOperationAdmissionPolicy>(new PeerAdmission(credentials.PeerToken));
         if (appId == "orders")
         {
@@ -48,8 +50,8 @@ internal static class OrderingHost
             monica.AddAuthentication(options => options.Secret = credentials.SigningKey);
             monica.AddAuthorization(auth =>
             {
-                auth.AddPermissions("Ordering", PermissionScope.Application, p => p.Read("Ordering.ReadBacklog"));
-                auth.For("Ordering.ReadBacklog").RequirePolicy("ReadOrderBacklog");
+                auth.AddPermissions("Ordering", PermissionScope.Application, p => p.Read(OrderingGrantHandler.ReadBacklog));
+                auth.For(OrderingGrantHandler.ReadBacklog).RequireGrant();
             });
             monica.AddApplicationInvocation();
             monica.AddApplicationEndpoints();
@@ -98,10 +100,23 @@ internal static class OrderingHost
         }
     }
 
-    private sealed class BackgroundCredential(ISystemUserManager system) : IOutboundCredentialProvider
+    private static readonly object Worker = new();
+
+    internal static IDisposable UseWorker(CallerPrincipalScope scope)
+        => scope.Use(new ClaimsPrincipal(new ClaimsIdentity(OrderingGrantHandler.WorkerClaims(), "Worker")
+        {
+            BootstrapContext = Worker
+        }));
+
+    private sealed class BackgroundCredential(CallerPrincipalScope scope, IAccessTokenIssuer issuer) : IOutboundCredentialProvider
     {
         public ValueTask<AuthenticationHeaderValue?> GetCredentialAsync(CancellationToken cancellationToken = default)
-            => ValueTask.FromResult<AuthenticationHeaderValue?>(new("Bearer", system.GetTokenOfCurSystemUser()));
+        {
+            var worker = scope.Current?.Identity is ClaimsIdentity identity && ReferenceEquals(identity.BootstrapContext, Worker);
+            return ValueTask.FromResult<AuthenticationHeaderValue?>(worker
+                ? new("Bearer", issuer.Issue(OrderingGrantHandler.WorkerClaims()).Token)
+                : null);
+        }
     }
 
     private sealed class PeerAdmission(string secret) : IApplicationOperationAdmissionPolicy

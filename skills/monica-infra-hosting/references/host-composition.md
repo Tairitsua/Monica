@@ -24,6 +24,8 @@ On a web host, call `UseMonica()` for middleware and routing, then `MapMonica()`
 
 Monica runs domain and role registrations after your callback, then seals and validates the graph before `AddMonica` returns. Modules bring their own dependencies. Choose [service registration and inspection](dependency-injection.md) or [worker observation](hosted-services.md) separately when needed.
 
+Register each host's application permissions and `IAuthorizationHandler` implementations in its composition root. Local calls and HTTP receivers need the same grant rules. Keep any permission encoding and service-account catalog in the application. See `$monica-infra-web` → `references/application-authorization.md`.
+
 ## Place native middleware
 
 Keep native service registrations on `builder.Services`. Use `app.UseMonica()` as usual unless middleware needs a position inside Monica. In that case replace that call with a single configuration callback. For example, with host-owned audit and identity middleware and a [native CORS policy](../../monica-infra-web/references/access-control.md#configure-jwt-and-cors-independently):

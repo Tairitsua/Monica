@@ -1,5 +1,3 @@
-using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -7,132 +5,145 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Monica.Authority.Authentication.Abstractions;
 using Monica.Authority.Authentication.Models;
+using Monica.Authority.Identity.Models;
 using Monica.Core.Authorization.Exceptions;
-using Monica.Authority.Identity.Extensions;
-using Monica.Authority.Localization;
 using Monica.Modules;
 
 namespace Monica.Authority.Authentication.Services;
 
-/// <summary>Signs access tokens and owns this host's in-memory refresh sessions.</summary>
-public class JwtAuthManager(
-    IOptions<ModuleAuthenticationOption> jwtTokenConfig,
-    AuthorityMessageLocalizer authorityLocalizer,
-    TimeProvider clock) : IJwtAuthManager, IAccessTokenIssuer
+internal sealed class JwtAuthManager(IOptions<ModuleAuthenticationOption> options, TimeProvider clock)
+    : IJwtAuthManager, IAccessTokenIssuer
 {
-    private readonly ConcurrentDictionary<string, RefreshToken> _refreshTokens = new();
-    private long _lastSweepMinute;
+    private sealed record Session(string Subject, DateTimeOffset ExpiresAt);
 
-    protected ModuleAuthenticationOption JwtTokenConfig => jwtTokenConfig.Value;
+    private readonly ModuleAuthenticationOption _options = options.Value;
+    private readonly Dictionary<string, Session> _sessions = new(StringComparer.Ordinal);
+    private readonly Lock _gate = new();
+    private DateTimeOffset _nextSweep;
 
-    private DateTime UtcNow(DateTime? now) => now?.ToUniversalTime() ?? clock.GetUtcNow().UtcDateTime;
+    IssuedAccessToken IAccessTokenIssuer.Issue(Claim[] claims) => Sign(claims);
 
-    /// <inheritdoc />
-    public IImmutableDictionary<string, RefreshToken> UsersRefreshTokensReadOnlyDictionary =>
-        _refreshTokens.ToImmutableDictionary();
-
-    /// <inheritdoc />
-    public void RemoveExpiredRefreshTokens(DateTime now)
+    private IssuedAccessToken Sign(Claim[] claims)
     {
-        var utc = now.ToUniversalTime();
-        foreach (var (key, token) in _refreshTokens)
+        var issued = DateTimeOffset.FromUnixTimeSeconds(clock.GetUtcNow().ToUnixTimeSeconds());
+        var expires = issued.AddMinutes(_options.AccessTokenExpiration);
+        var jwt = new JwtSecurityToken(_options.Issuer, _options.Audience, claims,
+            expires: expires.UtcDateTime,
+            signingCredentials: new SigningCredentials(_options.SecurityKey, SecurityAlgorithms.HmacSha256));
+        return new IssuedAccessToken
         {
-            if (token.ExpireAt <= utc) _refreshTokens.TryRemove(key, out _);
-        }
-    }
-
-    /// <inheritdoc />
-    public void RemoveRefreshTokenByUsername(string username)
-    {
-        foreach (var (key, token) in _refreshTokens)
-        {
-            if (token.Username == username) _refreshTokens.TryRemove(key, out _);
-        }
-    }
-
-    string IAccessTokenIssuer.GenerateTokens(string username, Claim[] claims, DateTime? now) =>
-        SignAccessToken(claims, UtcNow(now)).Token;
-
-    private (string Token, DateTime ExpiresAt) SignAccessToken(Claim[] claims, DateTime issuedAt)
-    {
-        var expiresAt = issuedAt.AddMinutes(JwtTokenConfig.AccessTokenExpiration);
-        var hasAudience = claims.Any(c => c.Type == JwtRegisteredClaimNames.Aud && !string.IsNullOrWhiteSpace(c.Value));
-        var token = new JwtSecurityToken(
-            JwtTokenConfig.Issuer,
-            hasAudience ? null : JwtTokenConfig.Audience,
-            claims,
-            expires: expiresAt,
-            signingCredentials: new SigningCredentials(JwtTokenConfig.SecurityKey, SecurityAlgorithms.HmacSha256Signature));
-        return (new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
-    }
-
-    /// <inheritdoc />
-    public JwtAuthResult GenerateTokens(string username, Claim[] claims, DateTime? now = null)
-    {
-        var issuedAt = UtcNow(now);
-        var (accessToken, expiresAt) = SignAccessToken(claims, issuedAt);
-        var refresh = new RefreshToken
-        {
-            Username = username,
-            TokenString = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
-            ExpireAt = issuedAt.AddMinutes(JwtTokenConfig.RefreshTokenExpiration)
+            Token = new JwtSecurityTokenHandler().WriteToken(jwt),
+            IssuedAt = issued,
+            ExpiresAt = expires
         };
-
-        // Only pair issuance grows the store. Sweep on the first issuance in each UTC minute.
-        var minute = issuedAt.Ticks / TimeSpan.TicksPerMinute;
-        if (Interlocked.Exchange(ref _lastSweepMinute, minute) != minute) RemoveExpiredRefreshTokens(issuedAt);
-        _refreshTokens[refresh.TokenString] = refresh;
-
-        return new JwtAuthResult { AccessToken = accessToken, ExpiresAt = expiresAt, RefreshTokenObj = refresh };
     }
 
-    /// <inheritdoc />
-    public JwtAuthResult Refresh(string refreshToken, string accessToken, DateTime? now = null)
+    public JwtAuthResult Issue(Claim[] claims)
     {
-        var utc = UtcNow(now);
-        var (principal, jwtToken) = DecodeJwtToken(accessToken);
-        if (jwtToken == null || !jwtToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256Signature))
-        {
-            throw new SecurityTokenException(authorityLocalizer.GetInvalidTokenMessage());
-        }
-
-        var username = principal.AsCurrentUser().Username;
-        if (!_refreshTokens.TryGetValue(refreshToken, out var session) ||
-            session.Username != username || session.ExpireAt <= utc)
-        {
-            throw new AuthorizationException(AuthorizationException.ExceptionType.RefreshTokenExpired);
-        }
-
-        return GenerateTokens(username, [.. principal.Claims], utc);
+        var subject = Subject(claims);
+        return Commit(subject, claims, null);
     }
 
-    /// <inheritdoc />
-    public (ClaimsPrincipal, JwtSecurityToken?) DecodeJwtToken(string token)
+    public async Task<JwtAuthResult> RefreshAsync(string refreshToken, string accessToken,
+        Func<string, CancellationToken, Task<Claim[]?>> loadClaims, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(token))
+        cancellationToken.ThrowIfCancellationRequested();
+        Session session;
+        lock (_gate)
         {
-            throw new SecurityTokenException(authorityLocalizer.GetInvalidTokenMessage());
+            session = RequireSession(refreshToken);
         }
 
-        if (token.StartsWith("bearer", StringComparison.OrdinalIgnoreCase))
+        ValidateSubject(accessToken, session.Subject);
+        var claims = await loadClaims(session.Subject, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (claims is null)
         {
-            token = token[6..].TrimStart();
+            lock (_gate) _sessions.Remove(refreshToken);
+            throw Rejected();
         }
+        if (Subject(claims) != session.Subject) throw Rejected();
 
-        var principal = new JwtSecurityTokenHandler()
-            .ValidateToken(token,
-                new TokenValidationParameters
-                {
-                    ValidateIssuer = true,
-                    ValidIssuer = JwtTokenConfig.Issuer,
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = JwtTokenConfig.SecurityKey,
-                    ValidAudience = JwtTokenConfig.Audience,
-                    ValidateAudience = true,
-                    ValidateLifetime = false, // Skip token lifetime validation
-                    ClockSkew = TimeSpan.FromMinutes(1),
-                },
-                out var validatedToken);
-        return (principal, validatedToken as JwtSecurityToken);
+        return Commit(session.Subject, claims, refreshToken);
     }
+
+    private JwtAuthResult Commit(string subject, Claim[] claims, string? previous)
+    {
+        var access = Sign(claims);
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        lock (_gate)
+        {
+            // A concurrent refresh, logout or expiry may have won while the application was loading claims.
+            if (previous is not null)
+            {
+                RequireSession(previous);
+                _sessions.Remove(previous);
+            }
+
+            var now = clock.GetUtcNow();
+            if (now >= _nextSweep)
+            {
+                RemoveWhere(session => session.ExpiresAt <= now);
+                _nextSweep = now.AddMinutes(1);
+            }
+            _sessions.Add(token, new Session(subject, now.AddMinutes(_options.RefreshTokenExpiration)));
+        }
+        return new JwtAuthResult
+        {
+            AccessToken = access.Token,
+            RefreshToken = token,
+            ExpiresAt = access.ExpiresAt.UtcDateTime
+        };
+    }
+
+    private Session RequireSession(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || !_sessions.TryGetValue(token, out var session)) throw Rejected();
+        if (session.ExpiresAt > clock.GetUtcNow()) return session;
+        _sessions.Remove(token);
+        throw Rejected();
+    }
+
+    private static string Subject(IEnumerable<Claim> claims)
+    {
+        string? subject = null;
+        foreach (var claim in claims)
+        {
+            if (claim.Type != AuthorityClaimTypes.UserId) continue;
+            if (subject is not null) throw Rejected();
+            subject = claim.Value;
+        }
+        return !string.IsNullOrWhiteSpace(subject) ? subject : throw Rejected();
+    }
+
+    private void ValidateSubject(string accessToken, string subject)
+    {
+        var validation = _options.CreateValidationParameters();
+        // Refresh accepts an expired credential, but still requires an expiry and a valid start time.
+        validation.LifetimeValidator = (start, end, _, _) => end.HasValue &&
+            (!start.HasValue || (start < end && start <= clock.GetUtcNow().UtcDateTime));
+        try
+        {
+            var principal = new JwtSecurityTokenHandler { MapInboundClaims = false }
+                .ValidateToken(accessToken, validation, out _);
+            if (Subject(principal.Claims) != subject) throw Rejected();
+        }
+        catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
+        {
+            throw Rejected();
+        }
+    }
+
+    public void RevokeAll(string subject)
+    {
+        lock (_gate) RemoveWhere(session => session.Subject == subject);
+    }
+
+    private void RemoveWhere(Func<Session, bool> matches)
+    {
+        foreach (var (token, session) in _sessions)
+            if (matches(session)) _sessions.Remove(token);
+    }
+
+    private static AuthorizationException Rejected() => new(AuthorizationException.ExceptionType.RefreshTokenExpired);
 }

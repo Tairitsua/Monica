@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using System.IdentityModel.Tokens.Jwt;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -5,7 +7,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Monica.Authority.Authentication.Abstractions;
 using Monica.Core.Authorization.Exceptions;
-using Monica.Authority.Identity.Abstractions;
 using Monica.Authority.Identity.Models;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
@@ -76,68 +77,111 @@ public sealed class ModuleAuthenticationTests
     }
 
     [Fact]
-    public async Task GenerateTokens_WhenOnlyAccessIsRequested_ShouldReuseSystemIdentityWithoutRefreshSessions()
+    public async Task Issue_WhenOnlyAccessIsRequested_ShouldReportTheSignedUtcWindowWithoutRequiringASessionId()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var factory = new AuthenticationFactory(Environments.Development, clock: new ControllableTimeProvider(now));
+        await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var issued = app.Services.GetRequiredService<IAccessTokenIssuer>().Issue([new("permission", "read")]);
+        Assert.Equal(now, issued.IssuedAt);
+        Assert.Equal(now.AddHours(1), issued.ExpiresAt);
+        Assert.Equal(issued.ExpiresAt.UtcDateTime, new JwtSecurityTokenHandler().ReadJwtToken(issued.Token).ValidTo);
+        var sessions = app.Services.GetRequiredService<IJwtAuthManager>();
+        Assert.Throws<AuthorizationException>(() => sessions.Issue([]));
+        Assert.Throws<AuthorizationException>(() => sessions.Issue([.. Claims("1"), new(AuthorityClaimTypes.UserId, "2")]));
+    }
+
+    private static Claim[] Claims(string id) => [new(AuthorityClaimTypes.UserId, id), new(AuthorityClaimTypes.Username, "same")];
+    private static Task<Claim[]?> Reload(string id, CancellationToken _) => Task.FromResult<Claim[]?>(Claims(id));
+
+    [Fact]
+    public async Task Refresh_AfterAccessExpiry_ShouldReloadGrantsAndConsumeTheOldSession()
+    {
+        var clock = new ControllableTimeProvider(DateTimeOffset.UtcNow.AddHours(-2));
+        var factory = new AuthenticationFactory(Environments.Development, o => o.RefreshTokenExpiration = 180, clock);
+        await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var sessions = app.Services.GetRequiredService<IJwtAuthManager>();
+        var initial = sessions.Issue([.. Claims("one"), new("permission", "old")]);
+        clock.Advance(TimeSpan.FromHours(2));
+        var next = await sessions.RefreshAsync(initial.RefreshToken, initial.AccessToken, (id, ct) =>
+        {
+            Assert.Equal("one", id);
+            Assert.Equal(TestContext.Current.CancellationToken, ct);
+            return Task.FromResult<Claim[]?>([.. Claims(id), new("permission", "new")]);
+        }, TestContext.Current.CancellationToken);
+        Assert.Equal(DateTimeKind.Utc, next.ExpiresAt.Kind);
+        Assert.NotEqual(initial.RefreshToken, next.RefreshToken);
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(next.AccessToken);
+        Assert.Equal("new", Assert.Single(jwt.Claims, claim => claim.Type == "permission").Value);
+        await Assert.ThrowsAsync<AuthorizationException>(() => sessions.RefreshAsync(initial.RefreshToken, initial.AccessToken, Reload, TestContext.Current.CancellationToken));
+        await sessions.RefreshAsync(next.RefreshToken, next.AccessToken, Reload, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Refresh_ShouldRejectWrongSubjectInvalidSignatureUnavailableAccountAndExactExpiry()
     {
         var clock = new ControllableTimeProvider(DateTimeOffset.UtcNow);
-        var factory = new AuthenticationFactory(Environments.Development, clock: clock);
+        var factory = new AuthenticationFactory(Environments.Development, o => o.RefreshTokenExpiration = 2, clock);
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var users = app.Services.GetRequiredService<ISystemUserManager>();
-        var issuer = app.Services.GetRequiredService<IAccessTokenIssuer>();
         var sessions = app.Services.GetRequiredService<IJwtAuthManager>();
-
-        issuer.Should().BeSameAs(sessions);
-        var issued = users.GetTokenOfCurSystemUser();
-        clock.Advance(TimeSpan.FromMinutes(29));
-        users.GetTokenOfSystemUser(EDefaultSystemUser.System).Should().Be(issued);
-        clock.Advance(TimeSpan.FromMinutes(1));
-        users.GetTokenOfCurSystemUser().Should().NotBe(issued);
-
-        var access = issuer.GenerateTokens("test", [new(AuthorityClaimTypes.Username, "test")]);
-        sessions.DecodeJwtToken(access).Item1.Identity!.Name.Should().Be("test");
-        sessions.UsersRefreshTokensReadOnlyDictionary.Should().BeEmpty();
+        var first = sessions.Issue(Claims("one"));
+        var other = sessions.Issue(Claims("two"));
+        await Assert.ThrowsAsync<AuthorizationException>(() => sessions.RefreshAsync(first.RefreshToken, other.AccessToken,
+            (_, _) => throw new InvalidOperationException(), TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<AuthorizationException>(() => sessions.RefreshAsync(first.RefreshToken, "bad",
+            (_, _) => throw new InvalidOperationException(), TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<AuthorizationException>(() => sessions.RefreshAsync(first.RefreshToken, first.AccessToken,
+            (_, _) => Task.FromResult<Claim[]?>(Claims("two")), TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<AuthorizationException>(() => sessions.RefreshAsync(first.RefreshToken, first.AccessToken,
+            (_, _) => Task.FromResult<Claim[]?>(null), TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<AuthorizationException>(() => sessions.RefreshAsync(first.RefreshToken, first.AccessToken, Reload, TestContext.Current.CancellationToken));
+        clock.Advance(TimeSpan.FromMinutes(2));
+        await Assert.ThrowsAsync<AuthorizationException>(() => sessions.RefreshAsync(other.RefreshToken, other.AccessToken,
+            (_, _) => throw new InvalidOperationException(), TestContext.Current.CancellationToken));
     }
 
     [Fact]
-    public async Task Refresh_WhenAtExpiry_ShouldRejectBeforeSweepAndKeepOtherUsers()
+    public async Task Refresh_WhenTheApplicationLookupIsCancelledOrFails_ShouldAllowRetry()
     {
-        var factory = new AuthenticationFactory(Environments.Development, options => options.RefreshTokenExpiration = 2);
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await new AuthenticationFactory(Environments.Development).CreateAsync(cancellationToken: ct);
+        var sessions = app.Services.GetRequiredService<IJwtAuthManager>();
+        var pair = sessions.Issue(Claims("one"));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => sessions.RefreshAsync(pair.RefreshToken, pair.AccessToken,
+            (id, token) =>
+            {
+                cancellation.Cancel();
+                return Reload(id, token);
+            }, cancellation.Token));
+        await Assert.ThrowsAsync<TimeoutException>(() => sessions.RefreshAsync(pair.RefreshToken, pair.AccessToken,
+            (_, _) => throw new TimeoutException(), ct));
+        await sessions.RefreshAsync(pair.RefreshToken, pair.AccessToken, Reload, ct);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Refresh_WhenAnotherRequestWinsDuringReload_ShouldNeverResurrectTheSession(bool logout)
+    {
+        var factory = new AuthenticationFactory(Environments.Development);
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var sessions = app.Services.GetRequiredService<IJwtAuthManager>();
-        var now = DateTime.UtcNow;
-        var first = sessions.GenerateTokens("first", [new(AuthorityClaimTypes.Username, "first")], now.ToLocalTime());
-        var second = sessions.GenerateTokens("second", [new(AuthorityClaimTypes.Username, "second")], now.AddMinutes(1));
-
-        first.ExpiresAt.Kind.Should().Be(DateTimeKind.Utc);
-        first.RefreshTokenObj.ExpireAt.Kind.Should().Be(DateTimeKind.Utc);
-        first.RefreshTokenObj.ExpireAt.Should().Be(now.AddMinutes(2));
-        var expired = () => sessions.Refresh(first.RefreshToken, first.AccessToken, now.AddMinutes(2));
-        expired.Should().Throw<AuthorizationException>();
-
-        var renewed = sessions.Refresh(second.RefreshToken, second.AccessToken, now.AddMinutes(2).ToLocalTime());
-        sessions.UsersRefreshTokensReadOnlyDictionary.Keys.Should().BeEquivalentTo([second.RefreshToken, renewed.RefreshToken]);
-        sessions.RemoveRefreshTokenByUsername("second");
-        sessions.UsersRefreshTokensReadOnlyDictionary.Should().BeEmpty();
+        var initial = sessions.Issue(Claims("one"));
+        var other = sessions.Issue(Claims("two"));
+        var loading = new TaskCompletionSource<Claim[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = sessions.RefreshAsync(initial.RefreshToken, initial.AccessToken, (_, _) => loading.Task, TestContext.Current.CancellationToken);
+        Assert.False(pending.IsCompleted);
+        if (logout) sessions.RevokeAll("one");
+        else await sessions.RefreshAsync(initial.RefreshToken, initial.AccessToken, Reload, TestContext.Current.CancellationToken);
+        loading.SetResult(Claims("one"));
+        await Assert.ThrowsAsync<AuthorizationException>(() => pending);
+        await sessions.RefreshAsync(other.RefreshToken, other.AccessToken, Reload, TestContext.Current.CancellationToken);
     }
-
-    [Fact]
-    public async Task ConfigSystemUser_WhenHostSuppliesAccounts_ShouldReplaceTheDefaultCatalog()
-    {
-        var factory = new AuthenticationFactory(Environments.Development, customAccounts: true);
-        await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var users = app.Services.GetRequiredService<ISystemUserManager>();
-        var accounts = users.GetAllSystemUserInfos().ToArray();
-
-        Assert.Equal(2, accounts.Length);
-        Assert.Equal(2, accounts.Select(account => account.UserId).Distinct().Count());
-        Assert.Equal("Worker", users.GetCurSystemUserPrinciple().Identity!.Name);
-        Assert.Equal(users.GetTokenOfSystemUser(Account.Worker), users.GetTokenOfCurSystemUser());
-    }
-
-    private enum Account { Worker, Reader }
 
     private sealed class AuthenticationFactory(
         string environmentName,
-        Action<ModuleAuthenticationOption>? configure = null, TimeProvider? clock = null, bool customAccounts = false)
+        Action<ModuleAuthenticationOption>? configure = null, TimeProvider? clock = null)
         : MonicaTestApplicationFactory<ModuleAuthenticationTests>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
@@ -151,8 +195,7 @@ public sealed class ModuleAuthenticationTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            var registration = builder.AddAuthentication(configure);
-            if (customAccounts) registration.ConfigSystemUser(Account.Worker);
+            builder.AddAuthentication(configure);
         }
     }
 }

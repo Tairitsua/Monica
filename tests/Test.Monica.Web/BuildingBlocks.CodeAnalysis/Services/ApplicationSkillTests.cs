@@ -137,6 +137,44 @@ public sealed class ApplicationSkillTests
         Assert.True((await authorizer.AuthorizeAsync(approver, "Orders.Approve", ct: ct)).IsAllowed);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RequireGrant_WhenUsingPublishedHandlers_ShouldReadOnlyTheConfiguredFormat(bool useBits)
+    {
+        var host = SkillExamples.Read("NamedGrants").Single();
+        var bits = SkillExamples.Read("BitGrants").Single();
+        if (useBits) host = host.Replace("IAuthorizationHandler, OrderGrantHandler", "IAuthorizationHandler, OrderBitHandler");
+        var configure = Compile<Func<WebApplicationBuilder, Claim>>(host, bits,
+            """
+            using System.Security.Claims;
+            using Microsoft.AspNetCore.Builder;
+
+            public static class Example
+            {
+                public static Claim Run(WebApplicationBuilder builder)
+                {
+                    OrderAccess.Configure(builder);
+                    return OrderBitHandler.Encode(["Orders.Approve", "Orders.Approve", "Retired"]);
+                }
+            }
+            """);
+
+        var builder = WebApplication.CreateBuilder();
+        var encoded = configure(builder);
+        Assert.Equal("001", encoded.Value);
+        await using var app = builder.Build();
+        await using var scope = app.Services.CreateAsyncScope();
+        var authorizer = scope.ServiceProvider.GetRequiredService<IPermissionAuthorizer>();
+        var ct = TestContext.Current.CancellationToken;
+        var caller = new ClaimsPrincipal(new ClaimsIdentity([new Claim("permission", "Orders.View"), encoded], "test"));
+        Assert.Equal(!useBits, (await authorizer.AuthorizeAsync(caller, "Orders.View", ct: ct)).IsAllowed);
+        Assert.Equal(useBits, (await authorizer.AuthorizeAsync(caller, "Orders.Approve", ct: ct)).IsAllowed);
+        var old = new ClaimsPrincipal(new ClaimsIdentity([new Claim("orders.bits", "1")], "test"));
+        Assert.Equal(useBits, (await authorizer.AuthorizeAsync(old, "Orders.View", ct: ct)).IsAllowed);
+        Assert.False((await authorizer.AuthorizeAsync(old, "Orders.Approve", ct: ct)).IsAllowed);
+    }
+
     [Fact]
     public async Task Export_WhenUsingCustomModule_ShouldResolveProgressAndPublishTheOutcome()
     {

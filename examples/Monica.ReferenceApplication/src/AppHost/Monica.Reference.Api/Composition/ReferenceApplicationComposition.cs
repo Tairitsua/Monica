@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+using Roles.Ordering.Reporting;
 using Domains.Ordering.Repositories;
 using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.Options;
@@ -45,14 +47,13 @@ public static class ReferenceApplicationComposition
         monica.AddApplicationInvocation();
         monica.AddAuthorization(auth =>
         {
-            auth.AddPermissions("Ordering", PermissionScope.Application, p => p.Read("Ordering.ReadBacklog"));
-            auth.For("Ordering.ReadBacklog").RequirePolicy("ReadOrderBacklog");
+            auth.AddPermissions("Ordering", PermissionScope.Application, p => p.Read(OrderingGrantHandler.ReadBacklog));
+            auth.For(OrderingGrantHandler.ReadBacklog).RequireGrant();
 #if REFERENCE_DIAGNOSTICS
             if (diagnostics.EnableDiagnostics)
                 auth.For(ModuleSystemPermissions.View, ModuleSystemPermissions.ViewCatalog, SwaggerPermissions.View).AllowAnonymous();
 #endif
-        }).ConfigureServices(context => context.Services.AddAuthorization(options =>
-            options.AddPolicy("ReadOrderBacklog", policy => policy.RequireAuthenticatedUser().RequireUserName("System"))));
+        }).ConfigureServices(context => context.Services.AddSingleton<IAuthorizationHandler, OrderingGrantHandler>());
         monica.AddHealthCheck();
         monica.AddConfiguration(configurationInputs ?? MonicaConfigurationInputPlan.Create(inputs => inputs.UseFileConfigurationStore()));
         monica.AddEventBus().UseInProcess();

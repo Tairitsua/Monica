@@ -16,6 +16,9 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Breaking Changes
 
+- `Monica.Authority` now supplies optional JWT authentication. Applications own password storage, organization codes, service accounts and permission encoding. The [named grant example](skills/monica-infra-web/references/application-authorization.md) and [indexed permission template](skills/monica-infra-web/references/permission-bit-authorization.md) use the existing authorization kernel.
+- [JWT issuance and refresh](skills/monica-infra-web/references/jwt-authentication.md) use `IAccessTokenIssuer.Issue` for access alone or `IJwtAuthManager.Issue` for a pair. `RefreshAsync` requires the same stable `uid`, reloads claims and rotates the refresh token once. `RevokeAll` targets the subject on the current host.
+
 - [Configuration](skills/monica-infra-configuration/references/runtime-changes.md#review-write-impact) now reports `Impact` on Managed writes and previews. `ConfigurationMutationResult` and `OptionsWriteResult` no longer expose `RequiresRestart`. The definition registry is read-only and the scanner resolves inherited behavior and subtree impact once. BuildingBlocks reports class declarations and constructor accessors without changing reload metadata.
 
 - Use `ModuleWebStage.AfterAuthorization` in place of `ModuleWebStage.AfterRouting` for module middleware. Its position is unchanged. Keep native CORS at the [host `pipeline.AfterRouting` callback](skills/monica-infra-hosting/references/host-composition.md#place-native-middleware) before authentication.

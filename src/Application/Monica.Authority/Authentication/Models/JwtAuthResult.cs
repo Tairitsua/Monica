@@ -1,20 +1,14 @@
-﻿using System.Text.Json.Serialization;
+﻿namespace Monica.Authority.Authentication.Models;
 
-namespace Monica.Authority.Authentication.Models;
-
-public class JwtAuthResult
+/// <summary>A login or refresh result. Deliver only to the session owner and never log the credentials.</summary>
+public sealed class JwtAuthResult
 {
-    public string AccessToken { get; set; } = string.Empty;
-    public string RefreshToken => RefreshTokenObj.TokenString;
-
-    /// <summary>
-    /// Token type
-    /// </summary>
+    /// <summary>Encoded access token without the Bearer prefix.</summary>
+    public required string AccessToken { get; init; }
+    /// <summary>Single-use credential for this host instance.</summary>
+    public required string RefreshToken { get; init; }
+    /// <summary>The bearer authentication scheme.</summary>
     public string TokenType => "bearer";
-    /// <summary>
-    /// UTC instant when the access token expires.
-    /// </summary>
-    public DateTime ExpiresAt { get; set; }
-    [JsonIgnore]
-    public RefreshToken RefreshTokenObj { get; set; } = new();
+    /// <summary>Exclusive access token expiration in UTC.</summary>
+    public required DateTime ExpiresAt { get; init; }
 }

@@ -1,23 +1,24 @@
-using System.Collections.Immutable;
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Monica.Authority.Authentication.Models;
 
 namespace Monica.Authority.Authentication.Abstractions;
 
-/// <summary>Manages token pairs for one host. Restarting the host discards its refresh sessions.</summary>
+/// <summary>Owns independent login sessions in one host. A restart discards all refresh credentials.</summary>
 public interface IJwtAuthManager
 {
-    /// <summary>Returns registered sessions as a snapshot. Expired entries may remain until the next sweep.</summary>
-    IImmutableDictionary<string, RefreshToken> UsersRefreshTokensReadOnlyDictionary { get; }
-    /// <summary>Issues a token pair. The first issuance in each UTC minute also removes expired sessions.</summary>
-    JwtAuthResult GenerateTokens(string username, Claim[] claims, DateTime? now = null);
-    /// <summary>Issues another pair for a matching, unexpired session. The original remains valid until expiry or removal.</summary>
-    JwtAuthResult Refresh(string refreshToken, string accessToken, DateTime? now = null);
-    /// <summary>Removes sessions expiring at or before the supplied instant. Local times are converted to UTC.</summary>
-    void RemoveExpiredRefreshTokens(DateTime now);
-    /// <summary>Revokes all refresh sessions for the exact username.</summary>
-    void RemoveRefreshTokenByUsername(string username);
-    /// <summary>Validates the signature, issuer and audience without enforcing access-token expiry for refresh.</summary>
-    (ClaimsPrincipal, JwtSecurityToken?) DecodeJwtToken(string token);
+    /// <summary>Opens a session for exactly one stable, nonempty uid. The application authenticates the account first.</summary>
+    JwtAuthResult Issue(Claim[] claims);
+
+    /// <summary>
+    /// Validates the host-local session and signed access token for the same uid. Access token expiry is allowed.
+    /// Calls the application outside the session lock to recheck the account and rebuild its current identity claims.
+    /// Return null to reject and invalidate the refresh credential. Cancellation or an exception leaves it unspent.
+    /// Only one concurrent refresh can rotate the credential. Revocation during a lookup prevents issuance.
+    /// </summary>
+    /// <remarks>Use trusted claims for the same uid and audience. Do not pass JWT envelope fields or client-provided permissions.</remarks>
+    Task<JwtAuthResult> RefreshAsync(string refreshToken, string accessToken,
+        Func<string, CancellationToken, Task<Claim[]?>> loadClaims, CancellationToken cancellationToken = default);
+
+    /// <summary>Revokes all refresh sessions for this uid on this host. Existing access tokens keep their expiry.</summary>
+    void RevokeAll(string subject);
 }

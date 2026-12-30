@@ -11,9 +11,7 @@ using Microsoft.IdentityModel.Tokens;
 using Monica.Authority.Authentication.Abstractions;
 using Monica.Authority.Authentication.Services;
 using Monica.Authority.Identity.Abstractions;
-using Monica.Authority.Identity.Models;
 using Monica.Authority.Identity.Services;
-using Monica.Authority.Localization;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
@@ -22,12 +20,13 @@ using Monica.Core.Modularity.Models;
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
 
+/// <summary>Registers the optional JWT authentication module.</summary>
 public static class ModuleAuthenticationBuilderExtensions
 {
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Configure the Authentication module
+        /// Adds bearer validation, an access-token issuer and host-local refresh sessions. Set a host secret outside Development.
         /// </summary>
         public ModuleRegistration<ModuleAuthentication, ModuleAuthenticationOption> AddAuthentication(
             Action<ModuleAuthenticationOption>? action = null)
@@ -38,25 +37,6 @@ public static class ModuleAuthenticationBuilderExtensions
 
     extension(ModuleRegistration<ModuleAuthentication, ModuleAuthenticationOption> registration)
     {
-        public ModuleRegistration<ModuleAuthentication, ModuleAuthenticationOption> ConfigSystemUser<T>(
-            T curSystemEnum,
-            Action<SystemUserOptions>? configure = null)
-            where T : struct, Enum
-        {
-            return registration.ConfigureServices(context =>
-                context.Services.Configure((SystemUserOptions options) =>
-                {
-                    options.SetCurSystemUser(curSystemEnum);
-                    configure?.Invoke(options);
-                }));
-        }
-
-        public ModuleRegistration<ModuleAuthentication, ModuleAuthenticationOption> ConfigDefaultSystemUser(
-            Action<SystemUserOptions>? configure = null)
-        {
-            return registration.ConfigSystemUser(EDefaultSystemUser.System, configure);
-        }
-
         /// <summary>
         /// Allows bearer tokens in the query string for narrowly scoped transport paths.
         /// </summary>
@@ -68,17 +48,15 @@ public static class ModuleAuthenticationBuilderExtensions
     }
 }
 
+/// <summary>Configures bearer authentication before host authorization. Requires a web host.</summary>
 public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IWebHostRequiredModule
 {
-    public override void Describe(ModuleDescriptor module)
-    {
-        module.Require<ModuleLocalization, ModuleLocalizationOption>(
-            static localization => localization.AddResource<AuthorityResource>());
-    }
-
     /// <inheritdoc />
     public override void ValidateOptions(ModuleAuthenticationOption options, string? profileName)
     {
+        if (options.AccessTokenExpiration <= 0 || options.RefreshTokenExpiration <= 0)
+            throw new InvalidOperationException("JWT token lifetimes must be positive numbers of minutes.");
+
         var secret = options.Secret;
         // Key derivation pads with NUL, so a trailing NUL cannot be distinguished from padding.
         if (string.IsNullOrWhiteSpace(secret) || !Ascii.IsValid(secret) || secret.EndsWith('\0'))
@@ -109,7 +87,6 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
     public override void ConfigureServices(ModuleContext<ModuleAuthenticationOption> context)
     {
         var services = context.Services;
-        services.TryAddSingleton<AuthorityMessageLocalizer>();
 
         services.AddCallerIdentity();
         services.TryAddSingleton<IOutboundCredentialProvider, InboundBearerCredentialProvider>();
@@ -118,13 +95,6 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
         services.AddSingleton<JwtAuthManager>();
         services.AddSingleton<IJwtAuthManager>(sp => sp.GetRequiredService<JwtAuthManager>());
         services.AddSingleton<IAccessTokenIssuer>(sp => sp.GetRequiredService<JwtAuthManager>());
-        services.AddSingleton<IPasswordCrypto, PasswordCrypto>();
-        // A host-defined catalog owns the system IDs, including the first reserved ID.
-        services.PostConfigure<SystemUserOptions>(options =>
-        {
-            if (options.SystemUserEnums is null) options.SetCurSystemUser(EDefaultSystemUser.System);
-        });
-        services.AddSingleton<ISystemUserManager, SystemUserManager>();
         services.AddAuthentication(x =>
         {
             x.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -133,17 +103,7 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
         {
             x.RequireHttpsMetadata = true;
             x.SaveToken = true;
-            x.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidIssuer = Option.Issuer,
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = Option.SecurityKey,
-                ValidAudience = Option.Audience,
-                ValidateAudience = true,
-                ValidateLifetime = true,
-                ClockSkew = TimeSpan.FromMinutes(1)
-            };
+            x.TokenValidationParameters = Option.CreateValidationParameters();
             x.Events = new JwtBearerEvents
             {
                 OnAuthenticationFailed = context =>
@@ -187,6 +147,19 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
 /// </summary>
 public class ModuleAuthenticationOption : ModuleOptions<ModuleAuthentication>
 {
+    internal TokenValidationParameters CreateValidationParameters() => new()
+    {
+        ValidIssuer = Issuer,
+        IssuerSigningKey = SecurityKey,
+        ValidAudience = Audience,
+        ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+        ValidateIssuerSigningKey = true,
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.FromMinutes(1)
+    };
+
     internal List<string> QueryStringAccessTokenPathPrefixes { get; } = [];
 
     /// <summary>

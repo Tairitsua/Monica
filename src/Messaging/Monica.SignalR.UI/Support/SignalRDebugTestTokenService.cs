@@ -69,7 +69,6 @@ public sealed class SignalRDebugTestTokenService(
         var issuer = serviceProvider.GetRequiredService<IAccessTokenIssuer>();
         var username = TEST_USERNAME_PREFIX + Guid.NewGuid().ToString("N")[..8];
 
-        // Mirror SystemUserManager's claim shape so the connection resolves a normal (non-system) CurrentUser.
         var claims = new Claim[]
         {
             new(AuthorityClaimTypes.Username, username),
@@ -77,6 +76,6 @@ public sealed class SignalRDebugTestTokenService(
             new(AuthorityClaimTypes.Nickname, TEST_USER_NICKNAME)
         };
 
-        return Result.Success(new SignalRDebugTestToken(username, issuer.GenerateTokens(username, claims, DateTime.Now)));
+        return Result.Success(new SignalRDebugTestToken(username, issuer.Issue(claims).Token));
     }
 }

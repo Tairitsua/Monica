@@ -1,9 +1,0 @@
-{
-  "Messages": {
-    "InvalidToken": "无效的令牌。"
-  },
-  "Errors": {
-    "CurrentSystemUserNotConfigured": "未设置当前系统用户。",
-    "SystemUserEnumNotConfigured": "枚举类型“{1}”的值“{0}”未配置为系统用户。"
-  }
-}

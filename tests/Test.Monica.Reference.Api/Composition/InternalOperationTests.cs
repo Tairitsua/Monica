@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
 using Monica.Authority.Authentication.Abstractions;
-using Monica.Authority.Identity.Abstractions;
+using Roles.Ordering.Reporting;
 using Monica.Core.Results;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
@@ -40,7 +40,7 @@ public sealed class InternalOperationTests
         Assert.Null(scope.Resolve<IHttpContextAccessor>().HttpContext);
         var caller = await scope.Resolve<ICallerPrincipalResolver>().GetPrincipalAsync(token);
         Assert.False(caller.Identity!.IsAuthenticated);
-        using var identity = scope.Resolve<CallerPrincipalScope>().Use(scope.Resolve<ISystemUserManager>().GetCurSystemUserPrinciple());
+        using var identity = scope.Resolve<CallerPrincipalScope>().Use(new ClaimsPrincipal(new ClaimsIdentity(OrderingGrantHandler.WorkerClaims(), "worker")));
         var result = await scope.Resolve<DomainServiceOrderBacklog>().NeedsAttentionAsync(token);
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.False(result.Data);
@@ -87,7 +87,7 @@ public sealed class InternalOperationTests
         var call = Assert.Single(ordering.Calls);
         Assert.Equal(HttpMethod.Post, call.Method);
         Assert.Equal(ROUTE, call.Path);
-        Assert.Equal("Bearer " + scope.Resolve<ISystemUserManager>().GetTokenOfCurSystemUser(), call.Authorization);
+        Assert.StartsWith("Bearer ", call.Authorization);
         Assert.Single(reporting.Logs.Entries, entry => entry.Message.StartsWith("Read the reporting backlog"));
         Assert.DoesNotContain(ordering.Logs.Entries, entry => entry.Message.StartsWith("Read the reporting backlog"));
     }
@@ -100,13 +100,13 @@ public sealed class InternalOperationTests
         await using var host = await factory.CreateAsync(cancellationToken: token);
         using var client = Server(host).CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            host.Services.GetRequiredService<ISystemUserManager>().GetTokenOfCurSystemUser());
+            host.Services.GetRequiredService<IAccessTokenIssuer>().Issue(OrderingGrantHandler.WorkerClaims()).Token);
         using var untrusted = await client.PostAsync(ROUTE,
             new StringContent("malformed", System.Text.Encoding.UTF8, "application/json"), token);
         Assert.Equal(HttpStatusCode.Forbidden, untrusted.StatusCode);
         client.DefaultRequestHeaders.Add("X-Test-Peer", "orders");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            host.Services.GetRequiredService<IAccessTokenIssuer>().GenerateTokens("reader", [new Claim(ClaimTypes.Name, "reader")]));
+            host.Services.GetRequiredService<IAccessTokenIssuer>().Issue([new Claim(ClaimTypes.Name, "System")]).Token);
         using var forbidden = await client.PostAsync(ROUTE, null, token);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         Assert.DoesNotContain(factory.Logs.Entries, entry => entry.Message.StartsWith("Read the reporting backlog"));

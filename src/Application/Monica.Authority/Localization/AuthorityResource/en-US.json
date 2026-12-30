@@ -1,9 +1,0 @@
-{
-  "Messages": {
-    "InvalidToken": "Invalid token."
-  },
-  "Errors": {
-    "CurrentSystemUserNotConfigured": "The current system user is not configured.",
-    "SystemUserEnumNotConfigured": "Enum value \"{0}\" from \"{1}\" is not configured as a system user."
-  }
-}

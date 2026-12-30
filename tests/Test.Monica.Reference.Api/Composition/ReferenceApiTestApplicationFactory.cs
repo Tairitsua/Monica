@@ -1,5 +1,6 @@
 using Monica.Core.Identity;
-using Monica.Authority.Identity.Abstractions;
+using Roles.Ordering.Reporting;
+using Monica.Authority.Authentication.Abstractions;
 using System.Net.Http.Headers;
 using System.Collections.Concurrent;
 using System.Reflection;
@@ -94,10 +95,10 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
 
     internal bool UseServiceCredential { get; init; }
 
-    private sealed class TestServiceCredential(ISystemUserManager system) : IOutboundCredentialProvider
+    private sealed class TestServiceCredential(IAccessTokenIssuer issuer) : IOutboundCredentialProvider
     {
         public ValueTask<AuthenticationHeaderValue?> GetCredentialAsync(CancellationToken cancellationToken = default)
-            => ValueTask.FromResult<AuthenticationHeaderValue?>(new("Bearer", system.GetTokenOfCurSystemUser()));
+            => ValueTask.FromResult<AuthenticationHeaderValue?>(new("Bearer", issuer.Issue(OrderingGrantHandler.WorkerClaims()).Token));
     }
 
     protected override void ConfigureServices(IServiceCollection services)

@@ -36,6 +36,8 @@
     <EmbeddedResource Include="../../skills/monica-application-building-blocks/references/templates/hosted-service.md" LogicalName="BuildingBlockTemplates.HostedService.md" />
     <EmbeddedResource Include="../../skills/monica-application/references/custom-modules.md" LogicalName="BuildingBlockTemplates.CustomModule.md" />
     <EmbeddedResource Include="../../skills/monica-infra-coordination/references/task-progress.md" LogicalName="BuildingBlockTemplates.Progress.md" />
+    <EmbeddedResource Include="../../skills/monica-infra-web/references/application-authorization.md" LogicalName="BuildingBlockTemplates.NamedGrants.md" />
+    <EmbeddedResource Include="../../skills/monica-infra-web/references/permission-bit-authorization.md" LogicalName="BuildingBlockTemplates.BitGrants.md" />
     <EmbeddedResource Include="../../skills/monica-infra-web/references/access-control.md" LogicalName="BuildingBlockTemplates.Access.md" />
     <EmbeddedResource Include="../../skills/monica-application-building-blocks/references/templates/domain-event.md" LogicalName="BuildingBlockTemplates.Events.md" />
     <EmbeddedResource Include="../../skills/monica-application-building-blocks/references/templates/event-handler.md" LogicalName="BuildingBlockTemplates.Handlers.md" />
