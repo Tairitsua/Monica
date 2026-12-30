@@ -3,7 +3,7 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Monica.Core.Skills;
 using Monica.Core.Skills.Models;
-using Monica.Core.XmlDocumentation.Abstractions;
+using Monica.Skills.Internal;
 
 namespace Monica.AI.Skills.Internal;
 
@@ -14,19 +14,14 @@ internal sealed class MonicaAgentSkillAdapter : AgentClassSkill<MonicaAgentSkill
     private readonly Lazy<IReadOnlyList<AgentSkillScript>?> _scripts;
     private readonly Lazy<IReadOnlyList<AgentSkillResource>?> _resources;
 
-    internal MonicaAgentSkillAdapter(
-        Skill skill,
-        IXmlDocumentationService xmlDocumentationService)
+    internal MonicaAgentSkillAdapter(RuntimeSkill entry)
     {
-        ArgumentNullException.ThrowIfNull(skill);
-        ArgumentNullException.ThrowIfNull(xmlDocumentationService);
-
-        _skill = skill;
-        _frontmatter = new Lazy<AgentSkillFrontmatter>(() => CreateFrontmatter(_skill.Definition));
-        _scripts = new Lazy<IReadOnlyList<AgentSkillScript>?>(
-            () => SkillScriptDiscovery.Discover(_skill, xmlDocumentationService));
-        _resources = new Lazy<IReadOnlyList<AgentSkillResource>?>(
-            () => SkillResourceDiscovery.Discover(_skill, xmlDocumentationService));
+        _skill = entry.Skill;
+        _frontmatter = new(() => CreateFrontmatter(_skill.Definition));
+        _scripts = new(() => entry.Tools.Count == 0 ? null :
+            entry.Tools.Select(tool => (AgentSkillScript)new InlineSkillScript(entry.Script(tool))).ToArray());
+        _resources = new(() => entry.Resources.Count == 0 ? null :
+            entry.Resources.Select(resource => (AgentSkillResource)new InlineSkillResource(entry.Resource(resource))).ToArray());
     }
 
     /// <summary>

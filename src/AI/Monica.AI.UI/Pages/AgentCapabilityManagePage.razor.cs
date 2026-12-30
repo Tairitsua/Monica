@@ -4,10 +4,10 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
 using ModelContextProtocol.Client;
-using Monica.AI.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Models;
 using Monica.AI.Facades;
-using Monica.AI.Mcp.Facades;
-using Monica.AI.Mcp.Models;
+using Monica.Mcp.Facades;
+using Monica.Mcp.Models;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Shared.Support;
 using Monica.AI.UI.AgentCapabilities.State;
@@ -62,9 +62,9 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     private AgentCapabilityEntryInfo? Inspected => _state.Management?.Entries.FirstOrDefault(entry => Same(entry.Key, Inspect));
     private IReadOnlyList<AgentCapabilityEntryInfo> VisibleEntries => Entries.Where(entry =>
         (string.IsNullOrWhiteSpace(Query) || Matches(entry.Name) || Matches(entry.Title) || Matches(entry.Description)
-            || Matches(entry.SourcePath) || Matches(entry.McpExternalProfile?.Endpoint) || entry.Tools.Any(tool => Matches(tool.Name)))
+            || Matches(entry.SourcePath) || Matches((entry as McpCapabilityEntry)?.ExternalProfile?.Endpoint) || entry.Tools.Any(tool => Matches(tool.Name)))
         && (Availability is null || !IsSkill || Standing(entry) == Availability)
-        && (Source is null || string.Equals(Source, IsSkill ? entry.SourceKind?.ToString() : entry.McpSourceKind?.ToString(), StringComparison.OrdinalIgnoreCase))).ToArray();
+        && (Source is null || string.Equals(Source, IsSkill ? entry.SourceKind?.ToString() : (entry as McpCapabilityEntry)?.Origin.ToString(), StringComparison.OrdinalIgnoreCase))).ToArray();
 
     protected override Task OnInitializedAsync()
     {
@@ -82,29 +82,19 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
         2 => Inspected?.Kind == AgentCapabilityKind.Skill ? "resources" : "connection",
         _ => null
     })), replace: true);
-    private void InspectRelated(string key) => NavigationManager.NavigateTo(Route(("inspect", key), ("tab", null)));
     private string InspectHref(AgentCapabilityEntryInfo entry, string? tab = null) => Route(("inspect", entry.Key), ("tab", tab));
     private string Route(params (string Key, object? Value)[] values) => NavigationManager.GetUriWithQueryParameters(values.ToDictionary(item => item.Key, item => item.Value));
     internal static string CapabilityLink(AgentCapabilityEntryInfo entry) => (entry.Kind == AgentCapabilityKind.Skill ? WorkbenchRoutes.AICapabilities : WorkbenchRoutes.AIMcp).TrimStart('/')
         + "?inspect=" + Uri.EscapeDataString(entry.Key);
 
-    private AgentCapabilityEntryInfo? Related(AgentCapabilityEntryInfo? entry) => entry?.Kind switch
-    {
-        AgentCapabilityKind.Skill when entry.SkillMcpServerName is { } server => _state.Management?.McpEntries.FirstOrDefault(item =>
-            item.McpSourceKind == McpCatalogSourceKind.SkillServer && Same(item.Name, server)),
-        AgentCapabilityKind.Mcp when entry.McpSourceKind == McpCatalogSourceKind.SkillServer => _state.Management?.Skills.FirstOrDefault(item => Same(item.SkillMcpServerName, entry.Name)),
-        _ => null
-    };
-
     private bool Matches(string? value) => value?.Contains(Query!, StringComparison.OrdinalIgnoreCase) == true;
     private static string? Normalize(object? value) => string.IsNullOrWhiteSpace(value?.ToString()) ? null : value.ToString()!.Trim();
     private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
-    private static string Transport(AgentCapabilityEntryInfo entry) => entry.McpExternalProfile?.TransportMode.ToString() ?? entry.McpTransportKind?.ToString() ?? "—";
+    private static string Transport(AgentCapabilityEntryInfo entry) => (entry as McpCapabilityEntry)?.ExternalProfile?.TransportMode.ToString() ?? (entry as McpCapabilityEntry)?.TransportKind?.ToString() ?? "—";
     private static int IssueCount(IEnumerable<AgentCapabilityFileSkillSourceStatusInfo> sources) => sources.Sum(source =>
         source.Issues.Count + source.Paths.Sum(path => Math.Max(path.Exists ? 0 : 1, path.Issues.Count)));
     private Task SetCatalogEnabledAsync(bool enabled) => RunMutationAsync(() => _state.SetCatalogEnabledAsync(CatalogKind, enabled));
     private Task SetEntryEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunMutationAsync(() => _state.SetEntryEnabledAsync(entry, enabled));
-    private Task SetSkillMcpServerEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunMutationAsync(() => _state.SetSkillMcpServerEnabledAsync(entry, enabled));
 
     private async Task RunMutationAsync(Func<Task<CapabilityMutationOutcome>> mutate)
     {
@@ -120,7 +110,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     }
 
     private Task ShowAddMcpProfileDialogAsync() => ShowMcpProfileDialogAsync(null);
-    private Task ShowEditMcpProfileDialogAsync(AgentCapabilityEntryInfo entry) => entry is { IsUserManaged: true, McpExternalProfile: not null }
+    private Task ShowEditMcpProfileDialogAsync(AgentCapabilityEntryInfo entry) => entry is McpCapabilityEntry { IsUserManaged: true, ExternalProfile: not null }
         ? ShowMcpProfileDialogAsync(entry) : Task.CompletedTask;
 
     private async Task ShowMcpProfileDialogAsync(AgentCapabilityEntryInfo? entry)
@@ -164,12 +154,14 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
         NavigationManager.NavigateTo(InspectHref(entry, "connection"), replace: Same(entry.Key, Inspect));
     }
 
-    private static bool CanCopyMcpConfig(AgentCapabilityEntryInfo entry) => entry.Kind == AgentCapabilityKind.Mcp
-        && (entry.McpExternalProfile is not null || entry.McpTransportKind == McpServerTransportKind.Http
-            && (!string.IsNullOrWhiteSpace(entry.McpDisplayUrl) || !string.IsNullOrWhiteSpace(entry.McpEndpointPath)));
-    private static bool CanExportSkillPack(AgentCapabilityEntryInfo entry) => entry.Kind == AgentCapabilityKind.Mcp
-        && entry.McpExternalProfile is null && entry.McpTransportKind == McpServerTransportKind.Http
-        && !string.IsNullOrWhiteSpace(entry.McpEndpointPath);
+    private static bool CanCopyMcpConfig(AgentCapabilityEntryInfo entry) =>
+        entry is McpCapabilityEntry { ExternalProfile: not null } ||
+        entry is McpCapabilityEntry { TransportKind: McpServerTransportKind.Http } server &&
+        (!string.IsNullOrWhiteSpace(server.DisplayUrl) || !string.IsNullOrWhiteSpace(server.EndpointPath));
+
+    private static bool CanExportSkillPack(AgentCapabilityEntryInfo entry) =>
+        entry is McpCapabilityEntry { ExternalProfile: null, TransportKind: McpServerTransportKind.Http } server &&
+        !string.IsNullOrWhiteSpace(server.EndpointPath);
 
     private Task ShowSkillPackExportDialogAsync(AgentCapabilityEntryInfo entry) => !CanExportSkillPack(entry) || Busy || _ui.IsRetired
         ? Task.CompletedTask : _dialogs.ShowAsync<SkillPackExportDialog>(L["Capabilities:Mcp:ExportSkill:Title"], new()
@@ -179,10 +171,13 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
             [nameof(SkillPackExportDialog.ToolCount)] = entry.Tools.Count
         });
 
-    private string ResolveMcpEndpointUrl(AgentCapabilityEntryInfo entry) => entry.McpExternalProfile?.Endpoint
-        ?? (!string.IsNullOrWhiteSpace(entry.McpDisplayUrl) ? entry.McpDisplayUrl
+    private string ResolveMcpEndpointUrl(AgentCapabilityEntryInfo entry)
+    {
+        var server = (McpCapabilityEntry)entry;
+        return server.ExternalProfile?.Endpoint ?? (!string.IsNullOrWhiteSpace(server.DisplayUrl) ? server.DisplayUrl
             : new Uri(NavigationManager.BaseUri).GetLeftPart(UriPartial.Authority).TrimEnd('/')
-              + "/" + entry.McpEndpointPath!.TrimStart('/'));
+              + "/" + server.EndpointPath!.TrimStart('/'));
+    }
 
     private async Task CopyMcpConfigAsync(AgentCapabilityEntryInfo entry)
     {
@@ -200,7 +195,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
                 }
                 var server = new Dictionary<string, object?>
                 {
-                    ["type"] = entry.McpExternalProfile?.TransportMode == HttpTransportMode.Sse ? "sse" : "http",
+                    ["type"] = (entry as McpCapabilityEntry)?.ExternalProfile?.TransportMode == HttpTransportMode.Sse ? "sse" : "http",
                     ["url"] = endpoint
                 };
                 var payload = new Dictionary<string, object?> { ["mcpServers"] = new Dictionary<string, object?> { [entry.Name] = server } };

@@ -177,6 +177,7 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>
     {
         var sources = option.ActivitySourceNames.Append(ApplicationExecutionPoints.ActivitySourceName)
             .Append("Monica.DataChannel")
+            .Append("Monica.Skills")
             .Where(static source => !string.IsNullOrWhiteSpace(source))
             .Select(static source => source.Trim()).Distinct(StringComparer.Ordinal).ToArray();
         if (sources.Length > 0)

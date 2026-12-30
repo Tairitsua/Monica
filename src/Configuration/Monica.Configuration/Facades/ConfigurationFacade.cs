@@ -1,3 +1,4 @@
+using Monica.Core.Skills.Annotations;
 using Monica.Core.Authorization;
 using Monica.Modules;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,7 @@ using Monica.Core.Results;
 namespace Monica.Configuration.Facades;
 
 /// <summary>Reads and edits local configuration definitions in the caller scope.</summary>
+[SkillSource("configuration")]
 public sealed class ConfigurationFacade
 {
     private readonly IConfigurationDefinitionRegistry definitionRegistry;
@@ -51,18 +53,22 @@ public sealed class ConfigurationFacade
         ?? throw new InvalidOperationException("Editing requires a Managed store.");
 
     /// <summary>Lists the local definitions without querying persistence.</summary>
+    [SkillTool(Permission = ConfigurationPermissions.View)]
     public Task<Result<IReadOnlyList<ConfigurationDefinitionSummary>>> GetDefinitionsAsync(CancellationToken cancellationToken = default) =>
         ReadAsync(() => Task.FromResult<IReadOnlyList<ConfigurationDefinitionSummary>>(
             definitionRegistry.GetAll().Select(ToSummary).ToArray()), ct: cancellationToken);
 
+    [SkillTool(Permission = ConfigurationPermissions.View)]
     public Task<Result<ConfigurationDefinitionDetail>> GetDefinitionAsync(string definitionKey, CancellationToken cancellationToken = default) =>
         ReadAsync(() => Task.FromResult(new ConfigurationDefinitionDetail { Definition = definitionRegistry.GetRequired(definitionKey) }),
             ct: cancellationToken);
 
+    [SkillTool(Permission = ConfigurationPermissions.View)]
     public Task<Result<ConfigurationDefinitionState>> GetDefinitionStateAsync(string definitionKey, CancellationToken cancellationToken = default) => ReadAsync(async () =>
         await states.ReadDefinitionAsync(definitionRegistry.GetRequired(definitionKey), cancellationToken),
             redact: ConfigurationReadProjection.State, ct: cancellationToken);
 
+    [SkillTool(Permission = ConfigurationPermissions.View)]
     public Task<Result<IReadOnlyList<ConfigurationDefinitionState>>> GetDefinitionStatesAsync(CancellationToken cancellationToken = default) => ReadAsync(async () =>
         await states.ReadDefinitionsAsync(definitionRegistry.GetAll(), cancellationToken),
             redact: rows => rows.Select(ConfigurationReadProjection.State).ToArray(), ct: cancellationToken);

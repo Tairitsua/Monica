@@ -701,6 +701,8 @@
           "mcp"
         ],
         "sourcePaths": [
+          "src/AI/Monica.Skills",
+          "src/AI/Monica.Mcp",
           "src/AI/Monica.AI",
           "src/AI/Monica.AI.UI"
         ]

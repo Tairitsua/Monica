@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using Monica.AI.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Models;
 
 namespace Monica.AI.UI.Chat.Support;
 

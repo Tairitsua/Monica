@@ -2,7 +2,7 @@ using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
-using Monica.AI.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Models;
 using Monica.AI.Chat.Facades;
 using Monica.AI.Chat.Models;
 using Monica.AI.Facades;

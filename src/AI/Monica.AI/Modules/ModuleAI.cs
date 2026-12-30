@@ -1,10 +1,11 @@
-using Monica.AI.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Models;
 using Monica.Core.Authorization;
+using Monica.Core.Identity;
 using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Monica.AI.AgentCapabilities.Abstractions;
-using Monica.AI.AgentCapabilities.Services;
+using Monica.Skills.AgentCapabilities.Abstractions;
+using Monica.Skills.AgentCapabilities.Services;
 using Monica.AI.Abstractions;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.Chat.Facades;
@@ -101,6 +102,7 @@ public class ModuleAI : MonicaModule<ModuleAIOption>
         if (context.Options.EnableCapabilityEditing) context.DeclareManagedSettings<AgentCapabilityState>();
         services.TryAddSingleton<IAgentCapabilityStateSource, AgentCapabilityStateSource>();
         services.TryAddScoped<IAgentCapabilityService, AgentCapabilityService>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IAIChatAgentContributor, AgentToolsContributor>());
         services.TryAddSingleton<AIChatRuntimeContextAccessor>();
         services.TryAddSingleton<IAIChatRuntimeContextAccessor>(sp =>
             sp.GetRequiredService<AIChatRuntimeContextAccessor>());
@@ -126,7 +128,8 @@ public class ModuleAI : MonicaModule<ModuleAIOption>
             sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<AIChatService>(),
             sp.GetRequiredService<IAIProviderFactory>(),
-            sp.GetRequiredService<IChatHistoryPartitionResolver>()));
+            sp.GetRequiredService<IChatHistoryPartitionResolver>(),
+            sp.GetRequiredService<ICallerPrincipalResolver>(), sp.GetRequiredService<CallerPrincipalScope>()));
         services.AddScoped(sp => new ChatHistoryFacade(
             sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<IChatHistoryProvider>(),
@@ -360,7 +363,7 @@ public class ModuleAIOption : ModuleOptions<ModuleAI>
 
     /// <summary>
     /// Enables management of skill and MCP switches. Defaults to false. Requires a managed editor and
-    /// matching runtime options. Skill server exposure is captured at startup and requires a restart.
+    /// matching runtime options.
     /// </summary>
     public bool EnableCapabilityEditing { get; set; }
 

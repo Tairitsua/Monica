@@ -1,4 +1,7 @@
 using NSubstitute;
+using Monica.Skills;
+using Monica.Core.Skills;
+using Monica.Core.Skills.Models;
 using System.Net;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.DataProtection;
@@ -11,12 +14,12 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Server;
-using Monica.AI.AgentCapabilities.Abstractions;
-using Monica.AI.AgentCapabilities.Models;
-using Monica.AI.Mcp.Facades;
-using Monica.AI.Mcp.Internal;
-using Monica.AI.Mcp.Models;
-using Monica.AI.Mcp.Services;
+using Monica.Skills.AgentCapabilities.Abstractions;
+using Monica.Skills.AgentCapabilities.Models;
+using Monica.Mcp.Facades;
+using Monica.Mcp.Internal;
+using Monica.Mcp.Models;
+using Monica.Mcp.Services;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Modules;
@@ -97,7 +100,7 @@ public sealed class McpHostTests
         exposure.GetRequiredSnapshot().HasExposedHttpServers.Should().BeFalse();
         var entry = (await host.Services.GetRequiredService<MonicaMcpCatalog>()
             .GetCapabilityEntriesAsync(new AgentCapabilityState(), ct)).Should().ContainSingle().Which;
-        entry.McpHostExposureActive.Should().BeFalse();
+        entry.Should().BeOfType<McpCapabilityEntry>().Which.HostExposureActive.Should().BeFalse();
         host.Services.GetServices<IConfigureOptions<HttpServerTransportOptions>>().Should().BeEmpty();
         await host.StopAsync(ct);
     }
@@ -158,70 +161,73 @@ public sealed class McpHostTests
             .And.Contain("ping").And.Contain("stdio-one").And.Contain("stdio-two");
     }
 
+    private sealed class Runbook : Skill<Runbook>
+    {
+        public override SkillDefinition Definition { get; } = new("runbook", "Dispatch guide", "Review shipments first.");
+    }
+
+    [Fact]
+    public async Task Publication_ShouldIncludeAnInstructionOnlySkillOnceAndExcludeToolsByAlias()
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        var factory = new McpTestApplicationFactory(files, skills: true,
+            configureHost: builder => builder.Services.AddSingleton<Skill, Runbook>(),
+            configureMcp: mcp => mcp.Publish("dispatch", tools =>
+            {
+                tools.Exclude("test_providers_count_providers");
+                tools.IncludeSkills();
+                tools.IncludeSkill<Runbook>();
+            }),
+            authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        using var http = McpTestApplicationFactory.CreateHttpClient(application);
+        await using var transport = McpTestApplicationFactory.CreateTransport(http, "dispatch");
+        await using var client = await McpClient.CreateAsync(transport, cancellationToken: ct);
+        client.ServerInstructions.Should().Contain("Review shipments first.", Exactly.Once());
+        client.ServerInstructions.Should().NotContain("test_providers_count_providers");
+        (await client.ListToolsAsync(cancellationToken: ct)).Should().ContainSingle()
+            .Which.Name.Should().Be("test_endpoints_get_route");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task HttpSkillExposure_WhenToggled_ShouldChangeOnlyAtNextStart(bool aiEndpoints)
+    public async Task Publication_ShouldCombineAvailableSkillsWithoutImplicitServers(bool aiEndpoints)
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
         var factory = new McpTestApplicationFactory(files, skills: true, aiEndpoints: aiEndpoints,
+            configureMcp: mcp => mcp.Publish("project", tools => tools.IncludeSkills()),
             authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
-        string[] expectedServers = aiEndpoints ? [ProviderCountSkill.NAME, EndpointRouteSkill.NAME] : [ProviderCountSkill.NAME];
-        await using (var application = await factory.CreateAsync(cancellationToken: ct))
-        {
-            await using var commandScope = application.CreateScope(ct);
-            var capabilityService = commandScope.Resolve<IAgentCapabilityService>();
-            var info = await capabilityService.GetManagementInfoAsync(ct);
-            info.Skills.Where(skill => skill.Name == ProviderCountSkill.NAME || skill.Name == EndpointRouteSkill.NAME)
-                .Should().HaveCount(2).And.OnlyContain(skill => !skill.IsMcpServerExposureEnabled);
-            info.McpEntries.Select(entry => entry.Name).Should().BeEquivalentTo(expectedServers);
-            info.McpEntries.Should().OnlyContain(entry => entry.McpHostExposureActive == false);
-            using var http = McpTestApplicationFactory.CreateHttpClient(application);
-            await AssertNotExposedAsync(http, ProviderCountSkill.NAME, ct);
-            await AssertNotExposedAsync(http, EndpointRouteSkill.NAME, ct);
-            await AssertNotExposedAsync(http, "does-not-exist", ct);
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        await using var scope = application.CreateScope(ct);
+        var facade = scope.Resolve<McpFacade>();
+        var endpoint = (await facade.GetManagementInfoAsync(ct)).Data!.McpEntries.OfType<McpCapabilityEntry>()
+            .Should().ContainSingle().Which;
+        endpoint.Name.Should().Be("project");
+        endpoint.HostExposureActive.Should().BeTrue();
+        var manifest = (await facade.GetToolManifestAsync("project", ct)).Data!;
+        manifest.Entries.Single(row => row.Owner == EndpointRouteSkill.NAME).Disposition.Should()
+            .Be(aiEndpoints ? ToolDisposition.Published : ToolDisposition.MissingModule);
 
-            await using var scope = application.CreateScope(ct);
-            var connectivity = await scope.Resolve<McpFacade>().TestConnectivityAsync(ProviderCountSkill.NAME, ct);
-            connectivity.Status.Should().Be(ResultStatus.Ok);
-            connectivity.Data.Should().NotBeNull();
-            connectivity.Data!.Success.Should().BeFalse();
-            connectivity.Data.Message.Should().Be(McpCapabilityMessageCode.Connectivity.LocalServerNotExposedAtStartup);
-            connectivity.Data.ToolCount.Should().Be(0);
-
-            foreach (var name in expectedServers)
-            {
-                await capabilityService.SetSkillMcpServerEnabledAsync(name, true, ct: ct);
-                var updated = await capabilityService.GetManagementInfoAsync(ct);
-                updated.Skills.Single(skill => skill.Name == name).IsMcpServerExposureEnabled.Should().BeTrue();
-                updated.McpEntries.Single(entry => entry.Name == name).McpHostExposureActive.Should().BeFalse();
-                await AssertNotExposedAsync(http, name, ct);
-            }
-        }
-
-        await using (var restarted = await factory.CreateAsync(cancellationToken: ct))
-        {
-            await using var commandScope = restarted.CreateScope(ct);
-            var info = await commandScope.Resolve<IAgentCapabilityService>().GetManagementInfoAsync(ct);
-            info.McpEntries.Should().OnlyContain(entry => entry.McpHostExposureActive == true);
-            info.McpEntries.Select(entry => entry.Name).Should().BeEquivalentTo(expectedServers);
-            using var http = McpTestApplicationFactory.CreateHttpClient(restarted);
-            foreach (var name in expectedServers)
-            {
-                await using var transport = McpTestApplicationFactory.CreateTransport(http, name);
-                await using var client = await McpClient.CreateAsync(transport, cancellationToken: ct);
-                client.ServerInfo.Name.Should().Be(name);
-                client.ServerInstructions.Should().NotBeNullOrWhiteSpace();
-                var tools = await client.ListToolsAsync(cancellationToken: ct);
-                tools.Should().Contain(tool => tool.Name ==
-                    (name == ProviderCountSkill.NAME ? ProviderCountSkill.TOOL : EndpointRouteSkill.TOOL));
-            }
-
-            await AssertNotExposedAsync(http, "does-not-exist", ct);
-            if (!aiEndpoints)
-                await AssertNotExposedAsync(http, EndpointRouteSkill.NAME, ct);
-        }
+        using var http = McpTestApplicationFactory.CreateHttpClient(application);
+        await AssertNotExposedAsync(http, ProviderCountSkill.NAME, ct);
+        await AssertNotExposedAsync(http, EndpointRouteSkill.NAME, ct);
+        await using var transport = McpTestApplicationFactory.CreateTransport(http, "project");
+        await using var client = await McpClient.CreateAsync(transport, cancellationToken: ct);
+        client.ServerInstructions.Should().Contain("Count the configured providers.");
+        var resources = await client.ListResourcesAsync(cancellationToken: ct);
+        var uri = resources.Should().ContainSingle().Which.Uri;
+        var resource = await client.ReadResourceAsync(uri, cancellationToken: ct);
+        resource.Contents.Should().ContainSingle().Which.Should()
+            .BeOfType<ModelContextProtocol.Protocol.TextResourceContents>().Which.Text.Should().Contain("Provider guide");
+        var tools = await client.ListToolsAsync(cancellationToken: ct);
+        tools.Select(tool => tool.Name).Should().BeEquivalentTo(
+            manifest.Entries.Where(e => e.Disposition == ToolDisposition.Published).Select(e => e.Name));
+        tools.Should().Contain(tool => tool.Name == "test_providers_count_providers");
+        var count = await client.CallToolAsync("test_providers_count_providers", cancellationToken: ct);
+        count.IsError.Should().NotBeTrue();
     }
 
     [Fact]

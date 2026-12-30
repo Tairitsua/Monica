@@ -1,13 +1,12 @@
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.Logging;
-using Monica.AI.AgentCapabilities.Models;
-using Monica.AI.AgentCapabilities.Services;
-using Monica.AI.Services.Support.ModuleCatalog;
+using Monica.Skills.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Services;
+using Monica.Skills;
+using Monica.Skills.Internal;
 using Monica.AI.Skills.Internal;
 using Monica.AI.Skills.Internal.FileSkill;
 using Monica.AI.Skills.Models;
-using Monica.Core.Skills;
-using Monica.Core.XmlDocumentation.Abstractions;
 
 namespace Monica.AI.Skills.Services;
 
@@ -15,18 +14,14 @@ namespace Monica.AI.Skills.Services;
 /// Builds the static skill catalog exposed to chat agents.
 /// </summary>
 internal sealed class MonicaSkillCatalog(
-    IEnumerable<Skill> skills,
+    ToolCatalog catalog,
     IEnumerable<ExternalFileSkillRegistration> externalFileSkillRegistrations,
-    ILoadedModuleCatalog loadedModules,
-    IXmlDocumentationService xmlDocumentationService,
     ILoggerFactory loggerFactory,
     ILogger<MonicaSkillCatalog> logger)
 {
     private readonly Lazy<SkillCatalogSnapshot> _snapshot = new(() =>
     {
-        var loadedModuleTypes = loadedModules.GetLoadedModuleTypes();
-        var entries = skills
-            .Select(skill => BuildCodeEntry(skill, loadedModuleTypes, xmlDocumentationService, logger))
+        var entries = catalog.Skills.Select(BuildCodeEntry)
             .ToList();
 
         var externalFileSnapshot = BuildExternalFileSnapshot(externalFileSkillRegistrations, loggerFactory, logger);
@@ -96,69 +91,13 @@ internal sealed class MonicaSkillCatalog(
         return _snapshot.Value.FileSkillSourceStatuses;
     }
 
-    private static SkillEntry BuildCodeEntry(
-        Skill skill,
-        IReadOnlySet<Type> loadedModuleTypes,
-        IXmlDocumentationService xmlDocumentationService,
-        ILogger logger)
+    private static SkillEntry BuildCodeEntry(RuntimeSkill entry)
     {
-        if (!skill.IsEnabled)
-        {
-            var disabledReason = string.IsNullOrWhiteSpace(skill.DisabledReason)
-                ? SkillCapabilityMessageCode.DisabledReason.ImplementationDisabled
-                : skill.DisabledReason;
-
-            logger.LogDebug("Skipping disabled AI skill '{SkillName}'.", skill.Definition.Name);
-            return new SkillEntry(
-                skill.Definition.Name,
-                skill.Definition.Description,
-                skill.Definition.Instructions,
-                skill.GetType().FullName,
-                skill.RequiredModules.Select(static module => module.Name).ToList(),
-                skill.IsEnabled,
-                skill.McpServerDefinition?.Name,
-                new MonicaAgentSkillAdapter(skill, xmlDocumentationService),
-                AgentCapabilitySourceKind.CodeDefined,
-                null,
-                disabledReason);
-        }
-
-        var missing = skill.RequiredModules
-            .Where(required => !loadedModuleTypes.Contains(required))
-            .ToList();
-
-        if (missing.Count == 0)
-        {
-            return new SkillEntry(
-                skill.Definition.Name,
-                skill.Definition.Description,
-                skill.Definition.Instructions,
-                skill.GetType().FullName,
-                skill.RequiredModules.Select(static module => module.Name).ToList(),
-                skill.IsEnabled,
-                skill.McpServerDefinition?.Name,
-                new MonicaAgentSkillAdapter(skill, xmlDocumentationService),
-                AgentCapabilitySourceKind.CodeDefined,
-                null,
-                null);
-        }
-
-        logger.LogDebug(
-            "Skipping AI skill '{SkillName}' because required modules are not loaded: {RequiredModules}.",
-            skill.Definition.Name,
-            string.Join(", ", missing.Select(static module => module.Name)));
-        return new SkillEntry(
-            skill.Definition.Name,
-            skill.Definition.Description,
-            skill.Definition.Instructions,
-            skill.GetType().FullName,
-            skill.RequiredModules.Select(static module => module.Name).ToList(),
-            skill.IsEnabled,
-            skill.McpServerDefinition?.Name,
-            new MonicaAgentSkillAdapter(skill, xmlDocumentationService),
-            AgentCapabilitySourceKind.CodeDefined,
-            null,
-            SkillCapabilityMessageCode.DisabledReason.RequiredModulesMissing(missing));
+        var skill = entry.Skill;
+        return new SkillEntry(skill.Definition.Name, skill.Definition.Description,
+            skill.Definition.Instructions, skill.GetType().FullName,
+            skill.RequiredModules.Select(module => module.Name).ToList(), skill.IsEnabled,
+            new MonicaAgentSkillAdapter(entry), AgentCapabilitySourceKind.CodeDefined, null, entry.DisabledReason);
     }
 
     private static ExternalFileSkillCatalogSnapshot BuildExternalFileSnapshot(
@@ -191,7 +130,6 @@ internal sealed class MonicaSkillCatalog(
                     skill.GetType().FullName,
                     [],
                     true,
-                    null,
                     skill,
                     AgentCapabilitySourceKind.ExternalFile,
                     sourcePath,
@@ -252,7 +190,6 @@ internal sealed class MonicaSkillCatalog(
         string? ImplementationType,
         IReadOnlyList<string> RequiredModules,
         bool IsBuiltInEnabled,
-        string? McpServerName,
         AgentSkill AgentSkill,
         AgentCapabilitySourceKind SourceKind,
         string? SourcePath,
@@ -270,7 +207,6 @@ internal sealed class MonicaSkillCatalog(
             var catalogEnabled = state.SkillsEnabled;
             var entryEnabled = state.IsEntryEnabled(AgentCapabilityKind.Skill, Definition.Name);
             var disabledReason = ResolveDisabledReason(catalogEnabled, entryEnabled);
-            var canExposeAsMcpServer = !string.IsNullOrWhiteSpace(McpServerName);
 
             return new AgentCapabilityEntryInfo(
                 AgentCapabilityKind.Skill,
@@ -293,11 +229,6 @@ internal sealed class MonicaSkillCatalog(
                 snapshot.Resources.Select(resource => new AgentCapabilityResourceInfo(
                     resource.Name,
                     resource.Description)).ToList(),
-                skillMcpServerName: McpServerName,
-                canExposeAsMcpServer: canExposeAsMcpServer,
-                isMcpServerExposureEnabled: canExposeAsMcpServer
-                                            && state.IsSkillMcpServerEnabled(Definition.Name),
-                mcpServerExposureRequiresRestart: canExposeAsMcpServer,
                 sourceKind: SourceKind,
                 sourcePath: SourcePath);
         }

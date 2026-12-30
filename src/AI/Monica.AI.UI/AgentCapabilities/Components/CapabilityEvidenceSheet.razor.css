@@ -20,7 +20,6 @@
     gap: 8px;
 }
 .capability-copy-value code { overflow-wrap: anywhere; }
-.capability-related-action { display: flex; }
 .capability-tool {
     display: grid;
     gap: 8px;

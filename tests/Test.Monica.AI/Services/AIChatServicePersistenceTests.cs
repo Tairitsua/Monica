@@ -7,8 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.AI.Abstractions;
-using Monica.AI.AgentCapabilities.Abstractions;
-using Monica.AI.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Abstractions;
+using Monica.Skills.AgentCapabilities.Models;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.Chat.Models;
 using Monica.AI.Chat.Services;
@@ -409,7 +409,10 @@ public sealed class AIChatServicePersistenceTests
         else fixture.Client.Stream = (_, _, _) => throw error;
         var resolver = Substitute.For<IChatHistoryPartitionResolver>();
         resolver.ResolveAsync(Arg.Any<CancellationToken>()).Returns(new ChatHistoryPartition("owner"));
-        var facade = new ChatFacade(TestPermissions.AllowAll(), fixture.Service, Substitute.For<IAIProviderFactory>(), resolver);
+        var caller = Substitute.For<global::Monica.Core.Identity.ICallerPrincipalResolver>();
+        caller.GetPrincipalAsync(Arg.Any<CancellationToken>()).Returns(new System.Security.Claims.ClaimsPrincipal());
+        var facade = new ChatFacade(TestPermissions.AllowAll(), fixture.Service, Substitute.For<IAIProviderFactory>(),
+            resolver, caller, new global::Monica.Core.Identity.CallerPrincipalScope());
         var ct = TestContext.Current.CancellationToken;
         await using var session = await fixture.Service.CreateSessionAsync("provider", ct: ct);
 

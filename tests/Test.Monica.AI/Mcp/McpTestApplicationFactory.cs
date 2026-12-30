@@ -9,8 +9,8 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using Monica.AI.Abstractions;
-using Monica.AI.Mcp.Abstractions;
-using Monica.AI.Mcp.Models;
+using Monica.Mcp.Abstractions;
+using Monica.Mcp.Models;
 using Monica.Configuration.Bootstrap;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Annotations;
@@ -140,10 +140,9 @@ internal sealed class ProviderCountSkill : Skill<ProviderCountSkill>
 
     public override SkillDefinition Definition { get; } = new(NAME, "Inspect AI providers.", "Count the configured providers.");
     public override IReadOnlySet<Type> RequiredModules { get; } = new HashSet<Type> { typeof(ModuleAI) };
-    public override SkillMcpServerDefinition McpServerDefinition { get; } = new(NAME, "Inspect AI providers.")
-    {
-        Instructions = "Count the configured providers."
-    };
+
+    [SkillResource(Name = "reference", Description = "Read the provider counting guide.")]
+    public string Reference => "Provider guide";
 
     [SkillTool(Name = TOOL, Description = "Return the number of configured providers.")]
     public int Count(IServiceProvider services, CancellationToken ct = default)
@@ -160,10 +159,6 @@ internal sealed class EndpointRouteSkill : Skill<EndpointRouteSkill>
 
     public override SkillDefinition Definition { get; } = new(NAME, "Inspect AI endpoints.", "Resolve an AI endpoint path.");
     public override IReadOnlySet<Type> RequiredModules { get; } = new HashSet<Type> { typeof(ModuleAIEndpoints) };
-    public override SkillMcpServerDefinition McpServerDefinition { get; } = new(NAME, "Inspect AI endpoints.")
-    {
-        Instructions = "Resolve an AI endpoint path."
-    };
 
     [SkillTool(Name = TOOL, Description = "Return an AI endpoint path under the configured prefix.")]
     public string GetRoute(string path, IServiceProvider services, CancellationToken ct = default)

@@ -2,15 +2,15 @@
 
 Grant `Mcp.View` for catalog reads and `Mcp.Manage` for connection details, profile changes, probes and skill-pack export. Read-only projections omit external headers and endpoint details. HTTP clients need [endpoint access](../../monica-infra-web/references/access-control.md) through `Mcp.Invoke`.
 
-`AddMcp()` discovers `McpServer<TSelf>` classes in the host's type-discovery scope and manages external HTTP clients. It includes AI and XML documentation. For class and file skills, see [runtime skills](runtime-skills.md).
+`AddMcp()` discovers `McpServer<TSelf>` classes in the host's type-discovery scope and manages external HTTP clients. Reference `Monica.Mcp`. It loads `Monica.Skills` and XML documentation independently of chat and providers. To publish business operations, facade methods and class skills together, follow [tool publication](tool-publication.md). For class and file skills, see [runtime skills](runtime-skills.md).
 
 ## Host a local MCP server
 
 Derive from `McpServer<TSelf>`, choose `Http` or `Stdio`, and mark tool methods with `[SkillTool]`.
 
 ```csharp
-using Monica.AI.Mcp.Abstractions;
-using Monica.AI.Mcp.Models;
+using Monica.Mcp.Abstractions;
+using Monica.Mcp.Models;
 using Monica.Core.Skills.Annotations;
 
 public sealed class OperationsMcpServer : McpServer<OperationsMcpServer>
@@ -40,7 +40,7 @@ builder.AddMonica(monica =>
 
 - Independent servers default on. Client-only hosts have no local transports. Web hosts map `/mcp/{serverName}`. Use `ConfigureMcpHttpEndpoint(...)` to customize the base path. Multiple HTTP servers require `McpHttpStateless = true`, the default.
 - Missing rules deny access even if the caller can open the workbench. A deliberately public HTTP group requires explicit `AllowAnonymous()` on `Mcp.Invoke`.
-- External skill servers are off by default. With `AI.Manage`, use `AgentCapabilityFacade.SetSkillMcpServerEnabledAsync` to persist the choice for the next startup. The skill's required modules must be present. Check `McpHostExposureActive` for actual exposure. Corrupt or unreadable state fails startup. Manual mode (`Application:AutonomousWork = false`) still reads exposure state and accepts selected HTTP/stdio input.
+- Class skills have no implicit server. Use `AddMcp().Publish("project", tools => tools.IncludeSkills())` to group skills. The host selects the endpoint at startup. Runtime switches narrow the published tools. Check `McpCapabilityEntry.HostExposureActive` for transport exposure.
 - Unknown or unexposed names normally return 404 before the handshake. Other middleware or fallback policies can handle these paths.
 - `ExposeToolErrorDetail` defaults to `false`. Explicit MCP exceptions still surface. Opt in only for trusted clients.
 
@@ -62,7 +62,7 @@ builder.AddMonica(monica =>
 
 - Use `monica.AddMcp(options => options.EnableProfileEditing = true)` and [a typed editor](../../monica-infra-configuration/references/typed-editing.md) to manage `OptionsMcpClients` at `AI:McpClients` (`Monica.AI.McpClients`). Code-defined clients and local servers reserve their names. Without editing, registrations remain available.
 - `McpFacade.TestConnectivityAsync(name)` and `TestExternalProfileAsync(profile)` probe HTTP servers and list tools. Stdio and local HTTP without an absolute display URL report in-process readiness only. Unexposed local entries fail.
-- With `Mcp.Manage`, await `McpFacade.ExportSkillPackAsync(serverName, endpointUrl, targetRoot)` and check the result. Only local or skill-backed HTTP servers can be exported. The target skill directory must not exist.
+- With `Mcp.Manage`, await `McpFacade.ExportSkillPackAsync(serverName, endpointUrl, targetRoot)` and check the result. Only local HTTP servers and host publications can be exported. The generated `references/tools.json` contains the published contracts. Treat the pack as a snapshot and use `tools/list` for current availability. The target skill directory must not exist.
 
 ### Profile storage and recovery
 
@@ -77,6 +77,7 @@ builder.AddMonica(monica =>
 | `McpFacade.SaveExternalProfileAsync(profile, profileRevision)` | Commit and return credential-free metadata. Switches remain unchanged. A success message calls for checking propagation or history. |
 | `McpFacade.DeleteExternalProfileAsync(name, profileRevision)` | Delete the profile, invalidate clients and remove its override. If a successful result carries a warning, check the active catalog and history. Retry `IAgentCapabilityService.RemoveEntryOverrideAsync(AgentCapabilityKind.Mcp, name)` only if an override remains. |
 | `AgentCapabilityFacade.SetCatalogEnabledAsync` / `SetEntryEnabledAsync` | Persist [managed switches](runtime-skills.md) without rediscovery or client disposal. MCP entries require `Mcp.Manage` and skills require `AI.Manage`. |
+| `McpFacade.GetToolManifestAsync(name)` | Inspect host selection and excluded candidates with `Mcp.Manage`. This report is independent of the caller-specific list. |
 | `McpFacade.GetManagementInfoAsync()` | Read MCP state with `Mcp.View`. Connection details require `Mcp.Manage`. |
 | `AgentCapabilityFacade.GetManagementInfoAsync()` | Read the combined catalog with `AI.View`. MCP entries also require `Mcp.View`. An unreadable core store or source fails the read. |
 | `AgentCapabilityFacade.RefreshAsync()` | With `AI.Manage`, invalidate capability source caches and rebuild management without changing enablement or its revision. |

@@ -1,3 +1,7 @@
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Options;
+using Monica.Skills;
+using Monica.Mcp.Models;
 using System.Collections.Concurrent;
 using System.Reflection;
 using AwesomeAssertions;
@@ -5,10 +9,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Monica.AI.AgentCapabilities.Abstractions;
-using Monica.AI.AgentCapabilities.Models;
-using Monica.AI.Mcp.Services;
-using Monica.AI.Mcp.Internal;
+using Monica.Skills.AgentCapabilities.Abstractions;
+using Monica.Skills.AgentCapabilities.Models;
+using Monica.Mcp.Services;
+using Monica.Mcp.Internal;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Annotations;
 using Monica.Core.Skills;
@@ -46,7 +50,7 @@ public sealed class ModuleSkillSystemTests
         providers.DisabledReason.Should().BeNull();
         providers.IsEnabled.Should().BeTrue();
         logs.Messages.Should().Contain(message => message.Contains(
-            $"Skipping AI skill '{EndpointRouteSkill.NAME}' because required modules are not loaded: {nameof(ModuleAIEndpoints)}.",
+            "Skipping skill " + EndpointRouteSkill.NAME,
             StringComparison.Ordinal));
 
         // The service provider and cancellation token are injected, even when the skill is unavailable.
@@ -74,22 +78,13 @@ public sealed class ModuleSkillSystemTests
             new SkillModuleSelection(Mcp: true));
 
         var catalog = application.Services.GetRequiredService<MonicaMcpCatalog>();
-        application.Services.GetRequiredService<McpHostExposureState>()
-            .GetRequiredSnapshot().HasExposedHttpServers.Should().BeFalse();
-        catalog.FindLocalServer(ProviderCountSkill.NAME).Should().NotBeNull();
-        catalog.FindLocalServer(EndpointRouteSkill.NAME).Should().BeNull();
-
+        var project = catalog.FindLocalServer("project")!;
+        project.Tools.Should().ContainSingle().Which.Name.Should().Be("test_providers_count_providers");
+        project.Manifest.Entries.Single(row => row.Owner == EndpointRouteSkill.NAME).Disposition
+            .Should().Be(global::Monica.Skills.ToolDisposition.MissingModule);
         await using var management = application.CreateScope(ct);
         var info = await management.Resolve<IAgentCapabilityService>().GetManagementInfoAsync(ct);
-        var mcpEntry = info.McpEntries.Should().ContainSingle().Which;
-        mcpEntry.Name.Should().Be(ProviderCountSkill.NAME);
-        mcpEntry.McpHostExposureActive.Should().BeFalse();
-        // The injected service provider is not an MCP tool argument either.
-        mcpEntry.Tools.Should().ContainSingle(tool => tool.Name == ProviderCountSkill.TOOL).Which.Parameters
-            .Should().BeEmpty();
-        logs.Messages.Should().Contain(message => message.Contains(
-            $"Skipping AI skill MCP exposure '{EndpointRouteSkill.NAME}' because required modules are not loaded: {nameof(ModuleAIEndpoints)}.",
-            StringComparison.Ordinal));
+        info.McpEntries.Should().ContainSingle().Which.Tools.Should().ContainSingle().Which.Parameters.Should().BeEmpty();
     }
 
     [Fact]
@@ -102,10 +97,10 @@ public sealed class ModuleSkillSystemTests
             new SkillModuleSelection(UnsatisfiedSkill: true));
 
         await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
-        var act = () => scope.Resolve<IAgentCapabilityService>();
+        var act = () => scope.Resolve<IAgentCapabilityService>().GetManagementInfoAsync(TestContext.Current.CancellationToken);
 
         // A skill whose required modules are all loaded must not be skipped when its own dependency is missing.
-        var exception = act.Should().Throw<InvalidOperationException>().Which;
+        var exception = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
         exception.Message.Should().Contain(nameof(UnsatisfiedDependency));
     }
 
@@ -129,6 +124,23 @@ public sealed class ModuleSkillSystemTests
         skill.GetRoute("providers", scope.ServiceProvider, ct).Should().Be("/test-ai/providers");
     }
 
+    [Fact]
+    public async Task UseTools_ShouldShareTheCatalogWithoutMcpAndRecheckRuntimeStateForRetainedFunctions()
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        await using var application = await CreateApplicationAsync(files, new CapturingLoggerProvider(),
+            new SkillModuleSelection(Assistant: true));
+        var source = application.Services.GetRequiredService<IAgentToolSource>();
+        var state = application.Services.GetRequiredService<IOptionsMonitor<AgentCapabilityState>>().CurrentValue;
+        var function = (await source.GetAgentToolsAsync(state, ct)).OfType<AIFunction>().Should().ContainSingle().Which;
+        function.Name.Should().Be("test_providers_count_providers");
+        await function.InvokeAsync(cancellationToken: ct);
+        state.SkillEntries[ProviderCountSkill.NAME] = false;
+        (await source.GetAgentToolsAsync(state, ct)).Should().BeEmpty();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => function.InvokeAsync(cancellationToken: ct).AsTask());
+    }
+
     private static async Task<MonicaTestApplication> CreateApplicationAsync(
         FileChatStorageFixture files,
         CapturingLoggerProvider logs,
@@ -140,7 +152,7 @@ public sealed class ModuleSkillSystemTests
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
     }
 
-    private sealed record SkillModuleSelection(bool Endpoints = false, bool Mcp = false, bool UnsatisfiedSkill = false);
+    private sealed record SkillModuleSelection(bool Endpoints = false, bool Mcp = false, bool UnsatisfiedSkill = false, bool Assistant = false);
 
     private sealed class SkillModuleApplicationFactory(
         string root,
@@ -163,7 +175,9 @@ public sealed class ModuleSkillSystemTests
         {
             builder.AddAuthorization(auth => auth.ForGroup(AIPermissions.Group).AllowAnonymous());
             builder.AddAI(options => options.StorageRootPath = root);
-            builder.AddAISkillSystem();
+            var skills = builder.AddAISkillSystem();
+            if (selection.Assistant)
+                skills.UseTools(tools => tools.IncludeSkill<ProviderCountSkill>());
             if (selection.Endpoints)
             {
                 builder.AddAIEndpoints(options => options.RoutePrefix = "/test-ai");
@@ -171,7 +185,7 @@ public sealed class ModuleSkillSystemTests
 
             if (selection.Mcp)
             {
-                builder.AddMcp();
+                builder.AddMcp().Publish("project", tools => tools.IncludeSkills());
                 builder.AddAuthorization(auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
             }
         }

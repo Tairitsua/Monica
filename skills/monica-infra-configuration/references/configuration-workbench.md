@@ -41,3 +41,7 @@ State search matches definition and field metadata. The Values switch includes e
 - The [snapshot policy](runtime-changes.md#capture-and-restore-snapshots) controls the Snapshots tab and whether the newest snapshot can be deleted. Compare saved snapshots to each other. Restore preview compares a snapshot with current raw targets, distinguishes absent documents from explicit JSON null and lists skipped definitions.
 
 See [runtime changes](runtime-changes.md) for Facade APIs and [bootstrap and stores](bootstrap-and-stores.md) for write ownership and Manual mode.
+
+## Agent access
+
+When using `$monica-infra-ai`, select framework tools with `tools.IncludeFrameworkTools(ConfigurationPermissions.Group)`. The `configuration` source covers inspection, history, diagnostics and reload. The same facade checks apply to an agent. Decide whether the caller should have `Configuration.ViewSensitive` before exposing results. Excluding tools classified as sensitive leaves the original return policy of other methods intact.

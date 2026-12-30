@@ -1,3 +1,4 @@
+using Monica.Skills.Internal;
 using Monica.Core.Authorization;
 using Monica.Core.Configuration;
 using Monica.Modules;

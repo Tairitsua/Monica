@@ -8,6 +8,8 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Added
 
+- [Tool publication](skills/monica-infra-ai/references/tool-publication.md) shares typed application operations, JobScheduler and Configuration tools, and class skills between MCP and the built-in assistant. Hosts can compare publication manifests and trace scoped invocations.
+
 - [`dotnet new monica-orders`](src/Tooling/Monica.Templates) creates a three-project HTTP example with generated routes, input validation and an in-memory order store.
 - [Execution behaviors](skills/monica-infra-execution/references/execution-pipeline.md) can read the receiving endpoint's `OperationHttpBinding` from `context.Features`. Local calls have no transport feature, including calls made inside an HTTP request.
 - The order application includes an internal, permission-checked draft-count query on the Reporting role. [Behavior tests](tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) cover local execution, split placement, caller admission and refusal to cross a shared physical transaction.
@@ -15,6 +17,8 @@ This project follows semantic versioning for public NuGet packages. Release cand
 - [Task-oriented Skills](skills/monica-application/SKILL.md) and [building block templates](skills/monica-application-building-blocks/references/templates) describe application roles, invocation, testing and hosting. The release exports a checksummed knowledge snapshot for Monica Docs.
 
 ### Breaking Changes
+
+- MCP moves from `Monica.AI.Mcp` to the optional `Monica.Mcp` package and namespace. Shared capability types move from `Monica.AI.AgentCapabilities` to `Monica.Skills.AgentCapabilities`. `AddMcp()` no longer registers AI. Class skills no longer declare `McpServerDefinition` or create one server per skill.
 
 - `Monica.Authority` now supplies optional JWT authentication. Applications own password storage, organization codes, service accounts and permission encoding. The [named grant example](skills/monica-infra-web/references/application-authorization.md) and [indexed permission template](skills/monica-infra-web/references/permission-bit-authorization.md) use the existing authorization kernel.
 - [JWT issuance and refresh](skills/monica-infra-web/references/jwt-authentication.md) use `IAccessTokenIssuer.Issue` for access alone or `IJwtAuthManager.Issue` for a pair. `RefreshAsync` requires the same stable `uid`, reloads claims and rotates the refresh token once. `RevokeAll` targets the subject on the current host.
@@ -65,6 +69,8 @@ This project follows semantic versioning for public NuGet packages. Release cand
 - Test projects were consolidated into 12 suites under `tests/Test.Monica.*`.
 
 ### Migration
+
+- Reference `Monica.Mcp` for MCP hosts. Replace skill-server overrides and exposure switches with `AddMcp().Publish("project", tools => tools.IncludeSkills())` and configure `Mcp.Invoke`. Register `AddAISkillSystem()` separately for chat. Use `McpCapabilityEntry.HostExposureActive` for exposure and `SetEntryEnabledAsync` for runtime narrowing.
 
 - Replace `StaticAfterStartup` with `ConfigurationReloadBehavior.RequiresRestart`. Read `node.ReloadBehavior` for the effective declaration and `definition.ResolveImpact(path)` for a write. Replace Managed restart flags with `RestartRequired`, `NeedsReview` or `OnlineReloadable` and handle an absent impact when no write committed. Keep checking post-commit warnings. Declare settings through `[Configuration]` instead of calling `IConfigurationDefinitionRegistry.Register`. In BuildingBlocks use `Kind` and `DeclaredReloadBehavior` on configuration details, and `Options`, `Snapshot` or `Monitor` on each usage.
 

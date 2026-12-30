@@ -1,6 +1,6 @@
 @attribute [Route(WorkbenchRoutes.AICapabilities)]
 @rendermode InteractiveServer
-@using Monica.AI.Mcp.Models
+@using Monica.Mcp.Models
 @using Monica.AI.UI.Shared.Components
 @using Monica.AI.UI.AgentCapabilities.Components
 @using Monica.AI.UI.AgentCapabilities.State
@@ -95,9 +95,9 @@
                     else
                     {
                         @Filter("source", null, L["Capabilities:Administration:AllEntries"], Entries.Count, MoVisualRole.Primary)
-                        @Filter("source", "ExternalClient", L["Capabilities:Mcp:Source:ExternalClient"], Entries.Count(entry => entry.McpSourceKind == McpCatalogSourceKind.ExternalClient), MoVisualRole.Info)
-                        @Filter("source", "LocalServer", L["Capabilities:Mcp:Source:LocalServer"], Entries.Count(entry => entry.McpSourceKind == McpCatalogSourceKind.LocalServer), MoVisualRole.Third)
-                        @Filter("source", "SkillServer", L["Capabilities:Mcp:Source:SkillServer"], Entries.Count(entry => entry.McpSourceKind == McpCatalogSourceKind.SkillServer), MoVisualRole.Third)
+                        @Filter("source", "ExternalClient", L["Capabilities:Mcp:Source:ExternalClient"], Entries.Count(entry => (entry as McpCapabilityEntry)?.Origin == McpCatalogSourceKind.ExternalClient), MoVisualRole.Info)
+                        @Filter("source", "LocalServer", L["Capabilities:Mcp:Source:LocalServer"], Entries.Count(entry => (entry as McpCapabilityEntry)?.Origin == McpCatalogSourceKind.LocalServer), MoVisualRole.Third)
+                        @Filter("source", "Publication", L["Capabilities:Mcp:Source:Publication"], Entries.Count(entry => (entry as McpCapabilityEntry)?.Origin == McpCatalogSourceKind.Publication), MoVisualRole.Third)
                     }
                 </div>
                 @if (HasFilters) { <a class="aiw-inline-link" href="@Route(("q", null), ("source", null), ("avail", null))">@L["Capabilities:Administration:ClearFilters"]</a> }
@@ -120,14 +120,11 @@
     @if (!string.IsNullOrWhiteSpace(Inspect) && _state.Management is { } inspectedManagement)
     {
         var entry = Inspected;
-        var related = Related(entry);
-        <CapabilityEvidenceSheet InspectKey="@Inspect" Entry="@entry" Related="@related" RelatedSelected="InspectRelated"
+        <CapabilityEvidenceSheet InspectKey="@Inspect" Entry="@entry"
                                  JumpHref="@(entry is not null && entry.Kind != CatalogKind ? CapabilityLink(entry) : null)"
                                  Dismissed="DismissInspection" Tab="@InspectorTab" TabChanged="SetInspectorTab" Busy="@Busy"
                                  SnapshotError="@_state.Error" RetainedAt="@(_state.IsStale ? _state.CapturedAt : null)" RetrySnapshot="ReloadAsync"
                                  OnEntryChanged="@(_state.Management?.CapabilityRevision is not null && entry is not null && (entry.Kind == AgentCapabilityKind.Skill || entry.IsBuiltInEnabled) ? EventCallback.Factory.Create<bool>(this, value => SetEntryEnabledAsync(entry, value)) : default)"
-                                 OnExposureChanged="@(_state.Management?.CapabilityRevision is not null && entry?.CanExposeAsMcpServer == true ? EventCallback.Factory.Create<bool>(this, value => SetSkillMcpServerEnabledAsync(entry, value)) : default)"
-                                 ExposurePending="@(entry is not null && IsExposurePending(entry, inspectedManagement.McpEntries))"
                                  OnProbe="TestAndShowAsync" ProbeResult="@(entry is null ? null : _state.Probe(entry.Key)?.Result)" ProbeError="@(entry is null ? null : _state.Probe(entry.Key)?.Error)">
             <Commands>
                 @if (entry?.Kind == AgentCapabilityKind.Mcp) { @McpActions(entry, true, false) }
@@ -145,8 +142,6 @@
         var passEntry = items.Count(entry => entry.IsCatalogEnabled && entry.IsEntryEnabled);
         var blockedCount = items.Count(entry => Standing(entry) == "blocked");
         var firstBlocked = items.FirstOrDefault(entry => Standing(entry) == "blocked");
-        var exposed = info.McpEntries.Count(entry => entry.McpSourceKind == McpCatalogSourceKind.SkillServer && IsHostServed(entry));
-        var pending = items.Where(entry => IsExposurePending(entry, info.McpEntries)).ToArray();
         var sourceIssues = IssueCount(info.FileSkillSources);
         return @<section class="aiw-sig" aria-label="@L["Workspace:SkillsDecision"]">
             <AIWorkspaceDecision Count="@ready" Label="@L["Workspace:SkillsDecision"]" Population="@L["Workspace:SkillsPopulation", items.Count]">
@@ -154,7 +149,6 @@
                     @Reason(MoVisualRole.Success, L["Capabilities:Administration:Available"], ready)
                     @Reason(MoVisualRole.Warning, L["Workspace:PrerequisiteBlocked"], blockedCount)
                     @Reason(MoVisualRole.Neutral, L["Workspace:SwitchDisabled"], items.Count - ready - blockedCount)
-                    @Reason(MoVisualRole.Third, L["Workspace:ExposedAsMcp"], exposed)
                 </Reasons>
                 <Finding>
                     @if (!info.AreSkillsEnabled)
@@ -170,10 +164,6 @@
                                 @L["Workspace:BlockedFinding"] <MoValueMark Role="MoVisualRole.Warning" Href="@InspectHref(firstBlocked)">@firstBlocked.Name</MoValueMark>.</span>
                         }
                         @if (sourceIssues > 0) { @(" ")<span><MoValueMark Role="MoVisualRole.Warning">@L["Workspace:SourceIssues", sourceIssues]</MoValueMark> @L["Workspace:SourceFinding"]</span> }
-                        @if (pending.FirstOrDefault() is { } firstPending)
-                        {
-                            @(" ")<span><MoValueMark Role="MoVisualRole.Third" Href="@InspectHref(firstPending)">@firstPending.Name</MoValueMark> @L["Workspace:RestartFinding"]</span>
-                        }
                     }
                 </Finding>
             </AIWorkspaceDecision>
@@ -181,7 +171,6 @@
             <div class="aiw-metrics">
                 <AIWorkspaceMetric Role="MoVisualRole.Success" Label="@L["Workspace:AvailableSkillTools"]" Value="@items.Sum(entry => entry.Tools.Count(tool => tool.IsEnabled)).ToString()" Note="@L["Workspace:RegisteredTools", items.Sum(entry => entry.Tools.Count)]" />
                 <AIWorkspaceMetric Role="@(sourceIssues > 0 ? MoVisualRole.Warning : MoVisualRole.Info)" Label="@L["Capabilities:Skill:Sources:Title"]" Value="@info.FileSkillSources.Count.ToString()" Note="@L["Workspace:SourceScope", info.FileSkillSources.Sum(source => source.LoadedSkillCount), sourceIssues]" />
-                <AIWorkspaceMetric Role="@(pending.Length > 0 ? MoVisualRole.Warning : MoVisualRole.Third)" Label="@L["Capabilities:Skill:McpServerTitle"]" Value="@exposed.ToString()" Note="@L["Workspace:RestartCount", pending.Length]" />
                 <AIWorkspaceMetric Role="MoVisualRole.Neutral" Label="@L["Workspace:Resources"]" Value="@items.Sum(entry => entry.Resources.Count).ToString()" Note="@L["Workspace:ResourceScope"]" />
             </div>
             <div class="aiw-funnel">
@@ -203,7 +192,7 @@
     {
         var entries = info.McpEntries;
         var ready = entries.Where(IsReady).ToArray();
-        var external = entries.Where(entry => entry.McpSourceKind == McpCatalogSourceKind.ExternalClient).ToArray();
+        var external = entries.Where(entry => (entry as McpCapabilityEntry)?.Origin == McpCatalogSourceKind.ExternalClient).ToArray();
         var served = entries.Where(IsHostServed).ToArray();
         var firstError = external.FirstOrDefault(entry => !string.IsNullOrWhiteSpace(entry.DiscoveryError));
         var faults = entries.Count(entry => entry.DiscoveryError is not null || _state.Probe(entry.Key)?.Error is not null);
@@ -232,7 +221,7 @@
             @CatalogGate(info.AreMcpToolsEnabled)
             <div class="aiw-metrics">
                 <AIWorkspaceMetric Role="MoVisualRole.Info" Label="@L["Workspace:ExternalClients"]" Value="@external.Length.ToString()" Note="@L["Workspace:ExternalScope", external.Count(IsReady), external.Length]" />
-                <AIWorkspaceMetric Role="MoVisualRole.Third" Label="@L["Workspace:HostEndpoints"]" Value="@served.Length.ToString()" Note="@L["Workspace:TransportCounts", served.Count(entry => entry.McpTransportKind == McpServerTransportKind.Http), served.Count(entry => entry.McpTransportKind == McpServerTransportKind.Stdio)]" />
+                <AIWorkspaceMetric Role="MoVisualRole.Third" Label="@L["Workspace:HostEndpoints"]" Value="@served.Length.ToString()" Note="@L["Workspace:TransportCounts", served.Count(entry => (entry as McpCapabilityEntry)?.TransportKind == McpServerTransportKind.Http), served.Count(entry => (entry as McpCapabilityEntry)?.TransportKind == McpServerTransportKind.Stdio)]" />
                 <AIWorkspaceMetric Role="MoVisualRole.Success" Label="@L["Workspace:DiscoveredTools"]" Value="@entries.Sum(entry => entry.Tools.Count).ToString()" Note="@L["Workspace:CallableTools", toolCount]" />
                 <AIWorkspaceMetric Role="@(faults == 0 ? MoVisualRole.Neutral : MoVisualRole.Error)" Label="@L["Workspace:McpFaults"]" Value="@faults.ToString()" Note="@L["Workspace:ProbeAgain"]" />
             </div>
@@ -319,14 +308,12 @@
                     <th scope="col" class="skill-source-column">@L["Workspace:SkillInventorySource"]</th>
                     <th scope="col" class="skill-access-column">@L["Workspace:AccessGates"]</th>
                     <th scope="col" class="skill-count-column is-num">@L["Workspace:ToolsAndResources"]</th>
-                    <th scope="col" class="skill-exposure-column">@L["Workspace:ExposedAsMcp"]</th>
                     <th scope="col" class="skill-entry-column">@L["Capabilities:Administration:EntrySetting"]</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var entry in VisibleEntries)
                 {
-                    var related = Related(entry);
                     <tr @key="entry.Key" class="@(Same(Inspect, entry.Key) ? "is-selected" : null)">
                         <td data-label="@L["Workspace:SkillInventoryIdentity"]">@Identity(entry)</td>
                         <td data-label="@L["Workspace:SkillInventorySource"]">
@@ -369,31 +356,6 @@
                                 }
                             </div>
                         </td>
-                        <td data-label="@L["Workspace:ExposedAsMcp"]">
-                            @if (entry.CanExposeAsMcpServer)
-                            {
-                                <div class="aiw-mcp-expose-cell">
-                                    <MoAuthorize Permission="@(IsSkill ? AIPermissions.Manage : McpPermissions.Manage)" Context="access">
-                                        <AIWorkspaceSwitch Compact="true" Value="@entry.IsMcpServerExposureEnabled"
-                                                           ValueChanged="@((bool value) => SetSkillMcpServerEnabledAsync(entry, value))"
-                                                           Disabled="@(Busy || _state.Management?.CapabilityRevision is null)" AccessibleName="@L["Workspace:ExposeEntry", entry.Name]"
-                                                           Label="@L[entry.IsMcpServerExposureEnabled ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"]" />
-                                    </MoAuthorize>
-                                    @if (IsExposurePending(entry, _state.Management!.McpEntries))
-                                    {
-                                        <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:RestartRequired"]</span>
-                                    }
-                                    @if (related is not null)
-                                    {
-                                        <a class="aiw-inline-link" href="@InspectHref(related)">@L["Workspace:InspectMcp"]</a>
-                                    }
-                                </div>
-                            }
-                            else
-                            {
-                                <span class="skill-exposure-unavailable">@L["Workspace:SkillMcpUnsupported"]</span>
-                            }
-                        </td>
                         <td data-label="@L["Capabilities:Administration:EntrySetting"]">
                             <div class="skill-entry-actions">
                                 <MoAuthorize Permission="@(IsSkill ? AIPermissions.Manage : McpPermissions.Manage)" Context="access">
@@ -424,18 +386,18 @@
                 @foreach (var entry in VisibleEntries)
                 {
                     var probe = _state.Probe(entry.Key);
-                    var endpoint = entry.McpExternalProfile?.Endpoint ?? entry.McpDisplayUrl ?? entry.McpEndpointPath;
+                    var endpoint = (entry as McpCapabilityEntry)?.ExternalProfile?.Endpoint ?? (entry as McpCapabilityEntry)?.DisplayUrl ?? (entry as McpCapabilityEntry)?.EndpointPath;
                     <tr @key="entry.Key" class="@(Same(Inspect, entry.Key) ? "is-selected" : null)">
                         <td data-label="@L["Workspace:EntryTransport"]">@Identity(entry, showTransport: true)</td>
                         <td data-label="@L["Workspace:McpDirection"]">
-                            <span class="mo-vl-badge @(entry.McpSourceKind == McpCatalogSourceKind.ExternalClient ? "mo-vl-role--info" : "mo-vl-role--third")">@L[DirectionKey(entry)]</span>
+                            <span class="mo-vl-badge @((entry as McpCapabilityEntry)?.Origin == McpCatalogSourceKind.ExternalClient ? "mo-vl-role--info" : "mo-vl-role--third")">@L[DirectionKey(entry)]</span>
                             <span class="aiw-sub-meta">@L[entry.IsUserManaged ? "Capabilities:Mcp:UserManaged" : "Capabilities:Administration:CodeManaged"]</span>
                         </td>
                         <td data-label="@L["Workspace:AgentAccess"]"><div>@Status(entry)
                             @if (FormatDisabledReason(L, entry) is { } reason && !IsHostServed(entry)) { <span class="aiw-sub-reason">@reason</span> }</div></td>
                         <td data-label="@L["Capabilities:Mcp:Endpoint"]">
                             <code class="aiw-endpoint-code" title="@endpoint">@(endpoint ?? "—")</code>
-                            @if (entry.McpExternalProfile is { } external) { <small class="aiw-sub-meta">@L[external.HasStoredHeaders ? "Capabilities:Mcp:HasHeaders" : "Capabilities:Mcp:Dialog:NoHeaders"]</small> }
+                            @if ((entry as McpCapabilityEntry)?.ExternalProfile is { } external) { <small class="aiw-sub-meta">@L[external.HasStoredHeaders ? "Capabilities:Mcp:HasHeaders" : "Capabilities:Mcp:Dialog:NoHeaders"]</small> }
                         </td>
                         <td data-label="@L["Workspace:ToolsAndProbe"]"><div class="aiw-probe-cell">
                             <code>@L["Workspace:ToolTotal", entry.Tools.Count]</code>
@@ -479,10 +441,6 @@
                 @Action(MoIcons.Delete, L["Common:Delete"], () => DeleteMcpProfileAsync(entry), expanded, Busy || _state.Management?.ProfileRevision is null, "error")
             }
         </MoAuthorize>
-        @if (!expanded && Related(entry) is { } skill)
-        {
-            <a href="@InspectHref(skill)" class="mo-icon-button" data-size="small" aria-label="@L["Workspace:InspectSkill"]" title="@L["Workspace:InspectSkill"]"><MoIcon Icon="@MoIcons.Puzzle" /></a>
-        }
     </text>;
 
     private RenderFragment Action(string icon, string label, Func<Task> invoke, bool expanded, bool disabled, string? tone = null) =>

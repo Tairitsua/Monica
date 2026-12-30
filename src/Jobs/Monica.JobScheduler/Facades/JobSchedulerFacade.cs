@@ -1,3 +1,4 @@
+using Monica.Core.Skills.Annotations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.Authorization;
@@ -24,6 +25,7 @@ namespace Monica.JobScheduler.Facades;
 /// The facade never reconstructs scheduler state from events or caches. Every operation delegates to the unified
 /// scheduler store, which owns admission, definition, policy, execution, lease, and cancellation atomicity.
 /// </remarks>
+[SkillSource("jobs")]
 public sealed partial class JobSchedulerFacade
 {
     private const int MAX_PAGE_SIZE = 200;
@@ -67,6 +69,7 @@ public sealed partial class JobSchedulerFacade
     /// </summary>
     /// <param name="cancellationToken">Cancels snapshot loading.</param>
     /// <returns>A result containing the host-scoped runtime snapshot.</returns>
+    [SkillTool(Permission = JobSchedulerPermissions.View)]
     public Task<Result<JobSchedulerRuntimeOverview>> GetRuntimeOverviewAsync(
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(async () =>
@@ -158,6 +161,7 @@ public sealed partial class JobSchedulerFacade
     /// <summary>
     /// Queries persisted definitions together with their independent operator policies.
     /// </summary>
+    [SkillTool(Permission = JobSchedulerPermissions.View)]
     public Task<Result<QueryResult<JobDefinition>>> QueryDefinitionsAsync(
         JobDefinitionQuery query,
         CancellationToken cancellationToken = default)
@@ -203,6 +207,7 @@ public sealed partial class JobSchedulerFacade
     /// <summary>
     /// Gets one definition by its exact identity.
     /// </summary>
+    [SkillTool(Permission = JobSchedulerPermissions.View)]
     public Task<Result<JobDefinition?>> GetDefinitionAsync(
         JobId jobId,
         CancellationToken cancellationToken = default) =>
@@ -252,6 +257,7 @@ public sealed partial class JobSchedulerFacade
     /// <summary>
     /// Admits one execution for a present definition through the durable queue.
     /// </summary>
+    [SkillTool(Permission = JobSchedulerPermissions.Trigger)]
     public Task<Result<JobExecutionSummary>> TriggerAsync(
         JobTriggerRequest request,
         CancellationToken cancellationToken = default)
@@ -284,6 +290,7 @@ public sealed partial class JobSchedulerFacade
     /// Queues one immediate execution of a recurring job without changing its recurring schedule cursor.
     /// A paused schedule remains eligible for this explicit operator action.
     /// </summary>
+    [SkillTool(Permission = JobSchedulerPermissions.Trigger)]
     public Task<Result<JobExecutionSummary>> RunRecurringNowAsync(
         JobRecurringRunNowRequest request,
         CancellationToken cancellationToken = default)
@@ -312,6 +319,7 @@ public sealed partial class JobSchedulerFacade
     /// <summary>
     /// Queries durable executions through a bounded page. The configured scheduler scope always overrides caller data.
     /// </summary>
+    [SkillTool(Permission = JobSchedulerPermissions.View)]
     public Task<Result<QueryResult<JobExecutionSummary>>> QueryExecutionsAsync(
         JobExecutionQuery query,
         CancellationToken cancellationToken = default)
@@ -362,6 +370,7 @@ public sealed partial class JobSchedulerFacade
     /// <param name="query">The required time range, interval, optional owner and job filters, and ranking bounds.</param>
     /// <param name="cancellationToken">Cancels analytics loading.</param>
     /// <returns>A result containing cohort, outcome, duration, trend, ranking, and slow-attempt analytics.</returns>
+    [SkillTool(Permission = JobSchedulerPermissions.View)]
     public Task<Result<JobExecutionAnalyticsSnapshot>> GetExecutionAnalyticsAsync(
         JobExecutionAnalyticsQuery query,
         CancellationToken cancellationToken = default)
@@ -428,6 +437,7 @@ public sealed partial class JobSchedulerFacade
     }
 
     /// <summary>Gets execution metadata and the retained state trajectory without arguments or messages.</summary>
+    [SkillTool(Permission = JobSchedulerPermissions.View)]
     public Task<Result<JobExecutionSummary?>> GetExecutionAsync(
         string instanceId, CancellationToken cancellationToken = default) =>
         ExecuteAsync(async () =>
@@ -444,6 +454,7 @@ public sealed partial class JobSchedulerFacade
             "load sensitive execution details", ct);
 
     /// <summary>Cancels queued work or requests cancellation from the current worker with Cancel on the stored job.</summary>
+    [SkillTool(Permission = JobSchedulerPermissions.Cancel)]
     public Task<Result<JobCancellationSummary>> CancelExecutionAsync(
         string instanceId, string? reason = null, CancellationToken cancellationToken = default) =>
         ExecuteForExecutionAsync(instanceId, JobSchedulerPermissions.Cancel, async execution =>

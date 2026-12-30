@@ -3,12 +3,12 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
 using Monica.AI.Chat.Models;
-using Monica.AI.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Models;
 using Monica.AI.Configuration.Facades;
 using Monica.AI.Configuration.Models;
 using Monica.AI.Facades;
-using Monica.AI.Mcp.Facades;
-using Monica.AI.Mcp.Models;
+using Monica.Mcp.Facades;
+using Monica.Mcp.Models;
 using Monica.AI.UI.Shared.Support;
 using Monica.AI.UI.AgentCapabilities.State;
 using Monica.AI.UI.Chat.Components;
@@ -63,15 +63,6 @@ public partial class ChatPage : IAsyncDisposable
     private int EvidenceTab => TabInUrl switch { "tools" => 1, "resources" when CapabilityEvidence?.Kind == AgentCapabilityKind.Skill => 2, _ => 0 };
     private AgentCapabilityEntryInfo? CapabilityEvidence => _capabilityState.Management?.Entries.FirstOrDefault(entry =>
         string.Equals(entry.Key, InspectInUrl, StringComparison.OrdinalIgnoreCase));
-
-    private AgentCapabilityEntryInfo? RelatedCapability(AgentCapabilityEntryInfo? entry) => entry?.Kind switch
-    {
-        AgentCapabilityKind.Skill when entry.SkillMcpServerName is { } server => _capabilityState.Management?.McpEntries.FirstOrDefault(item =>
-            item.McpSourceKind == McpCatalogSourceKind.SkillServer && string.Equals(item.Name, server, StringComparison.OrdinalIgnoreCase)),
-        AgentCapabilityKind.Mcp when entry.McpSourceKind == McpCatalogSourceKind.SkillServer => _capabilityState.Management?.Skills.FirstOrDefault(item =>
-            string.Equals(item.SkillMcpServerName, entry.Name, StringComparison.OrdinalIgnoreCase)),
-        _ => null
-    };
 
     private ChatPageState PageState { get; set; } = null!;
     private bool _sessionDrawerOpen;
@@ -233,7 +224,6 @@ public partial class ChatPage : IAsyncDisposable
     private string Route((string Key, object? Value)[] values) => Navigation.GetUriWithQueryParameters(values.ToDictionary(item => item.Key, item => item.Value));
 
     private Task SetChatEntryAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunCapabilityCommandAsync(() => _capabilityState.SetEntryEnabledAsync(entry, enabled));
-    private Task SetChatExposureAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunCapabilityCommandAsync(() => _capabilityState.SetSkillMcpServerEnabledAsync(entry, enabled));
     private async Task RunCapabilityCommandAsync(Func<Task<CapabilityMutationOutcome>> change)
     {
         if (_disposed || _capabilityState.IsBusy) return;

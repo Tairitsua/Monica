@@ -1,14 +1,14 @@
 using System.Security.Claims;
 using System.Text.Json;
 using AwesomeAssertions;
-using Monica.AI.AgentCapabilities.Abstractions;
-using Monica.AI.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Abstractions;
+using Monica.Skills.AgentCapabilities.Models;
 using Monica.AI.Configuration.Models;
 using Monica.AI.Configuration.Services;
 using Monica.AI.Facades;
-using Monica.AI.Mcp.Facades;
-using Monica.AI.Mcp.Models;
-using Monica.AI.Mcp.Services;
+using Monica.Mcp.Facades;
+using Monica.Mcp.Models;
+using Monica.Mcp.Services;
 using Monica.Configuration.Abstractions;
 using Monica.Core.Configuration;
 using Monica.Core.Identity;
@@ -102,7 +102,7 @@ public sealed class ManagedAISettingsTests
             (await store.GetAsync(first.DefinitionKey, ct))!.LastModifierId.Should().Be("mcp-manager");
 
             var current = (await facade.GetManagementInfoAsync(ct)).Data!;
-            var shown = current.McpEntries.Single().McpExternalProfile!;
+            var shown = current.McpEntries.OfType<McpCapabilityEntry>().Single().ExternalProfile!;
             shown.Headers.Should().BeEmpty();
             JsonSerializer.Serialize(current).Should().NotContain(secret).And.NotContain(ciphertext);
             (await facade.SaveExternalProfileAsync(shown with { Endpoint = "http://127.0.0.1:2/mcp" },

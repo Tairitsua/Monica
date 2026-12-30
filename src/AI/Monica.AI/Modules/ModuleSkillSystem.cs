@@ -2,15 +2,16 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.AI.Abstractions;
-using Monica.AI.AgentCapabilities.Abstractions;
+using Monica.Skills.AgentCapabilities.Abstractions;
 using Monica.AI.Skills.Models;
 using Monica.AI.Skills.Services;
-using Monica.AI.Services.Support.ModuleCatalog;
 using Monica.Core;
+using Monica.AI.Skills;
+using Monica.Core.Skills;
+using Monica.Skills;
+using Monica.Skills.Internal;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
-using Monica.Core.Skills;
-using Monica.Core.TypeDiscovery.Models;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -43,33 +44,13 @@ public sealed class ModuleSkillSystem : MonicaModule<ModuleSkillSystemOption>
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAI>();
-        module.Require<ModuleXmlDocumentation>();
-    }
-
-    /// <inheritdoc />
-    public override void DeclareTypeDiscovery(TypeDiscoveryPlan<ModuleSkillSystemOption> discovery)
-    {
-        discovery.Match(
-            TypeQuery.ConcreteClass.AssignableTo<Skill>(),
-            (context, matches) =>
-            {
-                foreach (var match in matches)
-                {
-                    var skillType = match.Type;
-                    context.Registrations.TryAdd(ServiceDescriptor.Singleton(skillType, skillType));
-                    context.Registrations.Add(
-                        ServiceDescriptor.Singleton(
-                            typeof(Skill),
-                            serviceProvider => (Skill)serviceProvider.GetRequiredService(skillType)));
-                }
-            });
+        module.Require<ModuleSkills>();
     }
 
     /// <inheritdoc />
     public override void PostConfigureServices(ModuleContext<ModuleSkillSystemOption> context)
     {
         var services = context.Services;
-        services.TryAddSingleton<ILoadedModuleCatalog, ModuleRegistryLoadedModuleCatalog>();
         services.TryAddSingleton<MonicaSkillCatalog>();
         services.TryAddSingleton<MonicaAgentSkillsProviderFactory>();
         services.TryAddEnumerable(
@@ -78,6 +59,10 @@ public sealed class ModuleSkillSystem : MonicaModule<ModuleSkillSystemOption>
             ServiceDescriptor.Singleton<IAIChatAgentContributor, SkillChatAgentContributor>());
         services.TryAddSingleton(_ => Option.CreateReadOnlyFileAccessOptions());
         services.TryAddSingleton<ReadOnlyFileAccessService>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Skill, ReadOnlyFileAccessSkill>());
+        if (Option.Tools is { } tools)
+            services.AddSingleton<IAgentToolSource>(sp => new AssistantTools(
+                sp.GetRequiredService<ToolCatalog>().Compose("assistant", tools, mcp: false)));
 
         foreach (var registration in Option.ExternalFileSkillRegistrations)
         {
@@ -91,6 +76,7 @@ public sealed class ModuleSkillSystem : MonicaModule<ModuleSkillSystemOption>
 /// </summary>
 public sealed class ModuleSkillSystemOption : ModuleOptions<ModuleSkillSystem>
 {
+    internal ToolSelection? Tools { get; set; }
     internal List<ExternalFileSkillRegistration> ExternalFileSkillRegistrations { get; } = [];
     internal List<ReadOnlyFileAccessRootRegistration> ReadOnlyFileAccessRoots { get; } = [];
 
@@ -226,6 +212,14 @@ public sealed class ModuleSkillSystemOption : ModuleOptions<ModuleSkillSystem>
 /// </summary>
 public static class ModuleSkillSystemRegistrationExtensions
 {
+    /// <summary>Contributes native tools to the local assistant without requiring an MCP endpoint.</summary>
+    public static ModuleRegistration<ModuleSkillSystem, ModuleSkillSystemOption> UseTools(
+        this ModuleRegistration<ModuleSkillSystem, ModuleSkillSystemOption> module, Action<ToolSelection> configure)
+    {
+        module.Configure(option => configure(option.Tools ??= new ToolSelection()));
+        return module;
+    }
+
     /// <summary>
     /// Registers file-based Agent Framework skills from a single filesystem root.
     /// </summary>

@@ -1,3 +1,4 @@
+using Monica.Core.Skills.Annotations;
 using Monica.Core.Authorization;
 using Monica.Modules;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,7 @@ using Monica.Core.Results;
 namespace Monica.Configuration.Facades;
 
 /// <summary>Inspects source precedence, runtime status and explicitly authorized maintenance operations.</summary>
+[SkillSource("configuration")]
 public sealed class ConfigurationDiagnosticsFacade
 {
     private readonly ConfigurationFacade access;
@@ -72,10 +74,12 @@ public sealed class ConfigurationDiagnosticsFacade
             redact: ConfigurationReadProjection.Report, ct: cancellationToken);
     }
 
+    [SkillTool(Permission = ConfigurationPermissions.View)]
     public Task<Result<ConfigurationReloadStatusReport>> GetRuntimeReloadStatusAsync(CancellationToken cancellationToken = default) =>
         access.ReadAsync(() => reload.GetStatusAsync(cancellationToken),
             redact: ConfigurationReadProjection.Reload, ct: cancellationToken);
 
+    [SkillTool(Permission = ConfigurationPermissions.Reload)]
     public Task<Result<ConfigurationReloadStatusReport>> ReloadRuntimeConfigurationAsync(CancellationToken cancellationToken = default) =>
         access.ReadAsync(() => reload.ReloadAsync(cancellationToken),
             ConfigurationPermissions.Reload, redact: ConfigurationReadProjection.Reload, ct: cancellationToken);
@@ -116,10 +120,12 @@ public sealed class ConfigurationDiagnosticsFacade
             return Store.PurgeDefinitionAsync(request, cancellationToken);
         }, cancellationToken);
 
+    [SkillTool(Permission = ConfigurationPermissions.View)]
     public Task<Result<IReadOnlyList<ConfigurationStoreState>>> GetStoreStatesAsync(CancellationToken cancellationToken = default) =>
         access.ReadAsync(() => Task.FromResult(tracker.GetStates()),
             redact: states => states.Select(state => state with { LastError = null }).ToArray(), ct: cancellationToken);
 
+    [SkillTool(Permission = ConfigurationPermissions.View)]
     public Task<Result<IReadOnlyList<ConfigurationSourceDescriptor>>> GetConfigurationSourcesAsync(CancellationToken cancellationToken = default) =>
         access.ReadAsync(() => Task.FromResult(sourceInspector.GetSources()),
             redact: rows => rows.Select(source => ConfigurationReadProjection.Descriptor(source)).ToArray(), ct: cancellationToken);
@@ -128,6 +134,7 @@ public sealed class ConfigurationDiagnosticsFacade
         access.ReadAsync(() => sourceInspector.GetSourceInventoriesAsync(cancellationToken),
             redact: rows => rows.Select(ConfigurationReadProjection.Inventory).ToArray(), ct: cancellationToken);
 
+    [SkillTool(Permission = ConfigurationPermissions.View)]
     public Task<Result<IReadOnlyList<ConfigurationDefinitionSourceContribution>>> GetDefinitionSourceContributionsAsync(string definitionKey, CancellationToken cancellationToken = default) =>
         access.ReadAsync(() => Task.FromResult(sourceInspector.GetDefinitionContributions(definitionRegistry.GetRequired(definitionKey))),
             redact: rows => rows.Select(row => row with { Source = ConfigurationReadProjection.Descriptor(row.Source) }).ToArray(), ct: cancellationToken);
@@ -140,6 +147,7 @@ public sealed class ConfigurationDiagnosticsFacade
         access.ReadAsync(() => Task.FromResult(sourceInspector.GetSourceChains(definitionRegistry.GetRequired(definitionKey), logicalPaths)),
             redact: rows => rows.Select(chain => ConfigurationReadProjection.Chain(chain, definitionRegistry)).ToArray(), ct: cancellationToken);
 
+    [SkillTool(Permission = ConfigurationPermissions.ViewSensitive)]
     public Task<Result<ConfigurationSourceFileView>> GetSourceFileViewAsync(string sourceKey, CancellationToken cancellationToken = default) =>
         access.ReadAsync(() => sourceInspector.GetSourceFileViewAsync(sourceKey, cancellationToken),
             ConfigurationPermissions.ViewSensitive, ct: cancellationToken);

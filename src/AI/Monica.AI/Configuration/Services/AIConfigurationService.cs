@@ -1,3 +1,4 @@
+using Monica.Skills.Internal;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;

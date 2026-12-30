@@ -1,7 +1,7 @@
 namespace Monica.Core.Skills.Annotations;
 
 /// <summary>
-/// Marks a Monica skill method as an AI-callable script and supplies optional tool metadata.
+/// Declares a callable method on a skill, a registered tool source or a standalone server.
 /// </summary>
 [AttributeUsage(
     AttributeTargets.Method | AttributeTargets.Parameter,
@@ -23,4 +23,10 @@ public sealed class SkillToolAttribute : Attribute
     /// Excludes the annotated method from AI tool registration. Parameters ignore this value.
     /// </summary>
     public bool Disabled { get; set; }
+
+    /// <summary>
+    /// Existing permission checked by the owning facade. Required for tool sources. Used for
+    /// publication and discovery only. The method remains responsible for authorization.
+    /// </summary>
+    public string? Permission { get; set; }
 }

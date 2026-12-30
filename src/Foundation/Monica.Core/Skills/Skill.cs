@@ -8,8 +8,8 @@ namespace Monica.Core.Skills;
 /// Base class for Monica skills that can be adapted to AI runtimes by an enabled skill-system module.
 /// </summary>
 /// <remarks>
-/// A skill definition is inert by itself. The Monica AI skill system discovers concrete skills during module
-/// startup and adapts them to the active agent framework only when that module is enabled.
+/// A skill definition is inert by itself. Enable the Skills module to discover definitions. Hosts select which
+/// tools and instructions to make available to each consumer.
 /// </remarks>
 public abstract class Skill
 {
@@ -50,17 +50,6 @@ public abstract class Skill
     /// user-facing prose so management UIs can localize the reason.
     /// </remarks>
     public virtual string? DisabledReason => null;
-
-    /// <summary>
-    /// Gets optional metadata that allows this skill to be exposed as a local MCP server.
-    /// </summary>
-    /// <remarks>
-    /// Return <see langword="null" /> for normal in-process skills. When a definition is provided, Monica can
-    /// adapt the skill's <c>SkillToolAttribute</c> methods into MCP tools and list the skill-backed MCP server in
-    /// capability management UIs. Exposure is disabled by default; explicit changes are persisted and take
-    /// effect on the next host startup.
-    /// </remarks>
-    public virtual SkillMcpServerDefinition? McpServerDefinition => null;
 
     /// <summary>
     /// Gets serializer options used by adapters to marshal skill scripts and dynamic resources.

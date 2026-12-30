@@ -1,3 +1,4 @@
+using Monica.Core.Skills.Annotations;
 using Monica.Core.Authorization;
 using Monica.Modules;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,7 @@ using Monica.Core.Results;
 namespace Monica.Configuration.Facades;
 
 /// <summary>Reads the immutable change log and restores reviewed changes in the caller scope.</summary>
+[SkillSource("configuration")]
 public sealed class ConfigurationHistoryFacade
 {
     private readonly ConfigurationFacade access;
@@ -49,6 +51,7 @@ public sealed class ConfigurationHistoryFacade
         access.ReadAsync(() => Store.QueryHistoryAsync(from, to, definitionKey, logicalPath, mutationGroupId, cancellationToken),
             redact: rows => rows.Select(row => ConfigurationReadProjection.History(row, definitionRegistry)).ToArray(), ct: cancellationToken);
 
+    [SkillTool(Permission = ConfigurationPermissions.View)]
     public Task<Result<ConfigurationHistoryPageResult>> QueryHistoryPageAsync(ConfigurationHistoryPageRequest request,
         CancellationToken cancellationToken = default) => access.ReadAsync(() => Store.QueryHistoryPageAsync(request, cancellationToken),
             redact: page => page with { Items = page.Items.Select(row => ConfigurationReadProjection.History(row, definitionRegistry)).ToArray() }, ct: cancellationToken);
@@ -69,6 +72,7 @@ public sealed class ConfigurationHistoryFacade
     public Task<Result<ConfigurationMutationGroup>> GetMutationGroupAsync(string groupId, CancellationToken cancellationToken = default) => access.ReadAsync(async () =>
         await Store.GetGroupAsync(groupId, cancellationToken) ?? throw new KeyNotFoundException($"Mutation group '{groupId}' was not found."), ct: cancellationToken);
 
+    [SkillTool(Permission = ConfigurationPermissions.View)]
     public Task<Result<IReadOnlyList<ConfigurationValueHistory>>> GetGroupHistoryAsync(string groupId, CancellationToken cancellationToken = default) =>
         QueryHistoryAsync(mutationGroupId: groupId, cancellationToken: cancellationToken);
 

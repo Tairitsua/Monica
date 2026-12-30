@@ -1,7 +1,7 @@
 using System.Collections.Frozen;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Monica.AI.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Models;
 using Monica.AI.Skills.Services;
 using Monica.Core.Skills;
 using Monica.Core.Skills.Annotations;
@@ -13,6 +13,7 @@ namespace Monica.AI.Skills;
 /// <summary>
 /// Provides read-only local file inspection tools for Monica agents.
 /// </summary>
+[Monica.Core.Modularity.Annotations.ExcludeFromBusinessTypeDiscovery]
 internal sealed class ReadOnlyFileAccessSkill(ReadOnlyFileAccessService fileAccess)
     : Skill<ReadOnlyFileAccessSkill>
 {

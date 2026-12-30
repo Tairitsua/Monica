@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDescription>Runtime skill discovery, tool publication and scoped invocation for Monica.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="10.10.1" />
+    <InternalsVisibleTo Include="Monica.Mcp" />
+    <InternalsVisibleTo Include="Monica.AI" />
+    <InternalsVisibleTo Include="Test.Monica.AI" />
+  </ItemGroup>
+</Project>

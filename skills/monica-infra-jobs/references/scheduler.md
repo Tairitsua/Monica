@@ -160,6 +160,10 @@ Each replica can advance a due cursor. One transaction validates version, occurr
 - Check `LocalPlane.BlockedSlots` and `monica.job-scheduler` health. Blocked slots degrade health. If all are blocked the check is unhealthy. Ordinary saturation stays healthy. Workers never terminate the host.
 - Collect `Monica.JobScheduler.Worker` and `Monica.JobScheduler.Store` meters. Track `monica.jobscheduler.occurrences.skipped` for time-window capacity skips. The catalog shows lifetime totals since tracking began.
 
+## Offer scheduler actions to an agent
+
+With the scheduler registered, [select framework tools](../../monica-infra-ai/references/tool-publication.md) using `tools.IncludeFrameworkTools(JobSchedulerPermissions.Group)` or restrict selection to `p => p.Name == JobSchedulerPermissions.View`. The `jobs` source uses the existing facade. Trigger and cancellation retain the original scope, job and caller checks. Use `jobs_query_executions` to verify a read-only connection.
+
 ## Troubleshooting
 
 | Symptom | What to check |

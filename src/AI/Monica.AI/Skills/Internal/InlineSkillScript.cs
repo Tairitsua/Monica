@@ -1,40 +1,14 @@
-using System.Reflection;
 using System.Text.Json;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Monica.AI.Services.Support;
-using Monica.Core.XmlDocumentation.Abstractions;
 
 namespace Monica.AI.Skills.Internal;
 
-internal sealed class InlineSkillScript : AgentSkillScript
+internal sealed class InlineSkillScript(AIFunction function) : AgentSkillScript(function.Name, function.Description)
 {
-    private readonly AIFunction _function;
-
-    internal InlineSkillScript(
-        string name,
-        MethodInfo method,
-        object? target,
-        string? description,
-        JsonSerializerOptions? serializerOptions,
-        IXmlDocumentationService? xmlDocs)
-        : base(name, description)
-    {
-        _function = AIFunctionFactory.Create(method, target, new AIFunctionFactoryOptions
-        {
-            Name = name,
-            Description = description,
-            SerializerOptions = serializerOptions,
-            JsonSchemaCreateOptions = new AIJsonSchemaCreateOptions
-            {
-                ParameterDescriptionProvider = parameter =>
-                    SkillDescriptionResolver.ResolveParameter(parameter, xmlDocs)
-            }
-        });
-    }
-
     /// <inheritdoc />
-    public override JsonElement? ParametersSchema => _function.JsonSchema;
+    public override JsonElement? ParametersSchema => function.JsonSchema;
 
     /// <inheritdoc />
     public override async Task<object?> RunAsync(
@@ -47,7 +21,7 @@ internal sealed class InlineSkillScript : AgentSkillScript
 
         try
         {
-            return await _function.InvokeAsync(functionArguments, cancellationToken);
+            return await function.InvokeAsync(functionArguments, cancellationToken);
         }
         catch (OperationCanceledException)
         {

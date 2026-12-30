@@ -1,5 +1,5 @@
 @using Microsoft.Extensions.Localization
-@using Monica.AI.Mcp.Models
+@using Monica.Mcp.Models
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Shared.Components
 @using Monica.AI.UI.AgentCapabilities.State
@@ -71,15 +71,6 @@ else
                                 : string.IsNullOrWhiteSpace(entry.DiscoveryError) ? MoVisualRole.Warning : MoVisualRole.Error;
                             <MoSemanticCallout Class="record-callout" Severity="@tone" Title="@L[AgentCapabilityPresentation.StatusKey(entry)]">@reason</MoSemanticCallout>
                         }
-                        @if (Related is { } related)
-                        {
-                            <div class="capability-related-action">
-                                <button type="button" class="mo-button" data-variant="text" data-size="small"
-                                        @onclick="@(() => RelatedSelected.InvokeAsync(related.Key))"><MoIcon Icon="@(related.Kind == AgentCapabilityKind.Mcp ? MoIcons.Workflow : MoIcons.Puzzle)" />
-                                    @L[related.Kind == AgentCapabilityKind.Mcp ? "Workspace:InspectMcp" : "Workspace:InspectSkill"]
-                                </button>
-                            </div>
-                        }
                     </section>
                     @if (entry.Kind == AgentCapabilityKind.Skill)
                     {
@@ -92,23 +83,6 @@ else
                                 @if (entry.SourcePath is { } source) { @Fact(L["Capabilities:Skill:SourcePath"], source, copy: true) }
                             </dl>
                         </section>
-                        @if (entry.CanExposeAsMcpServer && OnExposureChanged.HasDelegate)
-                        {
-                            <section class="capability-evidence-section">
-                                <h3>@L["Capabilities:Skill:McpServerTitle"]</h3>
-                                <p>@L["Capabilities:Skill:McpServerDescription", entry.SkillMcpServerName ?? entry.Name]</p>
-                                <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                                    <AIWorkspaceSwitch Compact="true" Value="@entry.IsMcpServerExposureEnabled" ValueChanged="OnExposureChanged" Disabled="@Busy"
-                                        Label="@L["Capabilities:Skill:McpServerToggle"]" AccessibleName="@L["Capabilities:Skill:McpServerToggle"]" />
-                                </MoAuthorize>
-                                @if (ExposurePending)
-                                {
-                                    <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Warning" Icon="@MoIcons.Refresh" Title="@L["Workspace:RestartRequired"]">
-                                        @L["Capabilities:Skill:McpServerRestartHint"]
-                                    </MoSemanticCallout>
-                                }
-                            </section>
-                        }
                     }
                     else
                     {
@@ -117,13 +91,13 @@ else
                             <dl class="capability-evidence-facts">
                                 @Fact(L["Capabilities:Administration:SourceFilter"], L[AgentCapabilityPresentation.SourceKey(entry)])
                                 @Fact(L["Workspace:McpDirection"], L[AgentCapabilityPresentation.DirectionKey(entry)])
-                                @Fact(L["Capabilities:Administration:Transport"], entry.McpExternalProfile?.TransportMode.ToString() ?? entry.McpTransportKind?.ToString() ?? "—")
+                                @Fact(L["Capabilities:Administration:Transport"], (entry as McpCapabilityEntry)?.ExternalProfile?.TransportMode.ToString() ?? (entry as McpCapabilityEntry)?.TransportKind?.ToString() ?? "—")
                                 @Fact(L["Capabilities:Administration:ProfileOwnership"], L[entry.IsUserManaged ? "Capabilities:Mcp:UserManaged" : "Capabilities:Administration:CodeManaged"])
-                                @if ((entry.McpExternalProfile?.Endpoint ?? entry.McpDisplayUrl ?? entry.McpEndpointPath) is { } endpoint)
+                                @if (((entry as McpCapabilityEntry)?.ExternalProfile?.Endpoint ?? (entry as McpCapabilityEntry)?.DisplayUrl ?? (entry as McpCapabilityEntry)?.EndpointPath) is { } endpoint)
                                 {
                                     @Fact(L["Capabilities:Mcp:Endpoint"], endpoint, copy: true)
                                 }
-                                @if (entry.McpExternalProfile is { } external)
+                                @if ((entry as McpCapabilityEntry)?.ExternalProfile is { } external)
                                 {
                                     @Fact(L["Capabilities:Mcp:Dialog:Headers"], L[external.HasStoredHeaders ? "Capabilities:Mcp:HasHeaders" : "Capabilities:Mcp:Dialog:NoHeaders"])
                                     @Fact(L["Capabilities:Administration:AgentToolExposure"], ToggleText(external.IsAgentToolEnabled))
@@ -248,16 +222,12 @@ else
 @code {
     [Parameter, EditorRequired] public string InspectKey { get; set; } = string.Empty;
     [Parameter] public AgentCapabilityEntryInfo? Entry { get; set; }
-    [Parameter] public AgentCapabilityEntryInfo? Related { get; set; }
     [Parameter] public string? JumpHref { get; set; }
-    [Parameter] public bool ExposurePending { get; set; }
     [Parameter] public bool Busy { get; set; }
     [Parameter] public int Tab { get; set; }
     [Parameter] public EventCallback<int> TabChanged { get; set; }
     [Parameter] public EventCallback Dismissed { get; set; }
-    [Parameter] public EventCallback<string> RelatedSelected { get; set; }
     [Parameter] public EventCallback<bool> OnEntryChanged { get; set; }
-    [Parameter] public EventCallback<bool> OnExposureChanged { get; set; }
     [Parameter] public EventCallback<AgentCapabilityEntryInfo> OnProbe { get; set; }
     [Parameter] public RenderFragment? Commands { get; set; }
     [Parameter] public McpConnectivityTestResult? ProbeResult { get; set; }

@@ -1,9 +1,10 @@
+using Monica.Skills.Internal;
 using Monica.AI.Configuration.Services;
 using Monica.Core.Configuration;
 using Monica.Core.Authorization;
 using Monica.Modules;
-using Monica.AI.AgentCapabilities.Abstractions;
-using Monica.AI.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Abstractions;
+using Monica.Skills.AgentCapabilities.Models;
 using Monica.Core.Results;
 
 namespace Monica.AI.Facades;
@@ -95,21 +96,6 @@ public sealed class AgentCapabilityFacade(
         if (!decision.IsAllowed) return decision.ToFailure();
 
         return await ExecuteAsync(() => capabilityService.SetEntryEnabledAsync(kind, name, isEnabled, expectedRevision, ct));
-    }
-
-    /// <summary>
-    /// Persists whether a skill should be exposed as an MCP server on the next host startup without rebuilding management.
-    /// </summary>
-    public async Task<Result> SetSkillMcpServerEnabledAsync(
-        string skillName,
-        bool isEnabled,
-        OptionsRevision? expectedRevision = null,
-        CancellationToken ct = default)
-    {
-        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
-        if (!decision.IsAllowed) return decision.ToFailure();
-
-        return await ExecuteAsync(() => capabilityService.SetSkillMcpServerEnabledAsync(skillName, isEnabled, expectedRevision, ct));
     }
 
     private static async Task<Result> ExecuteAsync(Func<Task<OptionsWriteResult>> operation)

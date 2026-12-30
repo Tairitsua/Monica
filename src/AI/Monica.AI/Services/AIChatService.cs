@@ -4,7 +4,7 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using Monica.AI.Abstractions;
-using Monica.AI.AgentCapabilities.Abstractions;
+using Monica.Skills.AgentCapabilities.Abstractions;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.Chat.Models;
 using Monica.AI.Chat.Services;

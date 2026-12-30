@@ -9,8 +9,13 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Monica.AI.Mcp.Internal;
-using Monica.AI.Mcp.Models;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using Monica.Core.Authorization;
+using Monica.Core.Identity;
+using Monica.Core.Skills.Annotations;
+using Monica.Mcp.Internal;
+using Monica.Mcp.Models;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Modules;
@@ -37,7 +42,7 @@ public sealed class McpHttpAuthorizationTests
     }
 
     [Fact]
-    public async Task StartingAsync_WhenAllSkillHttpServersAreDisabled_ShouldNotRequireAuthorizationChoice()
+    public async Task StartingAsync_WhenNoPublicationIsSelected_ShouldNotMapSkills()
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
@@ -47,7 +52,7 @@ public sealed class McpHttpAuthorizationTests
         await using var application = await factory.CreateAsync(cancellationToken: ct);
 
         var exposure = application.Services.GetRequiredService<McpHostExposureState>();
-        exposure.HttpEndpointsMapped.Should().BeTrue();
+        exposure.HttpEndpointsMapped.Should().BeFalse();
         exposure.GetRequiredSnapshot().HasExposedHttpServers.Should().BeFalse();
         using var http = McpTestApplicationFactory.CreateHttpClient(application);
         using var response = await McpTestApplicationFactory.InitializeAsync(http, ProviderCountSkill.NAME, ct);
@@ -110,6 +115,54 @@ public sealed class McpHttpAuthorizationTests
         using var http = McpTestApplicationFactory.CreateHttpClient(application);
         using var response = await McpTestApplicationFactory.InitializeAsync(http, "first", ct);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task PublishedFacade_ShouldResolveTheTransportCallerAndNewScopeOnEveryCall()
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        var factory = new McpTestApplicationFactory(files, managed: false,
+            configureMcp: mcp => mcp.Publish("probe", tools => tools.IncludeFrameworkTools(McpPermissions.Group)),
+            configureHost: builder =>
+            {
+                ConfigureAuthorization(builder, fallback: false);
+                builder.Services.AddScoped<ScopeProbe>();
+            },
+            management: auth => auth.For(McpPermissions.Manage).RequirePolicy(POLICY),
+            authorize: auth => auth.For(McpPermissions.Invoke).RequireAuthenticated());
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        using var http = McpTestApplicationFactory.CreateHttpClient(application);
+        http.DefaultRequestHeaders.Add(USER_HEADER, "ordinary");
+        await using var transport = McpTestApplicationFactory.CreateTransport(http, "probe");
+        await using var client = await McpClient.CreateAsync(transport, cancellationToken: ct);
+
+        async Task<string> ReadAsync()
+        {
+            var response = await client.CallToolAsync("probe_read", cancellationToken: ct);
+            return response.Content.OfType<TextContentBlock>().Single().Text;
+        }
+
+        (await client.ListToolsAsync(cancellationToken: ct)).Should().BeEmpty();
+        (await ReadAsync()).Should().Contain("denied");
+
+        http.DefaultRequestHeaders.Remove(USER_HEADER);
+        http.DefaultRequestHeaders.Add(USER_HEADER, "allowed");
+        (await client.ListToolsAsync(cancellationToken: ct)).Should().ContainSingle(tool => tool.Name == "probe_read");
+        var first = await ReadAsync();
+        first.Should().Contain("allowed:");
+        (await ReadAsync()).Should().Contain("allowed:").And.NotBe(first);
+    }
+
+    [SkillSource("probe")]
+    private sealed class ScopeProbe(ICallerPrincipalResolver caller, IPermissionAuthorizer authorizer)
+    {
+        private readonly Guid _id = Guid.NewGuid();
+
+        [SkillTool(Permission = McpPermissions.Manage)]
+        public async Task<string> ReadAsync(CancellationToken ct) =>
+            (await authorizer.AuthorizeAsync(McpPermissions.Manage, ct: ct)).IsAllowed
+                ? $"{(await caller.GetPrincipalAsync(ct)).Identity!.Name}:{_id}" : "denied";
     }
 
     private static void ConfigureAuthorization(WebApplicationBuilder builder, bool fallback)

@@ -1,30 +1,10 @@
-using System.Reflection;
-using System.Text.Json;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
 namespace Monica.AI.Skills.Internal;
 
-internal sealed class InlineSkillResource : AgentSkillResource
+internal sealed class InlineSkillResource(AIFunction function) : AgentSkillResource(function.Name, function.Description)
 {
-    private readonly AIFunction _function;
-
-    internal InlineSkillResource(
-        string name,
-        MethodInfo method,
-        object? target,
-        string? description,
-        JsonSerializerOptions? serializerOptions)
-        : base(name, description)
-    {
-        _function = AIFunctionFactory.Create(method, target, new AIFunctionFactoryOptions
-        {
-            Name = name,
-            Description = description,
-            SerializerOptions = serializerOptions
-        });
-    }
-
     /// <inheritdoc />
     public override async Task<object?> ReadAsync(
         IServiceProvider? serviceProvider = null,
@@ -32,7 +12,7 @@ internal sealed class InlineSkillResource : AgentSkillResource
     {
         try
         {
-            return await _function.InvokeAsync(
+            return await function.InvokeAsync(
                 new AIFunctionArguments { Services = serviceProvider },
                 cancellationToken);
         }

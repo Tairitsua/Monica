@@ -9,14 +9,12 @@
 .aiw-skill-inventory .skill-source-column { width: 18%; }
 .aiw-skill-inventory .skill-access-column { width: 24%; }
 .aiw-skill-inventory .skill-count-column { width: 9%; }
-.aiw-skill-inventory .skill-exposure-column { width: 118px; }
 .aiw-skill-inventory .skill-entry-column { width: 144px; }
 .aiw-skill-inventory thead th:is(.is-num, .skill-entry-column) { text-align: end; }
 .aiw-table.aiw-skill-inventory tbody td { vertical-align: middle; }
 .skill-access-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
 .skill-gate-sequence { display: inline-flex; flex: none; align-items: center; gap: 4px; }
 .skill-access-line ::deep .mo-vl-swatch { flex: none; }
-.skill-exposure-unavailable { color: var(--mo-color-text-muted); }
 .skill-entry-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .skill-inspect-link {
     display: inline-flex;

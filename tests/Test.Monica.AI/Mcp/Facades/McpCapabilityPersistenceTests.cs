@@ -17,14 +17,14 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Server;
 using Monica.AI.Abstractions;
-using Monica.AI.AgentCapabilities.Abstractions;
-using Monica.AI.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Abstractions;
+using Monica.Skills.AgentCapabilities.Models;
 using Monica.AI.Chat.Models;
 using Monica.AI.Facades;
-using Monica.AI.Mcp.Abstractions;
-using Monica.AI.Mcp.Facades;
-using Monica.AI.Mcp.Models;
-using Monica.AI.Mcp.Services;
+using Monica.Mcp.Abstractions;
+using Monica.Mcp.Facades;
+using Monica.Mcp.Models;
+using Monica.Mcp.Services;
 using Monica.AI.Models;
 using Monica.AI.Services;
 using Monica.Core.Results;
@@ -67,7 +67,7 @@ public sealed class McpCapabilityPersistenceTests
         var profile = scope.Resolve<McpFacade>();
         var catalog = await profile.GetManagementInfoAsync(ct);
         catalog.Status.Should().Be(mcp ? ResultStatus.Ok : ResultStatus.Unauthorized);
-        if (mcp) catalog.Data!.McpEntries.Single(entry => entry.Name == "private").McpExternalProfile.Should().BeNull();
+        if (mcp) catalog.Data!.McpEntries.OfType<McpCapabilityEntry>().Single(entry => entry.Name == "private").ExternalProfile.Should().BeNull();
         (await profile.SaveExternalProfileAsync(Valid("new"), ct: ct)).Status.Should().Be(ResultStatus.Unauthorized);
         (await scope.Resolve<AIConfigurationFacade>().GetAsync(ct)).Status.Should().Be(inspect);
         (await scope.Resolve<ChatFacade>().CreateSessionAsync(ct: ct)).Status.Should().Be(ResultStatus.Unauthorized);
@@ -117,11 +117,9 @@ public sealed class McpCapabilityPersistenceTests
 
         // Independent capability commands commit without querying broken external discovery.
         (await capabilities.SetEntryEnabledAsync(AgentCapabilityKind.Skill, "skill", false, ct: ct)).Status.Should().Be(ResultStatus.Ok);
-        (await capabilities.SetSkillMcpServerEnabledAsync("skill", true, ct: ct)).Status.Should().Be(ResultStatus.Ok);
         var stateStore = scope.Resolve<IAgentCapabilityStateSource>();
         var state = await stateStore.LoadAsync(ct);
         state.IsEntryEnabled(AgentCapabilityKind.Skill, "skill").Should().BeFalse();
-        state.IsSkillMcpServerEnabled("skill").Should().BeTrue();
 
         var chat = scope.Resolve<AIChatService>();
         await using var session = await chat.CreateSessionAsync("provider", ct: ct);
@@ -213,7 +211,8 @@ public sealed class McpCapabilityPersistenceTests
         var ct = TestContext.Current.CancellationToken;
         var store = Substitute.For<IOptionsEditor<OptionsMcpClients>>();
         var factory = new McpTestApplicationFactory(files, [new DisabledMcpServer()], skills: true,
-            configureMcp: registration => registration.AddMcpClient("code", "Code profile", "https://example.invalid/mcp"));
+            configureMcp: registration => registration.Publish(ProviderCountSkill.NAME, tools => tools.IncludeSkill<ProviderCountSkill>())
+                .AddMcpClient("code", "Code profile", "https://example.invalid/mcp"));
         await using var application = await factory.CreateAsync(seams => seams.With(store), ct);
         await using var scope = application.CreateScope(ct);
 
@@ -239,7 +238,8 @@ public sealed class McpCapabilityPersistenceTests
                 {
                     Name = name, Description = "Conflicting", Endpoint = "http://127.0.0.1:1"
                 })),
-            configureMcp: registration => registration.AddMcpClient("code", "Code profile", "https://example.invalid/mcp"));
+            configureMcp: registration => registration.Publish(ProviderCountSkill.NAME, tools => tools.IncludeSkill<ProviderCountSkill>())
+                .AddMcpClient("code", "Code profile", "https://example.invalid/mcp"));
         await using var application = await factory.CreateAsync(cancellationToken: ct);
         await using var scope = application.CreateScope(ct);
 
@@ -280,7 +280,6 @@ public sealed class McpCapabilityPersistenceTests
 
         (await capabilities.SetEntryEnabledAsync(AgentCapabilityKind.Mcp, "peer", false, ct: ct)).Status.Should().Be(ResultStatus.Ok);
         (await catalog.GetAgentToolsAsync(await stateStore.LoadAsync(ct), ct)).Should().BeEmpty();
-        (await capabilities.SetSkillMcpServerEnabledAsync("skill", true, ct: ct)).Status.Should().Be(ResultStatus.Ok);
         (await capabilities.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false, ct: ct)).Status.Should().Be(ResultStatus.Ok);
         (await capabilities.SetEntryEnabledAsync(AgentCapabilityKind.Mcp, "peer", true, ct: ct)).Status.Should().Be(ResultStatus.Ok);
         (await capabilities.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, true, ct: ct)).Status.Should().Be(ResultStatus.Ok);
@@ -388,7 +387,7 @@ public sealed class McpCapabilityPersistenceTests
         public void Dispose() { }
     }
 
-    private sealed class DisabledMcpServer : global::Monica.AI.Mcp.Abstractions.McpServer<DisabledMcpServer>
+    private sealed class DisabledMcpServer : global::Monica.Mcp.Abstractions.McpServer<DisabledMcpServer>
     {
         public override McpServerDefinition Definition { get; } = new("local", "Protected local definition");
         public override bool IsEnabled => false;

@@ -6,15 +6,15 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Monica.AI.Mcp.Abstractions;
-using Monica.AI.Mcp.Internal;
-using Monica.AI.Mcp.Models;
-using Monica.AI.Mcp.Services;
+using Monica.Mcp.Abstractions;
+using Monica.Mcp.Internal;
+using Monica.Mcp.Models;
+using Monica.Mcp.Services;
 using Monica.Core.Skills.Annotations;
 using Monica.Core.XmlDocumentation.Abstractions;
 using Monica.Core.XmlDocumentation.Models;
 using Monica.Modules;
-using Monica.AI.Services.Support.ModuleCatalog;
+using Monica.Skills.Internal.ModuleCatalog;
 
 namespace Test.Monica.AI.Services;
 
@@ -55,6 +55,7 @@ public sealed class McpSkillPackExporterTests : IDisposable
             .Should().BeEquivalentTo(
             [
                 "SKILL.md",
+                "references/tools.json",
                 "references/tools/echo-message.md",
                 "references/tools/list-things.md",
                 "scripts/mcp-call.sh",
@@ -281,13 +282,19 @@ public sealed class McpSkillPackExporterTests : IDisposable
     {
         var options = Options.Create(new ModuleMcpOption());
         var loggerFactory = NullLoggerFactory.Instance;
+        var provider = new ServiceCollection().AddLogging().AddOptions().BuildServiceProvider();
+        var tools = new global::Monica.Skills.ToolCatalog(provider, new([]), new EmptyLoadedModuleCatalog(),
+            NSubstitute.Substitute.For<global::Monica.Core.Authorization.IPermissionCatalog>(), new NoXmlDocumentation(),
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<IOptionsMonitor<global::Monica.Skills.AgentCapabilities.Models.AgentCapabilityState>>(),
+            NullLogger<global::Monica.Skills.ToolCatalog>.Instance);
         var localCatalog = new LocalMcpServerCatalog(
             servers,
-            [],
+            tools,
             new EmptyLoadedModuleCatalog(),
             new NoXmlDocumentation(),
             options,
-            new ServiceCollection().BuildServiceProvider(),
+            provider,
             NullLogger<LocalMcpServerCatalog>.Instance);
         var exposureState = new McpHostExposureState();
         var profiles = Substitute.For<IOptionsMonitor<OptionsMcpClients>>();

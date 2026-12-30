@@ -1,10 +1,10 @@
 using AwesomeAssertions;
-using Monica.AI.AgentCapabilities.Abstractions;
-using Monica.AI.AgentCapabilities.Models;
+using Monica.Skills.AgentCapabilities.Abstractions;
+using Monica.Skills.AgentCapabilities.Models;
 using Monica.AI.Facades;
-using Monica.AI.Mcp.Facades;
-using Monica.AI.Mcp.Models;
-using Monica.AI.Mcp.Services;
+using Monica.Mcp.Facades;
+using Monica.Mcp.Models;
+using Monica.Mcp.Services;
 using Monica.Core.Results;
 using Test.Monica.AI.Chat.Providers;
 

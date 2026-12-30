@@ -1,4 +1,5 @@
 using Monica.Core.Authorization;
+using Monica.Core.Identity;
 using Monica.Modules;
 using System.Runtime.CompilerServices;
 using Monica.AI.Abstractions;
@@ -23,12 +24,17 @@ public sealed class ChatFacade
 
     private readonly IPermissionAuthorizer authorizer;
 
+    private readonly ICallerPrincipalResolver _caller;
+    private readonly CallerPrincipalScope _principalScope;
+
     internal ChatFacade(
         IPermissionAuthorizer authorizer,
         AIChatService chatService, IAIProviderFactory providerFactory,
-        IChatHistoryPartitionResolver partitionResolver)
+        IChatHistoryPartitionResolver partitionResolver, ICallerPrincipalResolver caller, CallerPrincipalScope principalScope)
     {
         this.authorizer = authorizer;
+        _caller = caller;
+        _principalScope = principalScope;
         _chatService = chatService;
         _providerFactory = providerFactory;
         _partitionResolver = partitionResolver;
@@ -187,13 +193,18 @@ public sealed class ChatFacade
         catch (Exception) { error = "Chat execution failed."; }
         if (error is not null) { yield return Result.Failure<ChatStreamEvent>(error); yield break; }
 
+        var principal = await _caller.GetPrincipalAsync(ct);
         var streamEnumerator = enumerator!;
         await using (streamEnumerator)
         {
             while (true)
             {
                 bool hasNext = false;
-                try { hasNext = await streamEnumerator.MoveNextAsync(); }
+                try
+                {
+                    using var identity = _principalScope.Use(principal);
+                    hasNext = await streamEnumerator.MoveNextAsync();
+                }
                 catch (OperationCanceledException) { yield break; }
                 catch (Exception) { error = "Chat execution failed."; }
                 if (error is not null) { yield return Result.Failure<ChatStreamEvent>(error); yield break; }

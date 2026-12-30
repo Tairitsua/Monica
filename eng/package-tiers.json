@@ -87,8 +87,10 @@
         "Monica.DataChannel.UI",
         "Monica.DevOps",
         "Monica.DevOps.UI",
+        "Monica.Mcp",
         "Monica.Profiling",
-        "Monica.Profiling.UI"
+        "Monica.Profiling.UI",
+        "Monica.Skills"
       ]
     }
   ],

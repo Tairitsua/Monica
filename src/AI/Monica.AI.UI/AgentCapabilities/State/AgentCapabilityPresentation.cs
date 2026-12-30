@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Localization;
-using Monica.AI.AgentCapabilities.Models;
-using Monica.AI.Mcp.Models;
+using Monica.Skills.AgentCapabilities.Models;
+using Monica.Mcp.Models;
 using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.AI.UI.AgentCapabilities.State;
@@ -12,19 +12,14 @@ internal static class AgentCapabilityPresentation
     internal static bool IsSkillImplementationReady(AgentCapabilityEntryInfo entry) => entry.IsBuiltInEnabled
         && entry.DisabledReason is null or SkillCapabilityMessageCode.DisabledReason.CatalogDisabled or SkillCapabilityMessageCode.DisabledReason.EntryDisabled;
 
-    internal static string DirectionKey(AgentCapabilityEntryInfo entry) => entry.McpSourceKind switch
+    internal static string DirectionKey(AgentCapabilityEntryInfo entry) => (entry as McpCapabilityEntry)?.Origin switch
     {
         McpCatalogSourceKind.ExternalClient => "Workspace:McpInbound",
         McpCatalogSourceKind.LocalServer when IsReady(entry) => "Workspace:McpDual",
         _ => "Workspace:McpOutbound"
     };
 
-    internal static bool IsHostServed(AgentCapabilityEntryInfo entry) => entry.McpHostExposureActive == true;
-
-    internal static bool IsExposurePending(AgentCapabilityEntryInfo skill, IReadOnlyList<AgentCapabilityEntryInfo> mcp) =>
-        skill.McpServerExposureRequiresRestart && mcp.Any(entry => entry.McpSourceKind == McpCatalogSourceKind.SkillServer
-            && string.Equals(entry.Name, skill.SkillMcpServerName, StringComparison.OrdinalIgnoreCase)
-            && entry.McpHostExposureActive is { } exposure && exposure != skill.IsMcpServerExposureEnabled);
+    internal static bool IsHostServed(AgentCapabilityEntryInfo entry) => (entry as McpCapabilityEntry)?.HostExposureActive == true;
 
     internal static string Standing(AgentCapabilityEntryInfo skill) => IsReady(skill) ? "available"
         : !skill.IsCatalogEnabled || !skill.IsEntryEnabled ? "disabled" : "blocked";
@@ -36,14 +31,13 @@ internal static class AgentCapabilityPresentation
 
     internal static string StatusKey(AgentCapabilityEntryInfo entry) => !string.IsNullOrWhiteSpace(entry.DiscoveryError) ? "Capabilities:Administration:DiscoveryFailed"
         : IsReady(entry) ? entry.Kind == AgentCapabilityKind.Mcp ? "Workspace:AgentReady" : "Capabilities:Administration:Available"
-        : IsHostServed(entry) && entry.McpSourceKind == McpCatalogSourceKind.SkillServer ? "Workspace:ServedViaSkills"
         : IsHostServed(entry) ? "Workspace:HostServedOnly" : entry.Kind == AgentCapabilityKind.Mcp && (!entry.IsCatalogEnabled || !entry.IsEntryEnabled) ? "Workspace:Paused"
         : entry.Kind == AgentCapabilityKind.Skill && Standing(entry) == "blocked" ? "Workspace:PrerequisiteBlocked" : "Capabilities:Status:Disabled";
 
-    internal static string SourceKey(AgentCapabilityEntryInfo entry) => entry.McpSourceKind switch
+    internal static string SourceKey(AgentCapabilityEntryInfo entry) => (entry as McpCapabilityEntry)?.Origin switch
     {
         McpCatalogSourceKind.LocalServer => "Capabilities:Mcp:Source:LocalServer",
-        McpCatalogSourceKind.SkillServer => "Capabilities:Mcp:Source:SkillServer",
+        McpCatalogSourceKind.Publication => "Capabilities:Mcp:Source:Publication",
         McpCatalogSourceKind.ExternalClient => "Capabilities:Mcp:Source:ExternalClient",
         _ => entry.SourceKind == AgentCapabilitySourceKind.ExternalFile ? "Capabilities:Skill:External" : "Capabilities:Administration:CodeDefined"
     };
@@ -59,8 +53,6 @@ internal static class AgentCapabilityPresentation
             SkillCapabilityMessageCode.DisabledReason.ReadOnlyFileAccessNoRoots => "Capabilities:Skill:DisabledReason:ReadOnlyFileAccessNoRoots",
             SkillCapabilityMessageCode.DisabledReason.CatalogDisabled => "Capabilities:Skill:DisabledReason:CatalogDisabled",
             SkillCapabilityMessageCode.DisabledReason.EntryDisabled => "Capabilities:Skill:DisabledReason:EntryDisabled",
-            McpCapabilityMessageCode.DisabledReason.SkillMcpExposureDisabled => "Capabilities:Mcp:DisabledReason:SkillMcpExposureDisabled",
-            McpCapabilityMessageCode.DisabledReason.SkillServerNotAgentTool => "Capabilities:Mcp:DisabledReason:SkillServerNotAgentTool",
             McpCapabilityMessageCode.DisabledReason.NotAgentTool => "Capabilities:Mcp:DisabledReason:NotAgentTool",
             McpCapabilityMessageCode.DisabledReason.CatalogDisabled => "Capabilities:Mcp:DisabledReason:CatalogDisabled",
             McpCapabilityMessageCode.DisabledReason.EntryDisabled => "Capabilities:Mcp:DisabledReason:EntryDisabled",
@@ -81,7 +73,7 @@ internal static class AgentCapabilityPresentation
 
     internal static string Sanitize(AgentCapabilityEntryInfo entry, string diagnostic)
     {
-        foreach (var value in (entry.McpExternalProfile?.Headers.Values.AsEnumerable() ?? []).Where(value => !string.IsNullOrEmpty(value)).OrderByDescending(value => value.Length))
+        foreach (var value in ((entry as McpCapabilityEntry)?.ExternalProfile?.Headers.Values.AsEnumerable() ?? []).Where(value => !string.IsNullOrEmpty(value)).OrderByDescending(value => value.Length))
             diagnostic = diagnostic.Replace(value, "[redacted]", StringComparison.Ordinal);
         return diagnostic;
     }

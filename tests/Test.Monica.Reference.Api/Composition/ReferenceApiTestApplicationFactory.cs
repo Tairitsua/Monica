@@ -31,6 +31,7 @@ namespace Test.Monica.Reference.Api.Composition;
 
 internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplicationFactory<OptionsReferenceUI>, IDisposable
 {
+    internal bool PublishTools { get; init; }
     internal string? SplitAppId { get; init; }
     internal TestServer? Peer { get; init; }
     internal bool AdmitPeer { get; init; }
@@ -70,7 +71,24 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
-            builder.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
+        if (PublishTools)
+        {
+            builder.AddMcp()
+                .Publish("orders", tools =>
+                {
+                    tools.IncludePublicOperations("reference");
+                    tools.IncludeFrameworkTools();
+                    tools.Exclude(global::Monica.Core.Authorization.Models.PermissionTraits.Sensitive);
+                })
+                .Publish("reports", tools =>
+                {
+                    tools.IncludePublicOperations("reference", op => op.Intent == global::Monica.Core.Execution.OperationIntent.Query);
+                    tools.Exclude("Ordering.Query.GetOrders");
+                });
+            builder.AddAuthorization(auth => auth.For(McpPermissions.Invoke, McpPermissions.Manage,
+                JobSchedulerPermissions.View).AllowAnonymous());
+        }
+        builder.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
         builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
         builder.AddAuthorization(auth => auth.For(BuildingBlocksPermissions.View).AllowAnonymous());
         builder.ConfigureReferenceApplication(MonicaConfigurationInputPlan.Create(inputs =>
@@ -107,6 +125,10 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
         if (UseServiceCredential) services.AddSingleton<IOutboundCredentialProvider, TestServiceCredential>();
         services.RemoveAll<IHttpClientFactory>();
         services.AddHttpClient();
+        if (PublishTools)
+            services.AddHttpClient("reference", client => client.BaseAddress = new Uri("http://reference.test/"))
+                .ConfigurePrimaryHttpMessageHandler(sp =>
+                    ((TestServer)sp.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>()).CreateHandler());
         if (Peer is not null) services.UseTestDatabase<BacklogContext>();
         if (AdmitPeer)
         {

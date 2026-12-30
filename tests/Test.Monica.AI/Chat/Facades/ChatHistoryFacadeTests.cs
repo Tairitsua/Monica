@@ -2,7 +2,7 @@ using Monica.Testing.Authorization;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
 using Monica.AI.Abstractions;
-using Monica.AI.AgentCapabilities.Abstractions;
+using Monica.Skills.AgentCapabilities.Abstractions;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.Chat.Facades;
 using Monica.AI.Chat.Models;
