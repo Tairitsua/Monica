@@ -191,25 +191,49 @@
 
     private RenderFragment Overview(BuildingBlockDetail detail) => @<text>
         @{
-            var block = detail.Summary;
+            var block = View.ByKey[detail.Summary.Key];
             var structure = block.Structure;
             var runtime = block.Runtime;
-            var routingLink = RoutingLink(runtime);
+            var route = DescribeRouting(runtime);
         }
         <p class="bb-sheet-desc @(block.Description is null ? "is-empty" : null)">@(block.Description ?? T("noDescription"))</p>
-        @if (runtime is { Status: BuildingBlockRuntimeStatus.Unhealthy or BuildingBlockRuntimeStatus.Degraded or BuildingBlockRuntimeStatus.Inactive })
+        @if (runtime is { Status: BuildingBlockRuntimeStatus.Unhealthy or BuildingBlockRuntimeStatus.Degraded })
         {
-            var inactive = runtime.Status == BuildingBlockRuntimeStatus.Inactive;
-            var tone = inactive && (runtime.RequiredRole is not null || !runtime.IsLocallyAvailable)
-                ? MoVisualRole.Info : Enum.Parse<MoVisualRole>(RuntimeRole(runtime.Status), true);
-            <MoSemanticCallout Severity="@tone" Icon="@(inactive ? MoIcons.Server : null)" Title="@RuntimeCalloutTitle(runtime)" Class="bb-dossier-posture">
+            var tone = runtime.Status == BuildingBlockRuntimeStatus.Unhealthy ? MoVisualRole.Error : MoVisualRole.Warning;
+            <MoSemanticCallout Severity="@tone" Title="@T("resourceReport", L[$"Workbench:structure:runtimeLabels:{runtime.Status}"].Value)" Class="bb-dossier-posture">
                 @if (runtime.FaultSummary is { } summary) { <p>@summary</p> }
-                <div class="bb-callout-actions bb-inline-chips">
-                    @if (RoleLink(runtime) is { } roleLink)
-                    { <a class="btn btn-outline btn-sm" href="@roleLink"><MoIcon Icon="@MoIcons.ShieldCheck" Size="13px" />@L["Workbench:structure:inspectRoleHealth"]</a> }
-                    @if (inactive && routingLink is not null)
-                    { <a class="btn btn-ghost btn-sm" href="@routingLink"><MoIcon Icon="@MoIcons.Network" Size="13px" />@L["Workbench:structure:openServiceDeps"]</a> }
-                </div>
+            </MoSemanticCallout>
+        }
+        @if (runtime?.EffectiveRoleId is { } owner)
+        {
+            var report = View.Role(owner);
+            var tone = report?.Status switch
+            {
+                RoleHealthStatus.Unhealthy => MoVisualRole.Error,
+                RoleHealthStatus.Degraded => MoVisualRole.Warning,
+                _ => MoVisualRole.Info
+            };
+            var placementUrl = View.PlacementUrl(owner);
+            var routingLink = View.DependenciesUrl(owner);
+            <MoSemanticCallout Severity="@tone" Icon="@MoIcons.Layers" Class="bb-dossier-posture"
+                               Title="@(report is null ? T("missingRoleReport", owner) : L.RoleReport(report))">
+                @if (report is { IsActiveOnCurrentHost: true })
+                {
+                    <p>@L["Workbench:structure:observedCoverage", report.ObservedCount, report.ResourceCount]</p>
+                }
+                else if (report is { IsActiveOnCurrentHost: false })
+                {
+                    <p>@T("inactivePlacement", report.AssignedAppId)</p>
+                }
+                @if (placementUrl is not null || routingLink is not null)
+                {
+                    <div class="bb-callout-actions bb-inline-chips">
+                        @if (placementUrl is not null)
+                        { <a class="btn btn-outline btn-sm" href="@placementUrl"><MoIcon Icon="@MoIcons.Layers" Size="13px" />@L["Workbench:structure:inspectPlacement"]</a> }
+                        @if (routingLink is not null)
+                        { <a class="btn btn-ghost btn-sm" href="@routingLink"><MoIcon Icon="@MoIcons.Network" Size="13px" />@L["Workbench:structure:openServiceDeps"]</a> }
+                    </div>
+                }
             </MoSemanticCallout>
         }
         @if (structure is not null)
@@ -228,21 +252,16 @@
                         @if (runtime.AssignedAppId is { } app) { <div><dt>@T("kAssignedHost")</dt><dd><code>@app</code></dd></div> }
                     }
                     @if (runtime?.RequiredRole is { } required)
-                    { <div><dt>@T("kActiveOwner")</dt><dd><code>@($"[ActiveOwner(\"{required}\")]")</code></dd></div> }
-                    @if (runtime is { RequiredRole: not null } or { IsLocallyAvailable: false })
+                    { <div><dt>@T("kActiveOwner")</dt><dd><code>@required</code></dd></div> }
+                    @if (route is { } routing)
                     {
-                        var routing = DescribeRouting(runtime);
                         <div><dt>@T("kInvocationMode")</dt><dd>
                             <span class="mo-vl-capsule mo-vl-role--@routing.Role"><MoIcon Icon="@MoIcons.Route" Size="13px" />@routing.Label</span>
-                            @if (routingLink is not null)
-                            { <a class="bb-inline-link" href="@routingLink">@L["Workbench:structure:openServiceDeps"]</a> }
                         </dd></div>
                     }
                 </dl>
-                @if (runtime is { RequiredRole: not null } or { IsLocallyAvailable: false })
-                {
-                    <p class="bb-sheet-hint">@DescribeRouting(runtime).Note</p>
-                }
+                @if (route is { } call)
+                { <p class="bb-sheet-hint">@call.Note</p> }
                 @if (structure.Tier == BuildingBlockStructuralTier.DomainCore)
                 {
                     <p class="bb-sheet-hint">@(runtime?.EffectiveRoleId is { } background
@@ -344,30 +363,19 @@
     private RenderFragment Facet(string dimension, string value, string text) => @<a class="bb-inline-link"
         href="@View.Link(WorkbenchRoutes.BuildingBlockCatalog, (dimension, value), ("inspect", null), ("tab", null), ("page", null))">@text</a>;
 
-    private string RuntimeCalloutTitle(BuildingBlockRuntimePosture runtime)
+    private (string Role, string Label, string Note)? DescribeRouting(BuildingBlockRuntimePosture? runtime)
     {
-        var status = L[$"Workbench:structure:runtimeLabels:{runtime.Status}"].Value;
-        if (runtime.Status == BuildingBlockRuntimeStatus.Inactive)
-            return runtime.AssignedAppId is { } app ? $"{status} · {app}" : status;
-
-        if (runtime.EffectiveRoleId is { } role) status += $" · {role}";
-        return status;
-    }
-
-    private (string Role, string Label, string Note) DescribeRouting(BuildingBlockRuntimePosture runtime)
-    {
-        var app = runtime.AssignedAppId ?? L["Workbench:none"].Value;
-        if (runtime.RequiredRole is { } role)
+        var app = runtime?.AssignedAppId ?? L["Workbench:none"].Value;
+        return View.Route(runtime) switch
         {
-            if (runtime.Status == BuildingBlockRuntimeStatus.Inactive)
-                return ("primary", L["Workbench:structure:routing:remoteActiveOwnerShort", app], T("remoteRoleNote", role, app));
-
-            var status = L[$"Workbench:structure:runtimeShort:{runtime.Status}"].Value;
-            return (RuntimeRole(runtime.Status), L["Workbench:structure:routing:localActiveOwnerShort", status],
-                T("localRoleNote", role, status));
-        }
-
-        return ("third", L["Workbench:structure:routing:remoteArtifactShort", app], T("remoteArtifactNote", app));
+            BuildingBlockInvocationRoute.RemoteActiveOwner => ("primary", L["Workbench:structure:routing:remoteActiveOwnerShort", app],
+                T("remoteRoleNote", runtime!.RequiredRole!, app)),
+            BuildingBlockInvocationRoute.LocalActiveOwner => ("info", L["Workbench:structure:routing:localActiveOwnerShort"],
+                T("localRoleNote", runtime!.RequiredRole!)),
+            BuildingBlockInvocationRoute.RemoteArtifact => ("third", L["Workbench:structure:routing:remoteArtifactShort", app],
+                T("remoteArtifactNote", app)),
+            _ => null
+        };
     }
 
     private RenderFragment Relations(BuildingBlockSummary subject, IReadOnlyList<BuildingBlockReference> relationships, bool outbound) => @<section class="bb-sheet-sec">

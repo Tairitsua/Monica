@@ -92,6 +92,7 @@ public sealed class ModuleHealthCheck : MonicaModule<ModuleHealthCheckOption>, I
                 tags: [HealthCheckTags.Live, HealthCheckTags.Ready, HealthCheckTags.Monica]);
 
         context.Services.TryAddSingleton<ReadinessProbeState>();
+        context.Services.TryAddSingleton<IReadinessProbeSource>(provider => provider.GetRequiredService<ReadinessProbeState>());
         context.Services.TryAddScoped<RoleHealthFacade>(provider => new RoleHealthFacade(
             provider.GetRequiredService<IPermissionAuthorizer>(),
             provider.GetRequiredService<MonicaApplication>(), provider.GetService<IRoleHealthStateProvider>(),
@@ -117,6 +118,7 @@ public sealed class ModuleHealthCheck : MonicaModule<ModuleHealthCheckOption>, I
         {
             if (Option.EnableReadinessEndpoint)
             {
+                endpoints.ServiceProvider.GetRequiredService<ReadinessProbeState>().IsMapped = true;
                 endpoints.MapHealthChecks(
                         Option.ReadinessPath,
                         CreateEndpointOptions(HealthCheckTags.Ready))
@@ -156,7 +158,7 @@ public sealed class ModuleHealthCheck : MonicaModule<ModuleHealthCheckOption>, I
     private static Task WriteProbeResponseAsync(HttpContext context, HealthReport report, string tag)
     {
         if (tag == HealthCheckTags.Ready)
-            context.RequestServices.GetRequiredService<ReadinessProbeState>().Record(report);
+            context.RequestServices.GetRequiredService<ReadinessProbeState>().Record(report, context.Response.StatusCode);
         context.Response.ContentType = "text/plain; charset=utf-8";
         return context.Response.WriteAsync(report.Status.ToString(), context.RequestAborted);
     }

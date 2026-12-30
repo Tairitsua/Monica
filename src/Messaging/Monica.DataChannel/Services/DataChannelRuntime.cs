@@ -417,7 +417,11 @@ internal sealed class DataChannelRuntime : IDataChannelManager, IDataChannelLife
                 return new RuntimeResource(pipe.Id, pipe.InstanceId, pipe.Id, owner.Registration.ImplementationType,
                     pipe.GroupId, owner.RoleId, status, health, pipe.RegisteredAt,
                     state.UpdatedAt > owner.UpdatedAt ? state.UpdatedAt : owner.UpdatedAt, state.Error,
-                    LastProgressAt: latest, Completed: inbound.Completed + outbound.Completed) { Kind = "DataChannel" };
+                    LastProgressAt: latest, Completed: inbound.Completed + outbound.Completed) {
+                    Kind = "DataChannel",
+                    Inbound = inbound.ToRuntime(),
+                    Outbound = outbound.ToRuntime()
+                };
             }).ToArray();
         }
     }

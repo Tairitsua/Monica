@@ -1,5 +1,7 @@
 using Monica.Core;
 using Monica.Core.ApplicationRoles;
+using Monica.Core.Authorization;
+using Monica.ServiceDiscovery.Services.Support;
 using Monica.Core.Domains.Abstractions;
 using Monica.ApplicationModel.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,7 +56,9 @@ public sealed class ServiceDiscoveryQueryService(IServiceProvider serviceProvide
     }
 
     /// <summary>Reads static API usage evidence without requiring online instances or inspecting current traffic.</summary>
-    public ApplicationTopologySnapshot GetApplicationTopology()
+    public ApplicationTopologySnapshot GetApplicationTopology() => GetApplicationTopology(includeHealth: false);
+
+    internal ApplicationTopologySnapshot GetApplicationTopology(bool includeHealth)
     {
         var model = serviceProvider.GetService<IApplicationModel>();
         if (model is null) return new(false, []);
@@ -80,7 +84,7 @@ public sealed class ServiceDiscoveryQueryService(IServiceProvider serviceProvide
         {
             Deployment = model.Deployment,
             Roles = model.Roles,
-            LocalRoleHealth = serviceProvider.GetService<IRoleHealthStateProvider>()?.GetSnapshot()
+            LocalRoleHealth = includeHealth ? serviceProvider.GetService<IRoleHealthStateProvider>()?.GetSnapshot() : null
         };
     }
 
@@ -124,7 +128,7 @@ public sealed class ServiceDiscoveryQueryService(IServiceProvider serviceProvide
         var lease = await GetStateManager().GetLeaderStateAsync(cancellationToken);
         return new CurrentInstanceSnapshot
         {
-            CurrentInstance = ServiceDiscoverySnapshot.Copy(clientInfo.GetServiceStatus(isHeartbeatInfo: false)),
+            CurrentInstance = await LocalAsync(clientInfo, isHeartbeatInfo: false, cancellationToken),
             IsLeaderElectionEnabled = serviceProvider.GetRequiredService<IOptions<ModuleServiceDiscoveryOption>>().Value.Role
                 is ServiceDiscoveryRole.Registry or ServiceDiscoveryRole.Standalone,
             CurrentLeaderStatus = leaderService.CurrentStatus,
@@ -157,7 +161,6 @@ public sealed class ServiceDiscoveryQueryService(IServiceProvider serviceProvide
     public async Task<RegistryServiceStatusResponse> GetRegistryServiceStatusAsync()
     {
         var leaderService = GetLeaderService();
-        var currentInstance = GetClientInfo().GetServiceStatus();
         var registeredInstances = await GetRegisteredInstancesAsync();
         var leaderState = await GetStateManager().GetLeaderStateAsync();
 
@@ -165,7 +168,7 @@ public sealed class ServiceDiscoveryQueryService(IServiceProvider serviceProvide
         {
             CurrentInstance = new RegistryCurrentInstanceStatus
             {
-                InstanceInfo = currentInstance,
+                InstanceInfo = await LocalAsync(GetClientInfo(), isHeartbeatInfo: true, CancellationToken.None),
                 IsLeader = leaderService.IsLeader,
                 LeaderStatus = leaderService.CurrentStatus.ToString(),
                 LeaderBecomeTime = leaderService.LeaderBecomeTime
@@ -199,9 +202,33 @@ public sealed class ServiceDiscoveryQueryService(IServiceProvider serviceProvide
         await GetStateManager().ForceDeleteLeaderKeyAsync(appId);
     }
 
-    public Task<List<InstanceState>> GetRegisteredInstancesAsync(CancellationToken cancellationToken = default)
+    internal async Task<bool> CanViewHealthAsync(CancellationToken token) =>
+        serviceProvider.GetService<IPermissionCatalog>()?.TryGet(HealthCheckPermissions.View, out _) == true &&
+        (await serviceProvider.GetRequiredService<IPermissionAuthorizer>().AuthorizeAsync(HealthCheckPermissions.View, ct: token)).IsAllowed;
+
+    private async Task<InstanceState> LocalAsync(IServiceDiscoveryClientInfo client, bool isHeartbeatInfo, CancellationToken token)
     {
-        return GetStateManager().GetAllInstancesAsync(cancellationToken);
+        var local = ServiceDiscoverySnapshot.Copy(client.GetServiceStatus(isHeartbeatInfo));
+        serviceProvider.GetService<ReplicaRun>()?.Stamp(local);
+        if (!await CanViewHealthAsync(token)) HideHealth(local);
+        return local;
+    }
+
+    private static void HideHealth(InstanceState instance)
+    {
+        if (instance.Diagnostics is { } diagnostics) instance.Diagnostics = diagnostics with { RoleHealth = null };
+    }
+
+    public async Task<List<InstanceState>> GetRegisteredInstancesAsync(CancellationToken cancellationToken = default)
+    {
+        var rows = await GetStateManager().GetAllInstancesAsync(cancellationToken);
+        if (!rows.Any(row => row.Diagnostics?.RoleHealth is not null) || await CanViewHealthAsync(cancellationToken))
+            return rows;
+
+        // Memory stores can return the same object that other readers observe.
+        var detached = rows.Select(ServiceDiscoverySnapshot.Copy).ToList();
+        foreach (var instance in detached) HideHealth(instance);
+        return detached;
     }
 
     private async Task<List<RegisteredServiceStatus>> GetDomainRelatedServicesAsync(string domainName, IReadOnlyList<DomainDependencyInfo> dependencies)

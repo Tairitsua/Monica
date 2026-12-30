@@ -113,7 +113,7 @@ public abstract class DiscoveryComponent : ComponentBase
 
     private protected static string Latency(double? ms) => ms?.ToString("F1", CultureInfo.CurrentCulture) ?? "\u2014";
 
-    private protected static string RiskRole(string risk) => risk is "target-offline" or "target-faulted" ? "error" : "warning";
+    private protected static string RiskRole(string risk) => risk == "target-offline" ? "error" : "warning";
     private protected static string CoverageRole(string coverage) => coverage switch
     {
         "single" => "success", "shared" => "third", "unhosted" => "error", _ => "warning"

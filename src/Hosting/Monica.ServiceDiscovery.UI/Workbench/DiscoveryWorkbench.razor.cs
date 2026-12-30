@@ -71,6 +71,20 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
     internal bool Autonomous { get; private set; }
     internal bool CanRevoke { get; private set; }
     internal bool CanOpenRoleHealth { get; private set; }
+    internal string? SelectedApp => Param("app") is { Length: > 0 } explicitApp ? explicitApp
+        : Evidence?.RoleById.GetValueOrDefault(Param("role") ?? "")?.App
+          ?? Evidence?.Services.FirstOrDefault(row => !row.Offline)?.Id ?? Evidence?.Services.FirstOrDefault()?.Id;
+    internal bool CanViewHealth { get; private set; }
+    internal bool CanOpenReplicas { get; private set; }
+    internal ReplicaDiagnosticsFacade? Replicas { get; private set; }
+
+    internal string ReplicaLink(string appId, string? role = null, string? run = null) =>
+        View == "Registry"
+            ? Here(("view", "replicas"), ("app", appId), ("lens", role is null ? null : "role"), ("role", role),
+                ("run", run), ("resource", null), ("history", null), ("overlay", null), ("span", null), ("state", null),
+                ("find", null), ("tab", null), ("inspect", null), ("instance", null))
+            : Link(WorkbenchRoutes.Discovery, ("view", "replicas"), ("app", appId),
+                ("lens", role is null ? null : "role"), ("role", role), ("run", run));
     internal string? Param(string name) => QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query).GetValueOrDefault(name).FirstOrDefault();
     internal static string Bool(bool value) => value ? "true" : "false";
 
@@ -90,7 +104,8 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
         _locations.NavigateTo(Here(parameters), replace);
     }
 
-    internal void OpenService(string appId) => SetQuery(false, ("inspect", appId), ("tab", null));
+    internal void OpenService(string appId, string? instance = null) =>
+        SetQuery(false, ("inspect", appId), ("instance", instance), ("tab", null), ("run", null));
 
     protected override async Task OnInitializedAsync()
     {
@@ -99,6 +114,10 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
         if (Membership is not null)
         {
             Settings = Services.GetRequiredService<IOptions<ModuleServiceDiscoveryOption>>().Value;
+            Replicas = Services.GetService<ReplicaDiagnosticsFacade>();
+            CanOpenReplicas = Replicas is not null && await Replicas.CanReadAsync(_lifetime.Token);
+            CanViewHealth = await Services.GetRequiredService<ServiceDiscoveryFacade>().CanViewHealthAsync(_lifetime.Token);
+            if (_disposed) return;
             UiSettings = Services.GetRequiredService<IOptions<ModuleServiceDiscoveryUIOption>>().Value;
             CanRevoke = Services.GetKeyedService<Monica.Locker.Leases.IExclusiveLeaseStore>(nameof(ModuleServiceDiscovery))
                 is Monica.Locker.Leases.ILeaseAdministration;

@@ -220,8 +220,8 @@
         new("primary", T("depFactRemote"), Count(RemoteCalls), T("depFactRemoteSub", _pairs.Count(pair => pair.Remote))),
         new("info", T("depFactActiveOwner"), Count(_pairs.Sum(pair => pair.Calls.Count(call => call.Definition.RequiredRole is not null))), T("depFactActiveOwnerSub", _pairs.Count(pair => Matches(pair, "active-owner")))),
         new("neutral", T("depFactLocalOrdinary"), Count(_pairs.Count(pair => Matches(pair, "local"))), T("depFactLocalOrdinarySub")),
-        new(_pairs.Any(pair => pair.Severity > 0) ? "error" : "success", T("depFactRisk"), Count(_pairs.Count(pair => pair.Severity > 0)), T("depFactRiskSub",
-            _pairs.Count(pair => pair.Calls.Any(call => call.Risk == "target-faulted")),
+        new(_pairs.Any(pair => pair.Severity == 2) ? "error" : _pairs.Any(pair => pair.Severity == 1) ? "warning" : "success",
+            T("depFactRisk"), Count(_pairs.Count(pair => pair.Severity > 0)), T("depFactRiskSub",
             _pairs.Count(pair => pair.Calls.Any(call => call.Risk == "target-offline")),
             _pairs.Count(pair => pair.Calls.Any(call => call.Risk == "unlisted"))))
     ];
@@ -286,15 +286,14 @@
         var outbound = pairs.Where(pair => pair.Source == id).Sum(pair => pair.Calls.Count);
         var named = domain?.Catalog?.DisplayName ?? domain?.Id ?? id;
         var catalogued = domain?.Catalog is not null;
-        var unhosted = role is not null ? role.Service?.Offline != false : domain?.Hosts.Count == 0;
-        var faulted = role?.Status == RoleHealthStatus.Unhealthy || !Roles && domain?.Roles.Any(item => item.Status == RoleHealthStatus.Unhealthy) == true;
-        var nodeRole = !catalogued ? "warning" : faulted || unhosted ? "error" :
-            role is not null ? HealthRole(role.Status) : domain?.Hosts.Count > 1 ? "third" : "success";
+        var unhosted = catalogued && (role is not null ? role.Service?.Offline != false : !Roles && domain?.Hosts.Count == 0);
+        var nodeRole = !catalogued ? "warning" : unhosted ? "error" : role is not null ? "primary"
+            : Roles ? "info" : domain?.Hosts.Count > 1 ? "third" : "success";
+        var badge = !catalogued ? "?" : role is not null ? T("depNodeInstanceBadge", role.Replicas.Count)
+            : Roles ? T("depDomainCoreCaller") : T("depNodeSvcBadge", domain?.Hosts.Count ?? 0);
         return new(id, role is null ? named : $"{named} · {role.App ?? "—"}",
             role?.App ?? (!catalogued ? T("domUnlistedBadge") : Roles ? T("depDomainCoreCaller") : named != id ? named : T("depCatalogNodeTag")),
-            catalogued, unhosted, faulted, !catalogued ? "?" : faulted ? T("roleHealthShort:Unhealthy") :
-            role is not null ? T("roleHealthShort:" + (role.Status?.ToString() ?? "Unknown")) : T("depNodeSvcBadge", domain?.Hosts.Count ?? 0),
-            inbound, outbound, inbound + outbound, nodeRole);
+            catalogued, unhosted, badge, inbound, outbound, inbound + outbound, nodeRole);
     }
 
     private static CallRow Dominant(CallPair pair) => pair.Calls.OrderByDescending(call => call.Severity)
@@ -337,10 +336,11 @@
             var dominant = Dominant(pair);
             var unlisted = dominant.Risk == "unlisted";
             var constrained = pair.Calls.Count(call => call.Definition.RequiredRole is not null);
-            var targetLabel = T(Roles ? "depOpenRoleInAtlas" : "depOpenDomain");
-            var targetHref = Roles
+            var placedRole = Roles && Evidence.RoleById.ContainsKey(pair.Target);
+            var targetLabel = T(placedRole ? "depOpenRoleInAtlas" : "depOpenDomain");
+            var targetHref = placedRole
                 ? Workbench.Link(WorkbenchRoutes.Discovery, ("view", "atlas"), ("role", pair.Target))
-                : Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", pair.Target));
+                : Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", dominant.TargetDomain));
         }
         <div class="sv-dock-card-head">
             <button type="button" class="sv-dock-card-btn" aria-expanded="@DiscoveryWorkbench.Bool(expanded)" data-mo-query-key="pair" value="@pair.Key" data-mo-toggle>
@@ -368,7 +368,13 @@
                         <li class="sv-dock-ev">
                             <div class="sv-dock-ev-top mono"><span class="sv-dock-ev-op">@call.Definition.Operation</span>@CompactRoute(call)</div>
                             <div class="sv-dock-ev-contract mono">
-                                <span class="sv-dock-ev-roles"><span>@(call.SourceRole ?? call.SourceDomain)</span><span aria-hidden="true">→</span><b>@call.TargetRole</b></span>
+                                <span class="sv-dock-ev-roles"><span>@(call.SourceRole ?? call.SourceDomain)</span><span aria-hidden="true">→</span>
+                                    @if (Evidence.RoleById.ContainsKey(call.TargetRole))
+                                    {
+                                        <a href="@Workbench.Link(WorkbenchRoutes.Discovery, ("view", "atlas"), ("role", call.TargetRole))" title="@T("depOpenRoleInAtlas")">@call.TargetRole</a>
+                                    }
+                                    else { <b>@call.TargetRole</b> }
+                                </span>
                                 @if (call.Definition.RequiredRole is { } required) { <span class="sv-active-owner-tag">@T("activeOwnerRole", required)</span> }
                                 else { <span class="sv-ord-tag">@T(call.Route == "remote-artifact" ? "depOmittedArtifactTag" : "localFirstPlacement")</span> }
                             </div>
@@ -378,10 +384,6 @@
                                 </span>
                                 @if (call.Remote) { <span>@T("targetInstanceEvidence", call.TargetInstances)</span> }
                                 @if (call.Route == "local-active-owner") { <span>@T("splitImpact")</span> }
-                                @if (Workbench.CanOpenRoleHealth && call.Risk == "target-faulted" && Evidence.RoleById.GetValueOrDefault(call.TargetRole)?.Local is not null)
-                                {
-                                    <a class="sv-rcall-health-link" href="@Workbench.Link(WorkbenchRoutes.RuntimeRoles, ("role", call.TargetRole))">@T("openLocalRoleHealth")<MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
-                                }
                             </div>
                             <div class="sv-dock-ev-caller mono" title="@call.Definition.SourceType">@call.Definition.SourceType</div>
                         </li>
@@ -420,7 +422,10 @@
             @if (role is not null)
             {
                 <div><strong class="mono">@role.Id</strong><code>@display</code></div>
-                <DiscoveryBadge Role="@HealthRole(role.Status)">@T("roleHealthShort:" + (role.Status?.ToString() ?? "Unavailable"))</DiscoveryBadge>
+                @if (Workbench.CanViewHealth)
+                {
+                    <DiscoveryBadge Role="@HealthRole(role.Status)" Title="@T("roleHealthHeading")">@T("roleHealthShort:" + role.StatusKey)</DiscoveryBadge>
+                }
             }
             else
             {
@@ -433,6 +438,10 @@
             {
                 @Hosts([role.App])
                 <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.Discovery, ("view", "atlas"), ("role", focus))">@T("depOpenRoleInAtlas")</a>
+                @if (Workbench.CanOpenReplicas && Workbench.CanViewHealth && role.Service is { Offline: false } service)
+                {
+                    <a class="btn btn-outline btn-sm" href="@Workbench.ReplicaLink(service.Id, role.Id)">@T("roleAcrossReplicas")</a>
+                }
                 @if (Workbench.CanOpenRoleHealth && role.Local is not null)
                 {
                     <a class="btn btn-ghost btn-sm" href="@Workbench.Link(WorkbenchRoutes.RuntimeRoles, ("role", focus))"><MoIcon Icon="@MoIcons.ShieldCheck" Size="13px" />@T("openLocalRoleHealth")</a>
@@ -461,7 +470,7 @@
                         @foreach (var node in _nodes)
                         {
                             <th scope="col">
-                                <button type="button" class="sv-mx-colhead @(Focus == node.Id || _matrixHover?.Target == node.Id ? "is-hot" : null) @(node.IsCatalog ? node.IsUnhosted || node.IsFaulted ? "is-unbacked" : null : "is-unlisted")"
+                                <button type="button" class="sv-mx-colhead @(Focus == node.Id || _matrixHover?.Target == node.Id ? "is-hot" : null) @(node.IsCatalog ? node.IsUnhosted ? "is-unbacked" : null : "is-unlisted")"
                                         aria-pressed="@DiscoveryWorkbench.Bool(Focus == node.Id)" title="@($"{node.DisplayName} ({node.Id}) · ↓{node.InboundCalls}")"
                                         @onclick='() => Interact(("node", node.Id))'><span>@node.Id</span></button>
                             </th>
@@ -563,5 +572,5 @@
     }
 
     private sealed record Node(string Id, string DisplayName, string Subtitle, bool IsCatalog, bool IsUnhosted,
-        bool IsFaulted, string SvcBadge, int InboundCalls, int OutboundCalls, int TotalCalls, string NodeRole);
+        string SvcBadge, int InboundCalls, int OutboundCalls, int TotalCalls, string NodeRole);
 }

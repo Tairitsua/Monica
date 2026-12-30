@@ -7,7 +7,7 @@ import { createSpatialGrid } from "../../Monica.UI.Console/js/graph/canvas-graph
 
 const RUNTIME_STATUS_ROLE = {
     Healthy: "success", Degraded: "warning", Unhealthy: "error", Inactive: "neutral",
-    Shared: "third", HostActive: "primary", Initializing: "info", NotApplicable: "neutral"
+    Shared: "third", HostActive: "primary", Initializing: "info", Unobserved: "neutral", NotApplicable: "neutral"
 };
 
 const UNTAGGED_KEY = "__untagged__";
@@ -52,39 +52,20 @@ function nodeRadius(rec) {
     return 14.5;
 }
 
-/** Builds structured metadata pills for a card's bottom compartment.
-    - When `displayFields.health` is ON, every card explicitly displays its runtime/routing posture
-      (`ActiveOwner → flash-integration`, `ActiveOwner · 熔断 503`, `远端 · flash-integration`, `正常`, `共享`, etc.).
-    - When `displayFields.health` is OFF, all runtime/routing badges disappear cleanly for static architecture view.
-    - `displayFields.owner` is strictly OFF by default. */
+/** The resource observation and the default call route have independent labels and colors. */
 function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
     const tokens = [];
 
     if (displayFields?.health) {
-        if (rec.requiredRole && rec.tier !== "platform") {
-            if (!rec.runtime.isActiveOnCurrentHost) {
-                tokens.push({
-                    text: copy.routing.remoteActiveOwnerShort(rec.runtime.assignedAppId),
-                    role: "primary",
-                    kind: "routing",
-                    dot: true,
-                    emphasized: true
-                });
-            } else {
-                const riskRole = rec.runtime.status === "Unhealthy"
-                    ? "error"
-                    : rec.runtime.status === "Degraded"
-                        ? "warning"
-                        : "info";
-                tokens.push({
-                    text: copy.routing.localActiveOwnerShort(rec.runtime.status),
-                    role: riskRole,
-                    kind: "routing",
-                    dot: true,
-                    emphasized: riskRole !== "info"
-                });
-            }
-        } else if (rec.isLocallyAvailable === false) {
+        if (rec.routeKind === "remote-runonrole") {
+            tokens.push({
+                text: copy.routing.remoteActiveOwnerShort(rec.runtime.assignedAppId),
+                role: "primary",
+                kind: "routing",
+                dot: true,
+                emphasized: true
+            });
+        } else if (rec.routeKind === "remote-artifact") {
             tokens.push({
                 text: copy.routing.remoteArtifactShort(rec.runtime.assignedAppId),
                 role: "third",
@@ -92,6 +73,8 @@ function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
                 dot: true,
                 dashed: true
             });
+        } else if (rec.routeKind === "local-runonrole") {
+            tokens.push({ text: copy.routing.localActiveOwnerShort, role: "info", kind: "routing", dot: true });
         } else if (rec.runtime.status === "Inactive") {
             tokens.push({
                 text: copy.routing.remoteInactiveCard(rec.runtime.assignedAppId),
@@ -100,7 +83,7 @@ function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
                 dot: true,
                 dashed: true
             });
-        } else {
+        } else if (rec.runtime.status !== "NotApplicable") {
             tokens.push({
                 text: copy.runtimeShort(rec.runtime.status),
                 role: rec.runtime.role,
@@ -117,8 +100,7 @@ function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
             : rec.tier === "domainCore"
                 ? `Domains.${rec.domainId}`
                 : rec.platformModule ?? rec.assemblyName;
-        const role = displayFields.health ? rec.runtime.role : "neutral";
-        tokens.push({ text: label, role, kind: "role", dot: false });
+        tokens.push({ text: label, role: "neutral", kind: "role", dot: false });
     }
 
     if (displayFields?.owner) {
@@ -354,7 +336,7 @@ export function constellationEdgeGeometry(src, tgt) {
 
 /** Resolves directed edge visual styling & optional inline callout badge.
     When `displayFields.health` is ON, highlights Monica [ActiveOwner] remote HTTP, selective-artifact remote HTTP,
-    co-located [ActiveOwner] fault/degraded risk, and dashed local-first ordinary cross-role calls.
+    local ActiveOwner execution, and dashed local-first cross-role calls.
     When OFF, renders plain compile-time structural edges. */
 function resolveEdgeVisual(edge, defaultRole, isCross, displayFields, mode, copy) {
     const inv = edge.invocation;
@@ -382,15 +364,14 @@ function resolveEdgeVisual(edge, defaultRole, isCross, displayFields, mode, copy
             };
         }
         if (inv.routeKind === "local-runonrole") {
-            const role = inv.riskStatus === "Unhealthy" ? "error" : inv.riskStatus === "Degraded" ? "warning" : "info";
             return {
-                role,
+                role: "info",
                 width: 2.0,
                 dash: null,
                 opacity: 0.9,
                 isRouting: true,
-                callout: mode === "trace" ? copy.routing.localActiveOwnerShort(inv.riskStatus) : null,
-                tooltip: copy.routing.localActiveOwnerFull(inv.requiredRole, inv.riskStatus)
+                callout: mode === "trace" ? copy.routing.localActiveOwnerShort : null,
+                tooltip: copy.routing.localActiveOwnerFull(inv.requiredRole)
             };
         }
         if (inv.routeKind === "local-ordinary") {
@@ -991,7 +972,7 @@ function computeStructureLayout(model, nodes, structureLayout, lang, t, displayF
                     title: roleId,
                     badge: displayFields?.health ? remoteBadge : t.structure.tierShort.role,
                     role: displayFields?.health && rh ? (RUNTIME_STATUS_ROLE[rh.status] ?? "primary") : "primary",
-                    runtimeStatus: rh?.status ?? "Healthy",
+                    runtimeStatus: rh?.status ?? null,
                     isDashed: Boolean(displayFields?.health && rh?.isActiveOnCurrentHost === false),
                     list: rList
                 });
@@ -1011,14 +992,14 @@ function computeStructureLayout(model, nodes, structureLayout, lang, t, displayF
             }
 
             const domMeta = model.domains.find(d => d.id === domId);
-            const statusOrder = { Unhealthy: 0, Degraded: 1, Healthy: 2, Inactive: 3 };
+            const statusOrder = { Unhealthy: 0, Degraded: 1, Initializing: 2, Unobserved: 3, Healthy: 4, Inactive: 5 };
             return {
                 domId,
                 label: domainLabel(domId, model.domainCatalog, lang),
                 count: list.length,
-                runtimeStatus: domMeta?.runtimeStatus ?? "Healthy",
+                runtimeStatus: domMeta?.runtimeStatus ?? null,
                 runtimeRole: domMeta?.runtimeRole ?? "primary",
-                priority: statusOrder[domMeta?.runtimeStatus ?? "Healthy"] ?? 5,
+                priority: statusOrder[domMeta?.runtimeStatus] ?? 6,
                 zones
             };
         })

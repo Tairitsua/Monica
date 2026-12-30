@@ -40,7 +40,7 @@
     text-underline-offset: 2px;
 }
 .sv-frame .sv-cell-act { width: 1%; }
-.sv-frame .sv-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.sv-frame .sv-row-actions { display: flex; white-space: nowrap; align-items: center; justify-content: flex-end; gap: 6px; }
 
 @container page (max-width: 720px) {
     .sv-frame .sv-reg-select { max-width: none; }

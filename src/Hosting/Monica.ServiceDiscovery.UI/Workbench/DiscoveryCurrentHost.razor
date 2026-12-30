@@ -109,7 +109,7 @@
                 <div class="mo-vl-fact-row"><dt>@T("hostFields:roles")</dt><dd>
                     @foreach (var role in Host.RoleIds)
                     {
-                        var tone = HealthRole(Model.RoleById.GetValueOrDefault(role)?.Status);
+                        var tone = HealthRole(Model.RoleById.GetValueOrDefault(role)?.Local?.Status);
                         @if (Workbench.CanOpenRoleHealth)
                         {
                             <a class="sv-role-pill sv-role-pill-link role-@tone" href="@Workbench.Link(WorkbenchRoutes.RuntimeRoles, ("role", role))"><span class="sw"></span><code>@role</code></a>
@@ -134,7 +134,7 @@
                 <tbody>
                     @foreach (var row in app.Instances)
                     {
-                        var self = row.State.InstanceId == Host.InstanceId;
+                        var self = ReferenceEquals(row, Model.LocalRegistration);
                         <tr @key="row.State.InstanceId" class="@(self ? "is-selected" : null)">
                             <td data-label="@T("hostFields:instanceId")"><div class="sv-sib-id mono"><span>@row.State.InstanceId</span>@if (self) { <span class="mo-vl-capsule role-info">@T("thisHostTag")</span> }</div></td>
                             <td data-label="@T("hostFields:status")"><DiscoveryBadge Role="@StatusRole(row.State.Status)">@T("statuses:" + row.State.Status)</DiscoveryBadge></td>

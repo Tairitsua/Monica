@@ -40,7 +40,11 @@ public sealed class ServiceDiscoveryFacade(
 
     /// <summary>Captures compiled API usage separately from live registration and transport evidence.</summary>
     public Task<Result<ApplicationTopologySnapshot>> CaptureTopologyAsync(CancellationToken cancellationToken = default)
-        => CaptureAsync(() => Task.FromResult(queryService.GetApplicationTopology()), cancellationToken);
+        => CaptureAsync(async () => queryService.GetApplicationTopology(await CanViewHealthAsync(cancellationToken)), cancellationToken);
+
+    /// <summary>Whether the current reader can inspect local and heartbeat-reported role evidence.</summary>
+    public Task<bool> CanViewHealthAsync(CancellationToken cancellationToken = default)
+        => queryService.CanViewHealthAsync(cancellationToken);
 
     private async Task<Result<T>> CaptureAsync<T>(Func<Task<T>> read, CancellationToken cancellationToken)
     {

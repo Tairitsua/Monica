@@ -24,7 +24,7 @@ internal sealed class ServiceDiscoveryClientHostedService(
     ResiliencePipelineProvider<string> pipelineProvider,
     IServiceScopeFactory serviceScopeFactory,
     ILogger<ServiceDiscoveryClientHostedService> logger,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider, ReplicaPublisher? publisher = null)
     : MoBackgroundService(hostedServiceOptions, serviceScopeFactory, logger), IServiceRegistrationCoordinator
 {
     private readonly ModuleServiceDiscoveryOption _option = option.Value;
@@ -60,14 +60,15 @@ internal sealed class ServiceDiscoveryClientHostedService(
     protected override async Task ExecuteBackgroundAsync(CancellationToken stoppingToken)
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        var summaries = publisher?.RunAsync(lifetime.Token) ?? Task.Delay(Timeout.Infinite, lifetime.Token);
         var heartbeat = RunHeartbeatAsync(lifetime.Token);
         var election = _option.Role == ServiceDiscoveryRole.Worker
             ? Task.Delay(Timeout.Infinite, lifetime.Token) : leaderService.RunAsync(lifetime.Token);
-        try { await await Task.WhenAny(heartbeat, election); }
+        try { await await Task.WhenAny(heartbeat, election, summaries); }
         finally
         {
             await lifetime.CancelAsync();
-            await Task.WhenAll(heartbeat, election);
+            await Task.WhenAll(heartbeat, election, summaries);
         }
     }
 

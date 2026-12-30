@@ -1,0 +1,73 @@
+@using System.Text.Json
+@using System.Text.Json.Serialization
+@using Monica.UI.Shared.Components.Json
+@inherits DiscoveryComponent
+
+<dl class="mo-vl-facts--sheet">
+    <div class="mo-vl-fact-row"><dt>@R("Scope")</dt><dd><code>@(Snapshot.Scope ?? "—")</code></dd></div>
+    <div class="mo-vl-fact-row"><dt>@R("Started")</dt><dd>@UiTime.Format(Snapshot.StartedAt)</dd></div>
+    <div class="mo-vl-fact-row"><dt>@R("Summary")</dt><dd>@UiTime.Format(Snapshot.CapturedAt)</dd></div>
+    <div class="mo-vl-fact-row"><dt>@R("Readiness")</dt>
+        <dd>
+            @if (Snapshot.Readiness is { } probe)
+            {
+                <strong>@probe.StatusCode · @T("roleHealthStatuses:" + probe.Status)</strong> @UiTime.Format(probe.CheckedAt)
+            }
+            else { @R(Snapshot.HasReadinessEndpoint is null ? "Restricted" : Snapshot.HasReadinessEndpoint.Value ? "Unprobed" : "NoEndpoint") }
+        </dd>
+    </div>
+</dl>
+@if (Snapshot.Readiness is { } sample)
+{
+    @foreach (var check in sample.Entries.Where(check => check.Status != Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Healthy))
+    {
+        <div><code>@check.Name</code> · @(check.RoleId ?? "—") · @T("roleHealthStatuses:" + check.Status)</div>
+    }
+}
+@if (Snapshot.Roles is { Count: > 0 } roles)
+{
+    <h3>@R("RoleAtCapture")</h3>
+    @foreach (var role in roles)
+    {
+        <div class="rr-item">
+            <code>@role.RoleId</code>
+            <DiscoveryBadge Role="@HealthRole(role.Status)">@T("roleHealthStatuses:" + role.Status)</DiscoveryBadge>
+            <span>@R("Coverage", role.ObservedCount, role.ResourceCount)</span>
+        </div>
+    }
+}
+<h3>@R("Progress") · @Snapshot.Resources.Count</h3>
+@foreach (var resource in Snapshot.Resources)
+{
+    <div class="rr-detail">
+        <div class="rr-item"><code>@resource.Key</code><strong>@resource.State</strong></div>
+        <small>@R("Updated", UiTime.Format(resource.UpdatedAt)) · @R("ExceptionCount", Num(resource.ExceptionCount))</small>
+        @if (resource.Inbound is { } inbound) { <small>@R("In") · @R("Done", Num(inbound.Completed), UiTime.Format(inbound.LastCompletedAt))</small> }
+        @if (resource.Outbound is { } outbound) { <small>@R("Out") · @R("Done", Num(outbound.Completed), UiTime.Format(outbound.LastCompletedAt))</small> }
+    </div>
+}
+<div class="rr-item">
+    <h3>@R("Export")</h3>
+    <MoCopyButton Value="@_json" Label="@R("Copy")" />
+    <a class="btn btn-outline btn-sm" href="@_download" download="@($"replica-{Snapshot.RunId:N}.json")"><MoIcon Icon="@MoIcons.Download" Size="14px" />@R("Save")</a>
+</div>
+<small>@R("Redacted")</small>
+<MoJson Value="@_json" Label="@R("Export")" WrapLines FormatOnDisplay="false" />
+
+@code {
+    [Parameter, EditorRequired] public ReplicaSummary Snapshot { get; set; } = default!;
+    private string R(string key, params object[] values) => T("replica:" + key, values);
+    private string _json = "";
+    private string _download = "";
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    protected override void OnInitialized()
+    {
+        _json = JsonSerializer.Serialize(Snapshot, Json);
+        _download = "data:application/json;charset=utf-8," + Uri.EscapeDataString(_json);
+    }
+}

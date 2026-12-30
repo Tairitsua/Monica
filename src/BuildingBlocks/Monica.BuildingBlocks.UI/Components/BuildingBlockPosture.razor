@@ -1,8 +1,9 @@
 @{
     var runtime = Block.Runtime;
+    var identity = ShowStructure ? StructureLabel(Block) : "";
     var statusLabel = ShowHealth && runtime is { Status: not BuildingBlockRuntimeStatus.NotApplicable } ? StatusLabel(runtime) : null;
 }
-@if (ShowStructure && StructureLabel(Block) is { Length: > 0 } identity)
+@if (identity.Length > 0)
 {
     <span class="bb-struct-pill is-tier-@TierId(Block.Structure?.Tier) role-@TierRole(Block.Structure?.Tier) @(InlineHealth ? "is-compact" : null)"
           title="@(InlineHealth && statusLabel is not null ? $"{identity} · {statusLabel}" : identity)">
@@ -13,11 +14,11 @@
 }
 @if (runtime is not null && statusLabel is not null)
 {
-    @if (!InlineHealth)
+    @if (!InlineHealth || identity.Length == 0)
     {
-        @if (RoleLink(runtime) is { } href)
+        @if (View.PlacementUrl(runtime.EffectiveRoleId) is { } href)
         {
-            <a class="bb-health-link" href="@href" title="@L["Workbench:structure:inspectRoleHealth"]">
+            <a class="bb-health-link" href="@href" title="@L["Workbench:structure:inspectPlacement"]">
                 <span class="bb-runtime-pill role-@RuntimeRole(runtime.Status) @(runtime.Status == BuildingBlockRuntimeStatus.Inactive ? "is-remote" : null)">
                     <i class="bb-rt-dot" aria-hidden="true"></i>@statusLabel <MoIcon Icon="@MoIcons.ExternalLink" Size="10px" />
                 </span>
@@ -25,7 +26,7 @@
         }
         else
         {
-            <span class="bb-runtime-pill role-@RuntimeRole(runtime.Status)"><i class="bb-rt-dot" aria-hidden="true"></i>@statusLabel</span>
+            <span class="bb-runtime-pill role-@RuntimeRole(runtime.Status) @(runtime.Status == BuildingBlockRuntimeStatus.Inactive ? "is-remote" : null)"><i class="bb-rt-dot" aria-hidden="true"></i>@statusLabel</span>
         }
     }
     @if (ShowRouting && RoutingBadge(runtime) is { } route)
@@ -37,6 +38,7 @@
 }
 
 @code {
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
     [Parameter, EditorRequired] public BuildingBlockSummary Block { get; set; } = null!;
     [Parameter] public bool ShowStructure { get; set; } = true;
     [Parameter] public bool ShowHealth { get; set; } = true;
@@ -55,22 +57,16 @@
     private (string Role, string Label, string FullLabel, bool Artifact)? RoutingBadge(BuildingBlockRuntimePosture runtime)
     {
         var app = runtime.AssignedAppId ?? L["Workbench:none"].Value;
-        if (runtime.RequiredRole is { } requiredRole && Block.Structure?.Tier != BuildingBlockStructuralTier.Platform)
+        return View.Route(runtime) switch
         {
-            if (runtime.Status == BuildingBlockRuntimeStatus.Inactive)
-                return ("primary", RouteText("remoteActiveOwnerShort", app), RouteText("remoteActiveOwnerFull", requiredRole, app), false);
-
-            var status = L[$"Workbench:structure:runtimeShort:{runtime.Status}"].Value;
-            var hasRisk = runtime.Status is BuildingBlockRuntimeStatus.Degraded or BuildingBlockRuntimeStatus.Unhealthy;
-            return (hasRisk ? RuntimeRole(runtime.Status) : "info",
-                hasRisk ? RouteText("localActiveOwnerShort", status) : L["Workbench:structure:activeOwner"].Value,
-                RouteText("localActiveOwnerFull", requiredRole, status), false);
-        }
-
-        if (!runtime.IsLocallyAvailable)
-            return ("third", RouteText("remoteArtifactShort", app), RouteText("remoteArtifactFull", app), true);
-
-        return null;
+            BuildingBlockInvocationRoute.RemoteActiveOwner => ("primary", RouteText("remoteActiveOwnerShort", app),
+                RouteText("remoteActiveOwnerFull", runtime.RequiredRole!, app), false),
+            BuildingBlockInvocationRoute.LocalActiveOwner => ("info", RouteText("localActiveOwnerShort"),
+                RouteText("localActiveOwnerFull", runtime.RequiredRole!), false),
+            BuildingBlockInvocationRoute.RemoteArtifact => ("third", RouteText("remoteArtifactShort", app),
+                RouteText("remoteArtifactFull", app), true),
+            _ => null
+        };
     }
 
     private string RouteText(string key, params object[] args) => L.Workbench("structure:routing:" + key, args);

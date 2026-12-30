@@ -1,6 +1,21 @@
 @inherits DiscoveryComponent
 
-@if (Model.Services.Count == 0)
+<DiscoveryViewSwitch />
+
+@if (Workbench.Param("view") == "replicas")
+{
+    @if (Workbench.CanOpenReplicas)
+    {
+        <ReplicaWorkbench />
+    }
+    else
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@T("replica:Title")">
+            @T(Workbench.Replicas is null ? "replica:NotEnabled" : "replica:Denied")
+        </MoSemanticCallout>
+    }
+}
+else if (Model.Services.Count == 0)
 {
     <section class="mo-vl-surface sv-state-panel">
         <MoContentState>
@@ -50,7 +65,6 @@ else
             </ChildContent>
         </DiscoverySignature>
         <DiscoverySurface Title="@T("viewRoster")" Icon="@MoIcons.Server" Class="sv-inv" Count="@T("shownServices", Visible.Count, Model.Services.Count)">
-            <Aside><DiscoveryViewSwitch /></Aside>
             <ChildContent>
                 <div class="sv-toolbar">
                     <div class="sv-toolbar-row">
@@ -117,7 +131,7 @@ else
                                 <tr @key="row.Id" class="@(row.Offline ? "is-offline" : null) @(Workbench.Param("inspect") == row.Id ? "is-selected" : null)">
                                     <td data-label="@T("colService")" class="sv-cell-svc">
                                         <div class="sv-svc-main">
-                                            <a class="sv-row-link" href="@Workbench.Here(("inspect", row.Id), ("tab", null))">@row.Name</a>
+                                            <a class="sv-row-link" href="@(Workbench.CanOpenReplicas ? Workbench.ReplicaLink(row.Id) : Workbench.Here(("inspect", row.Id), ("tab", null)))">@row.Name</a>
                                             <DiscoveryBadge Role="@StatusRole(row.State.OverallStatus)">@T("statuses:" + row.State.OverallStatus)</DiscoveryBadge>
                                             @if (row.Id == Model.Host.CurrentInstance.AppId)
                                             {
@@ -206,6 +220,10 @@ else
                                     <td data-label="@T("colActions")" class="sv-cell-act">
                                         <div class="sv-row-actions">
                                             <MoCopyButton Value="@row.Id" Label="@T("copyId")" />
+                                            @if (Workbench.CanOpenReplicas)
+                                            {
+                                                <a class="btn btn-ghost btn-sm" href="@Workbench.ReplicaLink(row.Id)">@T("replica:Title")</a>
+                                            }
                                             <a class="btn btn-outline btn-sm" href="@Workbench.Here(("inspect", row.Id), ("tab", null))">@T("inspect")</a>
                                         </div>
                                     </td>

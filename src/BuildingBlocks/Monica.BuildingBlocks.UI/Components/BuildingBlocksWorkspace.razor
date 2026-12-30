@@ -54,9 +54,9 @@
                     }
                 </a>
             }
-            @if (_view?.Snapshot.Roles.Count > 0)
+            @if (_view?.RoleHealthUrl is { } roleHealthUrl && _view.Snapshot.Roles.Count > 0)
             {
-                <a class="bb-wbn-link bb-wbn-cross" href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')">
+                <a class="bb-wbn-link bb-wbn-cross" href="@roleHealthUrl">
                     <MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" /><span>@T("structure:openRoleHealth")</span>
                     @if (_view.Unhealthy + _view.Degraded > 0)
                     {
@@ -127,6 +127,7 @@
 
     private MoQueryNavigation _locations = null!;
     private BuildingBlocksView? _view;
+    private BuildingBlocksAccess _access;
     private bool _disposed;
     private (string Path, string Title, string Nav, string Icon) Current => Routes.First(entry => entry.Path == ActiveRoute);
 
@@ -137,14 +138,16 @@
         _locations = new(Navigation);
         Navigation.LocationChanged += LocationChanged;
         ReadView();
-        await Session.LoadAsync();
-        if (!_disposed)
-            ReadView();
+        await LoadAsync(false);
     }
 
-    private async Task RefreshAsync()
+    private Task RefreshAsync() => LoadAsync(true);
+
+    private async Task LoadAsync(bool refresh)
     {
-        await Session.LoadAsync(refresh: true);
+        await Session.LoadAsync(refresh);
+        if (_disposed) return;
+        _access = await Session.ReadAccessAsync();
         if (!_disposed)
             ReadView();
     }
@@ -152,7 +155,7 @@
     private void ReadView()
     {
         if (Session.Snapshot is { } snapshot)
-            _view = new(_locations, ActiveRoute, snapshot, Session.Index);
+            _view = new(_locations, ActiveRoute, snapshot, Session.Index, _access);
     }
 
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
@@ -175,7 +178,8 @@
         (true, _) => ("warning", T("status:stale")),
         (_, null) => ("info", T("status:loading")),
         (_, { Snapshot.TotalBuildingBlocks: 0 }) => ("neutral", T("status:empty")),
-        (_, { Snapshot.Alerts.ErrorCount: > 0 } or { Unhealthy: > 0 }) => ("error", T("status:attention", Attention)),
+        (_, { Unhealthy: > 0 } view) => ("error", T("status:unhealthyRoles", view.Unhealthy)),
+        (_, { Snapshot.Alerts.ErrorCount: > 0 }) => ("error", T("status:attention", Attention)),
         (_, { Degraded: > 0 }) when Attention == 0 => ("warning", T("structure:runtimeLabels:Degraded")),
         _ when Attention > 0 => ("warning", T("status:attention", Attention)),
         _ => ("success", T("status:calm"))

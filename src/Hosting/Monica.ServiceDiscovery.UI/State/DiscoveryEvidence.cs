@@ -16,6 +16,9 @@ internal sealed class DiscoveryEvidence
         Services = services.Select(service => new ServiceRow(service, at, election))
             .OrderByDescending(row => row.Attention).ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToArray();
         ServiceById = Services.ToDictionary(service => service.Id, StringComparer.OrdinalIgnoreCase);
+        LocalRegistration = ServiceById.GetValueOrDefault(host.CurrentInstance.AppId)?.Instances.FirstOrDefault(instance =>
+            instance.State.InstanceId == host.CurrentInstance.InstanceId &&
+            instance.State.Diagnostics?.Publication?.RunId == host.CurrentInstance.Diagnostics?.Publication?.RunId);
         var localHealth = topology.LocalRoleHealth?.Roles.Where(role => role.IsActiveOnCurrentHost)
             .ToDictionary(role => role.RoleId, StringComparer.Ordinal);
         Roles = topology.Roles.Values.Select(role =>
@@ -24,11 +27,17 @@ internal sealed class DiscoveryEvidence
             var service = appId is null ? null : ServiceById.GetValueOrDefault(appId);
             RoleHealthEntrySnapshot? local = null;
             localHealth?.TryGetValue(role.Id, out local);
-            var summaries = service?.Instances.Select(instance => instance.State.Diagnostics?.RoleHealth?
-                .FirstOrDefault(health => health.RoleId == role.Id)).OfType<RegisteredRoleHealth>().ToArray() ?? [];
-            var worst = summaries.OrderByDescending(summary => summary.Status).FirstOrDefault();
-            return new RoleRow(role.Id, role.DomainId, appId,
-                local?.Status ?? worst?.Status, local, worst, RoleHealthSource(local, worst, service), service);
+            var replicas = service?.Instances.Select(instance =>
+            {
+                // A fresh local reading replaces this registration's heartbeat, never a sibling's report.
+                var self = ReferenceEquals(instance, LocalRegistration);
+                var current = self ? local : null;
+                var report = current is null
+                    ? instance.State.Diagnostics?.RoleHealth?.FirstOrDefault(health => health.RoleId == role.Id)
+                    : new RegisteredRoleHealth(role.Id, current.Status, current.ResourceCount, current.ObservedCount);
+                return new RoleObservation(instance.State.InstanceId, self, current is not null, report);
+            }).ToArray() ?? [];
+            return new RoleRow(role.Id, role.DomainId, appId, local, service, replicas);
         }).OrderBy(role => role.Id, StringComparer.Ordinal).ToArray();
         RoleById = Roles.ToDictionary(role => role.Id, StringComparer.Ordinal);
         var known = catalog.Select(domain => domain.Id).ToHashSet(StringComparer.Ordinal);
@@ -42,8 +51,6 @@ internal sealed class DiscoveryEvidence
                 Calls.Where(call => call.TargetDomain == id && call.SourceDomain != id).ToArray(),
                 Calls.Where(call => call.SourceDomain == id && call.TargetDomain != id).ToArray()))
             .OrderBy(domain => domain.Id, StringComparer.Ordinal).ToArray();
-        LocalRegistration = ServiceById.GetValueOrDefault(host.CurrentInstance.AppId)?.Instances.FirstOrDefault(
-            instance => instance.State.InstanceId == host.CurrentInstance.InstanceId);
         LocalInstance = new InstanceRow(host.CurrentInstance, at, election);
         Agreement = host.ClusterLeaderState switch
         {
@@ -77,9 +84,6 @@ internal sealed class DiscoveryEvidence
         .OrderByDescending(pair => pair.Severity).ThenByDescending(pair => pair.Remote)
         .ThenBy(pair => pair.Source, StringComparer.Ordinal).ThenBy(pair => pair.Target, StringComparer.Ordinal);
 
-    private static string RoleHealthSource(RoleHealthEntrySnapshot? local, RegisteredRoleHealth? remote, ServiceRow? service) =>
-        local is not null ? "Local" : remote is not null ? "Heartbeat" : service?.Offline != false ? "Offline" : "Unknown";
-
     private IEnumerable<CallRow> DescribeCalls(DomainDependencyInfo dependency, HashSet<string> known)
     {
         var target = RoleById.GetValueOrDefault(dependency.TargetRoleId);
@@ -94,11 +98,8 @@ internal sealed class DiscoveryEvidence
                     : source == target.App ? "local-active-owner" : "remote-active-owner"
                 : binding switch { true => "local-ordinary", false => "remote-artifact", _ => "unknown" };
             var remote = route.StartsWith("remote-", StringComparison.Ordinal);
-            var usesOwner = route is "remote-active-owner" or "local-active-owner" or "remote-artifact";
-            var risk = remote && target?.Service?.Offline != false ? "target-offline"
-                : usesOwner && target?.Status == RoleHealthStatus.Unhealthy ? "target-faulted"
-                : usesOwner && target?.Status == RoleHealthStatus.Degraded ? "target-degraded"
-                : !known.Contains(dependency.SourceDomainId) || !known.Contains(dependency.TargetDomainId) ? "unlisted" : null;
+            var risk = target?.App is null || !known.Contains(dependency.TargetDomainId) ? "unlisted"
+                : remote && target.Service?.Offline != false ? "target-offline" : null;
             yield return new CallRow(dependency, source, target?.App, route, risk,
                 target?.Service?.Instances.Count ?? 0);
         }
@@ -151,8 +152,20 @@ internal sealed class ServiceRow
     public bool Attention => Offline || Overdue || Skew || State.OverallStatus == ServiceStatus.Error || State.EvictedInstances.Count > 0;
 }
 
-internal sealed record RoleRow(string Id, string Domain, string? App,
-    RoleHealthStatus? Status, RoleHealthEntrySnapshot? Local, RegisteredRoleHealth? Heartbeat, string Provenance, ServiceRow? Service);
+internal sealed record RoleObservation(string InstanceId, bool IsCurrentHost, bool IsLocalSnapshot, RegisteredRoleHealth? Report);
+
+internal sealed record RoleRow(string Id, string Domain, string? App, RoleHealthEntrySnapshot? Local,
+    ServiceRow? Service, IReadOnlyList<RoleObservation> Replicas)
+{
+    public RoleObservation? Worst { get; } = Replicas.Where(item => item.Report is not null)
+        .MaxBy(item => (item.Report!.Status, item.IsCurrentHost));
+    public RoleHealthStatus? Status => Worst?.Report?.Status;
+    public string StatusKey => Status?.ToString() ?? (Replicas.Count == 0 ? "Offline" : "Missing");
+    public string Provenance => Worst is null ? StatusKey : Worst.IsLocalSnapshot ? "Local" : "Heartbeat";
+    public int ReportCount { get; } = Replicas.Count(item => item.Report is not null);
+    public bool HasCoverageGap { get; } = Replicas.Count == 0 || Replicas.Any(item =>
+        item.Report is not { } report || report.Status == RoleHealthStatus.Unobserved || report.ObservedCount < report.ResourceCount);
+}
 
 /// <summary>A compiled use projected against one source deployment and observed evidence.</summary>
 public sealed record CallRow(DomainDependencyInfo Definition, string? SourceApp, string? TargetApp,
@@ -163,7 +176,7 @@ public sealed record CallRow(DomainDependencyInfo Definition, string? SourceApp,
     public string SourceDomain => Definition.SourceDomainId;
     public string TargetDomain => Definition.TargetDomainId;
     public bool Remote => Route is "remote-active-owner" or "remote-artifact";
-    public int Severity => Risk switch { "target-offline" or "target-faulted" => 2, null => 0, _ => 1 };
+    public int Severity => Risk switch { "target-offline" => 2, null => 0, _ => 1 };
 }
 
 internal sealed record CallPair(string Source, string Target, IReadOnlyList<CallRow> Calls)

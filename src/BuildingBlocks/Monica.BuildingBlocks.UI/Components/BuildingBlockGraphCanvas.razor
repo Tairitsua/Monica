@@ -208,7 +208,7 @@
         }).ToArray();
         var groups = GroupDimensions.ToDictionary(dimension => dimension, dimension => graph.Nodes
             .GroupBy(block => BuildingBlocksTopology.GroupKey(block, dimension), StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => Describe(dimension, group.Key, group.First()), StringComparer.Ordinal));
+            .ToDictionary(group => group.Key, group => Describe(view, dimension, group.Key, group.First()), StringComparer.Ordinal));
         var labels = new
         {
             canvas = CanvasLabels.Select(key => (Key: key, Value: L[$"Workbench:canvas:{key}"].Value))
@@ -231,7 +231,7 @@
             dataVersion = graph.Scope.DataVersion,
             labels,
             icons = Enum.GetValues<BuildingBlockKind>().ToDictionary(kind => kind.ToString(), kind => Kind(kind).Icon),
-            nodes = graph.Nodes.Select(Node).ToArray(),
+            nodes = graph.Nodes.Select(block => Node(view, block)).ToArray(),
             edges = graph.Edges.Select(edge => new { edge.Source, edge.Target, invocation = Invocation(edge.Invocations) }).ToArray(),
             hops = graph.Hops.Select(hop => new { hop.Block.Key, hop.SignedHop }).ToArray(),
             model = new { roleHealthMap, domains, groups, domainCatalog = new Dictionary<string, string>() },
@@ -240,7 +240,7 @@
         };
     }
 
-    private static object Node(BuildingBlockSummary block)
+    private static object Node(BuildingBlocksView view, BuildingBlockSummary block)
     {
         var kind = Kind(block.Kind);
         var structure = block.Structure;
@@ -262,11 +262,10 @@
             primaryTag = block.PrimaryTag,
             secondaryTags = block.Tags.Where(tag => tag != block.PrimaryTag).ToArray(),
             requiredRole = runtime?.RequiredRole,
-            isLocallyAvailable = runtime?.IsLocallyAvailable ?? true,
+            routeKind = view.Route(runtime) is { } route ? RouteKind(route) : null,
             runtime = new
             {
-                status = status.ToString(), role = RuntimeRole(status), assignedAppId = runtime?.AssignedAppId,
-                isActiveOnCurrentHost = status is not (BuildingBlockRuntimeStatus.Inactive or BuildingBlockRuntimeStatus.NotApplicable)
+                status = status.ToString(), role = RuntimeRole(status), assignedAppId = runtime?.AssignedAppId
             },
             groups = BuildingBlocksTopology.GroupKeys(block)
         };
@@ -276,29 +275,31 @@
     {
         var first = invocations.MaxBy(invocation => (int)invocation.Route);
         if (first is null) return null;
-        var routeKind = first.Route switch
-        {
-            BuildingBlockInvocationRoute.RemoteActiveOwner => "remote-runonrole",
-            BuildingBlockInvocationRoute.RemoteArtifact => "remote-artifact",
-            BuildingBlockInvocationRoute.LocalActiveOwner => "local-runonrole",
-            BuildingBlockInvocationRoute.LocalFirst => "local-ordinary",
-            _ => "local"
-        };
-        return new { routeKind, first.RequiredRole, first.TargetAppId, riskStatus = first.RiskStatus?.ToString() };
+        return new { routeKind = RouteKind(first.Route), first.RequiredRole, first.TargetAppId };
     }
 
-    private object Describe(string dimension, string key, BuildingBlockSummary sample)
+    private static string RouteKind(BuildingBlockInvocationRoute route) => route switch
+    {
+        BuildingBlockInvocationRoute.RemoteActiveOwner => "remote-runonrole",
+        BuildingBlockInvocationRoute.RemoteArtifact => "remote-artifact",
+        BuildingBlockInvocationRoute.LocalActiveOwner => "local-runonrole",
+        BuildingBlockInvocationRoute.LocalFirst => "local-ordinary",
+        _ => "local"
+    };
+
+    private object Describe(BuildingBlocksView view, string dimension, string key, BuildingBlockSummary sample)
     {
         var kind = Kind(sample.Kind);
         var tier = sample.Structure?.Tier;
         var isRole = (dimension == "role" || dimension == "structure") && key.StartsWith("role:", StringComparison.Ordinal);
+        var report = isRole ? view.Role(key["role:".Length..]) : null;
         var isDomain = dimension == "domain" && sample.Structure?.DomainId is not null;
         var role = dimension switch
         {
             "kind" => LayerRole(kind.Layer),
             "tag" => key == BuildingBlocksView.Untagged ? "neutral" : "info",
             "owner" => key == BuildingBlocksView.Unassigned ? "warning" : "success",
-            _ when isRole => RuntimeRole(sample.Runtime?.Status),
+            _ when isRole => report is null ? "neutral" : RuntimeRole(report.Status),
             _ => TierRole(tier)
         };
         string label = dimension switch
@@ -315,18 +316,18 @@
             "kind" => L[$"Workbench:layers:{kind.Layer}"],
             "tag" => L[key == BuildingBlocksView.Untagged ? "Workbench:structure:untaggedSub" : "Workbench:structure:tagClusterSub"],
             "owner" => L[key == BuildingBlocksView.Unassigned ? "Workbench:structure:unassignedOwnerSub" : "Workbench:structure:ownerZoneSub"],
-            _ when isRole => string.Join(" · ", new[] { sample.Structure?.DomainId, sample.Runtime?.AssignedAppId }.OfType<string>()),
+            _ when isRole => string.Join(" · ", new[] { report?.DomainId ?? sample.Structure?.DomainId, report?.AssignedAppId }.OfType<string>()),
             _ when isDomain => sample.Structure!.DomainId!,
             _ => L[$"Workbench:structure:tiers:{TierId(tier)}"]
         };
-        var runtimeStatus = isRole ? sample.Runtime?.Status.ToString() : null;
+        var runtimeStatus = report?.Status.ToString();
         var sortOrder = dimension == "kind" ? kind.Stratum : isRole ? 10 - Severity(runtimeStatus) : 20;
         return new { key, label, sub, role, runtimeStatus, sortOrder };
     }
 
     private static int Severity(string? status) => status switch
     {
-        "Unhealthy" => 5, "Degraded" => 4, "Initializing" => 3, "Inactive" => 2, "Healthy" => 1, _ => 0
+        "Unhealthy" => 6, "Degraded" => 5, "Initializing" => 4, "Unobserved" => 3, "Healthy" => 2, "Inactive" => 1, _ => 0
     };
 
     public ValueTask DisposeAsync()

@@ -30,8 +30,8 @@
                             <span class="mo-vl-capsule mo-vl-role--neutral">@T("isolatedUnit", Graph.Isolated)</span>
                             @if (View.Snapshot.Roles.Count > 0)
                             {
-                                <a class="mo-vl-capsule mo-vl-role--error" href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')">@L["Workbench:structure:runtimeShort:Unhealthy"] @View.Unhealthy</a>
-                                <a class="mo-vl-capsule mo-vl-role--warning" href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')">@L["Workbench:structure:runtimeShort:Degraded"] @View.Degraded</a>
+                                <MoValueMark Role="MoVisualRole.Error" Href="@View.RoleHealthUrl">@L["Workbench:structure:runtimeShort:Unhealthy"] @View.Unhealthy</MoValueMark>
+                                <MoValueMark Role="MoVisualRole.Warning" Href="@View.RoleHealthUrl">@L["Workbench:structure:runtimeShort:Degraded"] @View.Degraded</MoValueMark>
                             }
                         }
                     </div>
@@ -222,6 +222,8 @@
                 <button class="bb-context-item" type="button" @onclick="() => KindMenu(block.Kind)"><MoIcon Icon="@MoIcons.Filter" Size="14px" />@T("ctxFilterKind")</button>
                 @if (block.Structure?.DomainId is { } domain)
                 { <button class="bb-context-item" type="button" @onclick="() => DomainMenu(domain)"><MoIcon Icon="@MoIcons.Building" Size="14px" />@T("ctxFilterDomain")</button> }
+                @if (View.PlacementUrl(block.Runtime?.EffectiveRoleId) is { } placementUrl)
+                { <a class="bb-context-item" href="@placementUrl"><MoIcon Icon="@MoIcons.Layers" Size="14px" />@L["Workbench:structure:inspectPlacement"]</a> }
                 <MoCopyButton Value="@block.Key" Label="@T("ctxCopy")">@T("ctxCopy")</MoCopyButton>
             </div>
         }

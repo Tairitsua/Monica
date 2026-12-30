@@ -4,7 +4,7 @@
     {
         BuildingBlockInvocationRoute.RemoteActiveOwner => ("primary", T("remoteActiveOwnerShort", observation.TargetAppId)),
         BuildingBlockInvocationRoute.RemoteArtifact => ("third", T("remoteArtifactShort", observation.TargetAppId)),
-        BuildingBlockInvocationRoute.LocalActiveOwner => (RuntimeRole(observation.RiskStatus), T("localActiveOwnerShort", Runtime(observation.RiskStatus))),
+        BuildingBlockInvocationRoute.LocalActiveOwner => ("info", T("localActiveOwnerShort")),
         BuildingBlockInvocationRoute.LocalFirst => ("neutral", T("localOrdinary")),
         _ => ("neutral", T("local"))
     };
@@ -23,6 +23,5 @@
     /// <summary>Uses a colored dot for compact route evidence. The default uses the route icon.</summary>
     [Parameter] public bool DotMarker { get; set; }
 
-    private string Runtime(BuildingBlockRuntimeStatus? status) => L[$"Workbench:structure:runtimeShort:{status ?? BuildingBlockRuntimeStatus.NotApplicable}"];
     private string T(string key, params object[] args) => L.Workbench("structure:routing:" + key, args);
 }

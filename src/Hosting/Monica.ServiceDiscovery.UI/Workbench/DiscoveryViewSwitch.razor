@@ -1,10 +1,44 @@
 @inherits DiscoveryComponent
 
-<div class="mo-vl-segment" role="group" aria-label="@T("viewRoster")">
-    <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!Atlas)" data-mo-reset-keys="view app role"><MoIcon Icon="@MoIcons.Table" Size="15px" />@T("viewRoster")</button>
-    <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Atlas)" data-mo-query-key="view" value="atlas"><MoIcon Icon="@MoIcons.ChartScatter" Size="15px" />@T("viewAtlas")</button>
+<div class="sv-view-line">
+    <div class="mo-vl-segment" role="group" aria-label="@T("viewRoster")">
+        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!Atlas && !Replicas)" @onclick="() => Change(null)"><MoIcon Icon="@MoIcons.Table" Size="15px" />@T("viewRoster")</button>
+        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Atlas)" @onclick='() => Change("atlas")'><MoIcon Icon="@MoIcons.ChartScatter" Size="15px" />@T("viewAtlas")</button>
+        @if (Workbench.CanOpenReplicas)
+        {
+            <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Replicas)" @onclick='() => Change("replicas")'><MoIcon Icon="@MoIcons.Layers" Size="15px" />@T("replica:Title")</button>
+        }
+    </div>
+    @if (Replicas && Workbench.CanOpenReplicas)
+    {
+        <div class="sv-replica-picker">
+            <select class="mo-input mo-select-compact" aria-label="@T("colService")" value="@Selected" @onchange="ChangeApplication">
+                @if (Selected is not null && !Model.ServiceById.ContainsKey(Selected))
+                {
+                    <option value="@Selected">@Selected</option>
+                }
+                @foreach (var row in Model.Services)
+                {
+                    <option value="@row.Id">@row.Name · @row.Id (@row.Instances.Count)</option>
+                }
+            </select>
+            @if (Selected is not null && Model.ServiceById.ContainsKey(Selected))
+            {
+                <button type="button" class="btn btn-outline btn-sm" @onclick="() => Workbench.OpenService(Selected)"><MoIcon Icon="@MoIcons.Server" Size="14px" />@T("replica:Registration")</button>
+            }
+        </div>
+    }
 </div>
 
 @code {
+    private DiscoveryEvidence Model => Workbench.Evidence!;
     private bool Atlas => Workbench.Param("view") == "atlas";
+    private bool Replicas => Workbench.Param("view") == "replicas";
+    private string? Selected => Workbench.SelectedApp;
+
+    private void ChangeApplication(ChangeEventArgs args) => Change("replicas", args.Value?.ToString());
+    private void Change(string? view, string? app = null) => Workbench.SetQuery(false,
+        ("view", view), ("app", app ?? (view == "replicas" ? Selected : Workbench.Param("app"))),
+        ("role", null), ("resource", null), ("lens", null), ("run", null), ("history", null), ("overlay", null),
+        ("span", null), ("find", null), ("state", null), ("inspect", null), ("instance", null), ("tab", null));
 }

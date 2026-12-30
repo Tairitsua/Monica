@@ -1,7 +1,6 @@
 using Monica.Core.Results;
 using Monica.Core.Authorization;
 using Monica.Modules;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Monica.Core;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.TypeDiscovery.Abstractions;
@@ -12,13 +11,6 @@ namespace Monica.HealthCheck.Facades;
 /// <summary>Current-instance role health, captured only for the operational role dashboard.</summary>
 public sealed record RoleHealthDashboardSnapshot(RoleHealthSnapshot Host, ReadinessProbeSnapshot? LastReadinessProbe, DateTimeOffset CheckedAt,
     IReadOnlyDictionary<string, IReadOnlyList<RoleResourceSnapshot>> Resources);
-
-/// <summary>Last actual readiness endpoint response. Missing results mean the endpoint has not been probed.</summary>
-public sealed record ReadinessProbeSnapshot(DateTimeOffset CheckedAt, HealthStatus Status,
-    IReadOnlyList<ReadinessProbeEntry> Entries);
-
-/// <summary>One readiness result and its optional static role attribution. No probe payload is retained.</summary>
-public sealed record ReadinessProbeEntry(string Name, string? RoleId, HealthStatus Status);
 
 /// <summary>Public resource metadata for a single role. Contains no implementation instance or configuration values.</summary>
 public sealed record RoleResourceSnapshot(string Key, TypeActivationKind Kind, ActivationMode Mode);

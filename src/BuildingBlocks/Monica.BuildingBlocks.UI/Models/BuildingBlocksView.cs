@@ -1,3 +1,4 @@
+using Monica.Core.ApplicationRoles;
 using Monica.UI.Routing;
 using Monica.UI.Shared.Services;
 using Monica.BuildingBlocks.Models;
@@ -5,12 +6,31 @@ using static Monica.BuildingBlocks.UI.Models.BuildingBlockPresentation;
 
 namespace Monica.BuildingBlocks.UI.Models;
 
-internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string path, BuildingBlockDashboardSnapshot snapshot, BuildingBlocksSnapshotIndex index)
+internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string path, BuildingBlockDashboardSnapshot snapshot, BuildingBlocksSnapshotIndex index,
+    BuildingBlocksAccess access)
 {
     internal const string Unassigned = "__unassigned__";
     internal const string Untagged = "__untagged__";
-    internal static string RoleDependenciesUrl => WorkbenchRoutes.DiscoveryDependencies.TrimStart('/') + "?granularity=role";
-    internal static string DependenciesUrl => RoleDependenciesUrl + "&routing=remote";
+    internal string? RoleHealthUrl => access.RoleHealth ? WorkbenchRoutes.RuntimeRoles.TrimStart('/') : null;
+    internal string? PlacementUrl(string? role) => access.Discovery && role is not null
+        ? WorkbenchRoutes.Discovery.TrimStart('/') + "?view=atlas&role=" + Uri.EscapeDataString(role) : null;
+    internal string? DependenciesUrl(string? role = null) => access.Dependencies
+        ? WorkbenchRoutes.DiscoveryDependencies.TrimStart('/') + "?granularity=role"
+            + (role is null ? "" : "&focus=" + Uri.EscapeDataString(role)) : null;
+
+    internal RoleHealthEntrySnapshot? Role(string? id) => id is null ? null : index.Roles.GetValueOrDefault(id);
+
+    internal BuildingBlockInvocationRoute? Route(BuildingBlockRuntimePosture? runtime)
+    {
+        if (runtime is null) return null;
+        if (runtime.RequiredRole is { } role)
+        {
+            var active = Role(role)?.IsActiveOnCurrentHost ?? runtime.AssignedAppId == Snapshot.Service.AppId;
+            if (!active) return BuildingBlockInvocationRoute.RemoteActiveOwner;
+        }
+        if (!runtime.IsLocallyAvailable) return BuildingBlockInvocationRoute.RemoteArtifact;
+        return runtime.RequiredRole is null ? null : BuildingBlockInvocationRoute.LocalActiveOwner;
+    }
 
     internal BuildingBlockDashboardSnapshot Snapshot { get; } = snapshot;
     private readonly string _applied = navigation.Target;
@@ -24,7 +44,7 @@ internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string pa
     internal int Unhealthy => index.Unhealthy;
     internal int Degraded => index.Degraded;
     internal int Inactive => index.Inactive;
-    internal int Working => index.Working;
+    internal int Assigned => index.Assigned;
     internal int Remote => index.Remote;
     internal bool HasRuntime => index.HasRuntime;
     internal int Complete => index.Complete;
@@ -130,15 +150,16 @@ internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string pa
             && (!Query.IsOn("alerts") || block.Alerts.Count > 0);
     }
 
-    internal static bool MatchesRuntime(BuildingBlockSummary block, string selection)
+    internal bool MatchesRuntime(BuildingBlockSummary block, string selection)
     {
         var runtime = block.Runtime;
         return selection switch
         {
             "" or "all" => true,
+            "assigned" => AssignedHere(runtime, Snapshot.Service.AppId),
             "working" => runtime?.IsWorkingInCurrentHost == true,
             "activeOwner" => runtime?.RequiredRole is not null || block.Dependencies.Any(edge => edge.Invocations.Any(invocation => invocation.RequiredRole is not null)),
-            "remoteHttp" => runtime?.IsLocallyAvailable == false || runtime is { RequiredRole: not null, Status: BuildingBlockRuntimeStatus.Inactive }
+            "remoteHttp" => Route(runtime) is BuildingBlockInvocationRoute.RemoteActiveOwner or BuildingBlockInvocationRoute.RemoteArtifact
                 || block.Dependencies.Any(edge => edge.Invocations.Any(invocation => invocation.Route is BuildingBlockInvocationRoute.RemoteActiveOwner or BuildingBlockInvocationRoute.RemoteArtifact)),
             "issue" => runtime?.Status is BuildingBlockRuntimeStatus.Unhealthy or BuildingBlockRuntimeStatus.Degraded,
             "shared" => runtime?.Status is BuildingBlockRuntimeStatus.Shared or BuildingBlockRuntimeStatus.HostActive,
@@ -191,5 +212,7 @@ internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string pa
         return result;
     }
 }
+
+internal readonly record struct BuildingBlocksAccess(bool Discovery, bool Dependencies, bool RoleHealth);
 
 internal sealed record BuildingBlockHop(BuildingBlockSummary Block, int Depth, string? Via);

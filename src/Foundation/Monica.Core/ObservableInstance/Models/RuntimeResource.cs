@@ -34,7 +34,17 @@ public sealed record RuntimeResource(string InstanceId, string RegistrationId, s
 
     /// <summary>Optional owner-supplied resource kind for links to a domain-specific workbench.</summary>
     public string? Kind { get; init; }
+
+    /// <summary>Inbound delivery progress when reported by the owner. Null means unsupported.</summary>
+    public RuntimeDeliveryProgress? Inbound { get; init; }
+
+    /// <summary>Outbound delivery progress when reported by the owner. Null means unsupported.</summary>
+    public RuntimeDeliveryProgress? Outbound { get; init; }
 }
+
+/// <summary>One direction of a delivery pipeline. Counters belong to one registration. Timestamps are UTC.</summary>
+public readonly record struct RuntimeDeliveryProgress(long Received, DateTime? LastReceivedAt, long Completed,
+    DateTime? LastCompletedAt, long Failed, long Filtered, long Cancelled);
 
 /// <summary>Contributes already materialized resources. Singleton implementations must support concurrent readers.</summary>
 public interface IRuntimeResourceSource

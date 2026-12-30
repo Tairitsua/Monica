@@ -361,7 +361,7 @@
 
 .bb-frame ::deep .bb-graph-workbench:has(> .bb-context-menu) .bb-canvas-tooltip { visibility: hidden; }
 
-.bb-frame ::deep .bb-context-menu button {
+.bb-frame ::deep .bb-context-menu :is(button, a) {
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -376,10 +376,11 @@
     color: var(--mo-color-text);
     font-size: 12.5px;
     text-align: start;
+    text-decoration: none;
 }
 
-.bb-frame ::deep .bb-context-menu button svg { order: -1; flex: none; color: var(--mo-color-text-muted); }
-.bb-frame ::deep .bb-context-menu button:hover { background: var(--mo-color-hover); }
+.bb-frame ::deep .bb-context-menu :is(button, a) svg { order: -1; flex: none; color: var(--mo-color-text-muted); }
+.bb-frame ::deep .bb-context-menu :is(button, a):hover { background: var(--mo-color-hover); }
 
 .bb-frame ::deep .bb-inline-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 

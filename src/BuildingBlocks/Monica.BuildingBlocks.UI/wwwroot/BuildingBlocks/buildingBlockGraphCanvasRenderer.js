@@ -22,7 +22,7 @@ const roleToken = role => roleTokens[role] ?? secondaryText;
 const mix = (role, ratio, base = surface) => `color-mix(in srgb, ${roleToken(role)} ${ratio}%, ${base})`;
 const grayMix = (ratio, base = surface) => `color-mix(in srgb, ${gray} ${ratio}%, ${base})`;
 const statusRole = { Healthy: "success", Degraded: "warning", Unhealthy: "error", Inactive: "neutral",
-    Shared: "third", HostActive: "primary", Initializing: "info", NotApplicable: "neutral" };
+    Shared: "third", HostActive: "primary", Initializing: "info", Unobserved: "neutral", NotApplicable: "neutral" };
 const DETAIL_SCALE = 0.42;
 const font = (fonts, size, weight = 500, mono = false) => `${weight} ${size}px ${mono ? fonts.mono : fonts.body}`;
 const boxBounds = (x, y, w, h) => ({ minX: x, minY: y, maxX: x + w, maxY: y + h });
@@ -372,8 +372,8 @@ function postureStyle(node, view, active, far) {
         if (status === "Unhealthy" || status === "Degraded") {
             stroke = roleToken(statusRole[status]);
             width = Math.max(width, 2);
-        } else if (status === "Inactive" || r.requiredRole && !r.runtime.isActiveOnCurrentHost) {
-            stroke = r.requiredRole ? roleToken("primary") : mix("neutral", 52, lines);
+        } else if (status === "Inactive") {
+            stroke = r.routeKind === "remote-runonrole" ? roleToken("primary") : mix("neutral", 52, lines);
             fill = grayMix(46); dash = [5, 3.5];
         }
     }
@@ -387,8 +387,8 @@ function paintDot(p, x, y, r, role) {
 
 function healthRole(record, view) {
     if (!view.displayFields.health) return null;
-    if (record.requiredRole && !record.runtime.isActiveOnCurrentHost) return "primary";
-    if (record.isLocallyAvailable === false) return "third";
+    if (record.routeKind === "remote-runonrole") return "primary";
+    if (record.routeKind === "remote-artifact") return "third";
     return ["Unhealthy", "Degraded", "Inactive"].includes(record.runtime.status) || record.requiredRole ? record.runtime.role : null;
 }
 
@@ -485,8 +485,8 @@ function paintOrb(p, node, view, data, measurer, fonts, k, focus) {
     const fields = view.displayFields;
     if (fields.role) parts.push(record.roleId ?? record.platformModule ?? record.domainId ?? record.assemblyName);
     if (fields.health) {
-        if (record.requiredRole && !record.runtime.isActiveOnCurrentHost) parts.push(data.copy.routing.remoteActiveOwnerShort(record.runtime.assignedAppId));
-        else if (record.isLocallyAvailable === false) parts.push(data.copy.routing.remoteArtifactShort(record.runtime.assignedAppId));
+        if (record.routeKind === "remote-runonrole") parts.push(data.copy.routing.remoteActiveOwnerShort(record.runtime.assignedAppId));
+        else if (record.routeKind === "remote-artifact") parts.push(data.copy.routing.remoteArtifactShort(record.runtime.assignedAppId));
         else if (["Unhealthy", "Degraded", "Inactive"].includes(record.runtime.status)) parts.push(data.copy.runtimeShort(record.runtime.status));
     }
     if (fields.owner) parts.push(record.owner ? "@" + record.owner : data.copy.unassignedCard);
@@ -703,8 +703,9 @@ function nodeDetails(record, data) {
     const identity = [copy.kindLabel(record.kind), record.assemblyName, copy.runtimeLabel(record.runtime.status)].filter(Boolean).join(" · ");
     const runtime = record.runtime.assignedAppId ? identity + " (" + record.runtime.assignedAppId + ")" : identity;
     const details = [record.title, runtime, `${record.depCount}↗ ${record.dependedByCount}↙`];
-    if (record.requiredRole) details.push(`[ActiveOwner("${record.requiredRole}")]`);
-    if (record.isLocallyAvailable === false) details.push(copy.routing.remoteArtifactFull(record.runtime.assignedAppId));
+    if (record.routeKind === "remote-runonrole") details.push(copy.routing.remoteActiveOwnerFull(record.requiredRole, record.runtime.assignedAppId));
+    else if (record.routeKind === "local-runonrole") details.push(copy.routing.localActiveOwnerFull(record.requiredRole));
+    else if (record.routeKind === "remote-artifact") details.push(copy.routing.remoteArtifactFull(record.runtime.assignedAppId));
     if (record.owner) details.push(`${copy.ownerLabel}: ${record.owner}`);
     if (record.tags.length) details.push(`${copy.tagsLabel}: ${record.tags.join(", ")}`);
     details.push(record.key);

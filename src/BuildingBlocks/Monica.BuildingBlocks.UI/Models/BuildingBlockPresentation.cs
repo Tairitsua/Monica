@@ -1,7 +1,6 @@
 using Monica.BuildingBlocks.Models;
 using Monica.Core.ApplicationRoles;
 using Monica.UI.Icons;
-using Monica.UI.Routing;
 
 namespace Monica.BuildingBlocks.UI.Models;
 
@@ -95,18 +94,9 @@ internal static class BuildingBlockPresentation
         _ => false
     };
 
-    internal static string? RoleLink(BuildingBlockRuntimePosture? runtime) => runtime?.EffectiveRoleId is { } role
-        ? RoleLink(role, runtime.Status == BuildingBlockRuntimeStatus.Inactive) : null;
-
-    internal static string RoleLink(string role, bool inactive)
-        => WorkbenchRoutes.RuntimeRoles.TrimStart('/') + "?role=" + Uri.EscapeDataString(role) + (inactive ? "&inactive=1" : "");
-
-    internal static string? RoutingLink(BuildingBlockRuntimePosture? runtime) => runtime switch
-    {
-        { IsLocallyAvailable: false } or { Status: BuildingBlockRuntimeStatus.Inactive } => BuildingBlocksView.DependenciesUrl,
-        { EffectiveRoleId: not null } or { RequiredRole: not null } => BuildingBlocksView.RoleDependenciesUrl,
-        _ => null
-    };
+    internal static bool AssignedHere(BuildingBlockRuntimePosture? runtime, string appId) =>
+        runtime is { IsLocallyAvailable: true, Status: not (BuildingBlockRuntimeStatus.Inactive or BuildingBlockRuntimeStatus.NotApplicable) }
+        && (runtime.AssignedAppId is null || runtime.AssignedAppId == appId);
 
     internal static int Degree(BuildingBlockSummary block) => block.Dependencies.Count + block.DependedByCount;
 

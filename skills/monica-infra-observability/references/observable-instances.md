@@ -10,6 +10,8 @@ monica.AddObservableInstanceUI();
 
 `AddObservableInstanceUI()` includes `AddObservableInstance()` for the scoped `ObservableInstanceFacade`. Use the latter alone for a headless reader. Neither enables retention. `AddExceptionMonitor()` installs a process-local `ILoggerProvider` and `IExceptionMonitor`. It works without a console, Serilog, a trace listener or an external backend.
 
+For cross-replica comparison opt in through Service Discovery. See `$monica-infra-coordination` → `references/service-discovery-workbench.md#replica-diagnostics`. Local history, raw logs and clearing remain process-local. Resource owners should use stable non-sensitive identifiers and short lifecycle state names. Keep explanatory text in `RuntimeResource.Reason` and never place exception messages in `State`.
+
 ## Write one native exception log
 
 Let unexpected failures reach the existing delivery, execution or lifecycle boundary. When handling and continuing, pass the exception itself and use stable structured names with the live identity. Never add a scope to every message just to associate errors.

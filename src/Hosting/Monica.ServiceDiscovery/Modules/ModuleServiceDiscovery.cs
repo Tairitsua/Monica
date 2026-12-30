@@ -196,6 +196,15 @@ public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>
         services.TryAddSingleton<IServiceDiscoveryClientInfo, DefaultServiceDiscoveryClientInfo>();
         services.AddScoped<ServiceDiscoveryQueryService>();
         services.AddScoped<ServiceDiscoveryFacade>();
+        services.AddSingleton<ReplicaRun>();
+        if (Option.EnableReplicaDiagnostics)
+        {
+            services.AddScoped<ReplicaDiagnosticsFacade>(provider => new ReplicaDiagnosticsFacade(
+                provider.GetRequiredService<IPermissionAuthorizer>(), provider.GetRequiredService<IPermissionCatalog>(),
+                provider.GetRequiredService<ReplicaRun>(), provider.GetRequiredKeyedService<IStateStore>(nameof(ModuleServiceDiscovery)),
+                provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ReplicaDiagnosticsFacade>>()));
+            if (Application.Application.AutonomousWork) services.AddSingleton<ReplicaPublisher>();
+        }
 
         // Register the new StateStore foundational services.
         services.TryAddSingleton<IRegistrationStateManager, RegistrationStateManager>();
@@ -267,6 +276,17 @@ public static class ModuleServiceDiscoveryBuilderExtensions
 
     extension(ModuleRegistration<ModuleServiceDiscovery, ModuleServiceDiscoveryOption> registration)
     {
+        /// <summary>
+        /// Enables passive replica diagnostics in this discovery store. Participating hosts publish a bounded
+        /// summary after successful heartbeats. Manual hosts can only read. Last samples expire after 30 minutes.
+        /// Registers ObservableInstance for its view permission. No exception retention or probes are enabled.
+        /// </summary>
+        public ModuleRegistration<ModuleServiceDiscovery, ModuleServiceDiscoveryOption> UseReplicaDiagnostics()
+        {
+            registration.Require<ModuleObservableInstance>();
+            return registration.Configure(options => options.EnableReplicaDiagnostics = true);
+        }
+
         /// <summary>
         /// Configures this host as a worker. Workers participate in service registration but do not own
         /// application control-plane responsibilities. This is the default role.
@@ -391,6 +411,9 @@ public class ModuleServiceDiscoveryOption : ModuleOptions<ModuleServiceDiscovery
     /// Indicates whether listening addresses should be included as metadata.
     /// </summary>
     public bool IncludeListeningAddresses { get; set; } = true;
+
+    /// <summary>Off by default. Enable on publishers and readers with UseReplicaDiagnostics().</summary>
+    public bool EnableReplicaDiagnostics { get; internal set; }
     
 
     // === Service Identity Configuration ===

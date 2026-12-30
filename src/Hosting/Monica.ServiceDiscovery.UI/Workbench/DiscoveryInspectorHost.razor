@@ -52,20 +52,28 @@ else if (_id is { } id)
         <TabPanels>
             @if (_frozen is { } row)
             {
-                <MoTab Label="@T("sheetTabInstances", row.Instances.Count + row.State.EvictedInstances.Count)">
+                <MoTab Label="@T("sheetTabInstances", row.Instances.Count)">
                     <div class="sv-inspector-scope sv-sheet-tab-content">
                         <p class="sv-sheet-note">@T("sheetInstanceNote")</p>
-                        @if (row.Instances.Count == 0 && row.State.EvictedInstances.Count == 0)
+                        @if (Instance is { } selected)
+                        {
+                            <button class="btn btn-outline btn-sm" type="button" @onclick="ShowAll">@T("replica:AllInstances")</button>
+                            @if (row.Instances.All(item => item.State.InstanceId != selected))
+                            {
+                                <p class="sv-empty-inline">@T("replica:InstanceGone", selected)</p>
+                            }
+                        }
+                        @if (row.Instances.Count == 0)
                         {
                             <div class="sv-empty-inline"><span class="mo-vl-tile role-neutral"><MoIcon Icon="@MoIcons.CloudOff" Size="16px" /></span><p>@T("sheetNoInstances")</p></div>
                         }
                         else
                         {
                             <div class="sv-inst-cards">
-                                @foreach (var instance in row.Instances)
+                                @foreach (var instance in row.Instances.Where(item => Instance is null || item.State.InstanceId == Instance))
                                 {
                                     var value = instance.State;
-                                    var self = row.Id == _snapshot!.Host.CurrentInstance.AppId && value.InstanceId == _snapshot.Host.CurrentInstance.InstanceId;
+                                    var self = ReferenceEquals(instance, _snapshot!.LocalRegistration);
                                     <article class="sv-inst-card @(self ? "is-self" : null)">
                                         <header class="sv-inst-card-head">
                                             <div class="sv-inst-id-block">
@@ -94,27 +102,13 @@ else if (_id is { } id)
                                             @Fact("hostFields:regTime", UiTime.Format(KnownTime(value.RegistrationTime)))
                                             @Fact("colEndpoints", AddressSummary(value))
                                         </dl>
-                                    </article>
-                                }
-                                @foreach (var evicted in row.State.EvictedInstances)
-                                {
-                                    <article class="sv-inst-card is-evicted">
-                                        <header class="sv-inst-card-head">
-                                            <div class="sv-inst-id-block">
-                                                <code class="sv-inst-id mono">@evicted.InstanceId</code>
-                                                <div class="sv-inst-badges">
-                                                    <span class="mo-vl-capsule mo-vl-capsule--outline role-warning"><MoIcon Icon="@MoIcons.History" Size="13px" />@T("sheetDisappearedBadge")</span>
-                                                    <DiscoveryBadge Role="@(evicted.IsLeader ? "primary" : "neutral")" Diamond="@evicted.IsLeader">@T(evicted.IsLeader ? "leaderStatuses:Leader" : "leaderStatuses:Follower")</DiscoveryBadge>
-                                                </div>
-                                            </div>
-                                            <span class="sv-ev-time mono">@T("sheetDisappearedAt") @UiTime.FormatTime(evicted.EvictionTime)</span>
-                                        </header>
-                                        <dl class="sv-inst-facts">
-                                            @Fact("hostFields:assemblyVer", evicted.AssemblyVersion)
-                                            @Fact("hostFields:lastHb", UiTime.Format(KnownTime(evicted.LastHeartbeatTime)))
-                                            @Fact("hostFields:regTime", UiTime.Format(KnownTime(evicted.RegistrationTime)))
-                                            @Fact("sheetDisappearedAt", UiTime.Format(evicted.EvictionTime))
-                                        </dl>
+                                        @if (Workbench.CanOpenReplicas)
+                                        {
+                                            <a class="btn btn-outline btn-sm" href="@Workbench.ReplicaLink(row.Id, run: value.Diagnostics?.Publication?.RunId.ToString("N"))">
+                                                <MoIcon Icon="@MoIcons.Layers" Size="14px" />@T("replica:Title")
+                                                @if (value.Diagnostics?.Publication is { } run) { <code>@run.RunId.ToString("N")[^4..]</code> }
+                                            </a>
+                                        }
                                     </article>
                                 }
                             </div>
@@ -176,14 +170,44 @@ else if (_id is { } id)
                         }
                     </div>
                 </MoTab>
+                <MoTab Label="@T("replica:Disappearances", row.State.EvictedInstances.Count)">
+                    <div class="sv-inspector-scope sv-sheet-tab-content">
+                        <p class="sv-sheet-note">@T("replica:HistorySeparate", row.State.EvictedInstances.Count)</p>
+                        <div class="sv-inst-cards">
+                            @foreach (var evicted in row.State.EvictedInstances)
+                            {
+                                <article class="sv-inst-card is-evicted">
+                                    <header class="sv-inst-card-head">
+                                        <div class="sv-inst-id-block">
+                                            <code class="sv-inst-id mono">@evicted.InstanceId</code>
+                                            <div class="sv-inst-badges">
+                                                <span class="mo-vl-capsule mo-vl-capsule--outline role-warning"><MoIcon Icon="@MoIcons.History" Size="13px" />@T("sheetDisappearedBadge")</span>
+                                                <DiscoveryBadge Role="@(evicted.IsLeader ? "primary" : "neutral")" Diamond="@evicted.IsLeader">@T(evicted.IsLeader ? "leaderStatuses:Leader" : "leaderStatuses:Follower")</DiscoveryBadge>
+                                            </div>
+                                        </div>
+                                        <span class="sv-ev-time mono">@T("sheetDisappearedAt") @UiTime.FormatTime(evicted.EvictionTime)</span>
+                                    </header>
+                                    <dl class="sv-inst-facts">
+                                        @Fact("hostFields:assemblyVer", evicted.AssemblyVersion)
+                                        @Fact("hostFields:lastHb", UiTime.Format(KnownTime(evicted.LastHeartbeatTime)))
+                                        @Fact("hostFields:regTime", UiTime.Format(KnownTime(evicted.RegistrationTime)))
+                                        @Fact("sheetDisappearedAt", UiTime.Format(evicted.EvictionTime))
+                                    </dl>
+                                </article>
+                            }
+                        </div>
+                    </div>
+                </MoTab>
             }
         </TabPanels>
     </MoSideSheet>
 }
 
 @code {
-    private static readonly string[] Tabs = ["instances", "identity", "metadata"];
+    private static readonly string[] Tabs = ["instances", "identity", "metadata", "disappeared"];
     private string? _id;
+    private string? Instance => Workbench.Param("instance");
+    private void ShowAll() => Workbench.Pick("instance", null);
     private ServiceRow? _frozen;
     private DiscoveryEvidence? _snapshot;
     private int ActiveTab => Math.Max(0, Array.IndexOf(Tabs, Workbench.Param("tab")));
@@ -211,7 +235,7 @@ else if (_id is { } id)
         if (!open) Dismiss();
     }
 
-    private void Dismiss() => Workbench.SetQuery(false, ("inspect", null), ("tab", null));
+    private void Dismiss() => Workbench.SetQuery(false, ("inspect", null), ("instance", null), ("tab", null));
 
     private RenderFragment Fact(string label, string? value) => @<div class="mo-vl-fact-row"><dt>@T(label)</dt><dd class="mono">@(value ?? "—")</dd></div>;
 }

@@ -22,6 +22,26 @@ builder.AddMonica(monica =>
 - **Manual mode (`Application:AutonomousWork = false`):** retains registry queries and catalog reads, but skips registration, heartbeats, election, and lease mutations (`IServiceRegistrationCoordinator.IsRegistered` stays `false`). Use `IServiceRegistrationCoordinator.WaitForRegistrationAsync` to wait for membership. It returns `false` immediately in Manual mode.
 - **Queries:** inject `ServiceDiscoveryFacade` (`GetServicesStatusAsync`, `GetMergedServicesStatusAsync`, `GetDomainsAsync`, `GetDomainDetailAsync`, `GetRegistryLeaderStatusAsync`) and check `Result<T>`. For the companion UI, see [service discovery workbench](service-discovery-workbench.md).
 
+## Share runtime evidence across replicas
+
+Enable on publishers and readers sharing a discovery store and `Deployment:Scope`. For separate processes select [distributed storage and a lease authority](#leadership-authority-and-lifetime).
+
+```csharp
+builder.AddMonica(monica =>
+{
+    monica.AddServiceDiscovery().UseMemoryStorage().UseReplicaDiagnostics();
+    monica.AddServiceDiscoveryUI(); // Operator host only
+});
+```
+
+Off by default. `UseReplicaDiagnostics()` includes `AddObservableInstance()` without exception retention. Register `AddHealthCheck()` on the reader for [health access](service-discovery-workbench.md#replica-diagnostics). Manual hosts only read.
+
+Each host lifetime gets a new `RunId`. Successful heartbeats schedule a passive snapshot. The writer coalesces pending requests independently of registration and election. Subsequent heartbeats report outcomes in `Diagnostics.Publication`.
+
+The store retains one snapshot per scope, application and run for 30 minutes after writing. Limits are 128 resources, 64 roles and 64 checks, prioritizing failures. Check `Truncated`. Use non-sensitive identifiers and restrict store access. Reasons, registration metadata, exception text and payloads stay local.
+
+Call `ReplicaDiagnosticsFacade.ReadAsync(appId, runIds, cancellationToken: token)` with full IDs. Verify `InstanceId` before attributing evidence. Distinguish failed reads from empty results. Reserve `includeHistory: true` for explicit requests. It fetches up to 64 additional records, but `ScanKeysAsync` can enumerate every matching key.
+
 ## Leadership authority and lifetime
 
 Election uses `IExclusiveLeaseStore` and `LeaseCoordinator` rather than StateStore ETags. Distributed and external storage require `.UseLeaderLeaseStore(serviceKey, scope)` (see [lease provider selection](leases.md#provider-selection-and-redis)); memory storage defaults to an in-process lease store.
@@ -40,7 +60,7 @@ Election uses `IExclusiveLeaseStore` and `LeaseCoordinator` rather than StateSto
 `CaptureServicesAsync`, `CaptureDomainsAsync`, `CaptureTopologyAsync`, and `CaptureCurrentInstanceAsync` return detached `Result<T>` snapshots (storage/enumeration failures propagate as errors rather than empty lists).
 
 - Unexpired `reg:{AppId}:{InstanceId}` entries map to `Running` (presence only, **not** a health probe); predefined services without registrations report `Offline`.
-- `CaptureTopologyAsync()` projects [static contract calls](../../monica-infra-hosting/references/application-model.md#compiled-api-dependency-evidence) between domain and role assemblies by operation ID. Local availability means an execution binding is packaged. Placement, health and authority determine actual delivery. Consult the operation manifest for calls originating in a host or shared infrastructure assembly.
+- `CaptureTopologyAsync()` projects [static contract calls](../../monica-infra-hosting/references/application-model.md#compiled-api-dependency-evidence) between domain and role assemblies by operation ID. Local availability means an execution binding is packaged. Placement, binding availability and request authority determine the call path. Role health never changes placement or closes admission. Consult the operation manifest for calls originating in a host or shared infrastructure assembly.
 - A registration's `IsLeader` flag is heartbeat-reported and can lag the authoritative `service-discovery:<AppId>` lease. Force-delete removes only the leader key, not registrations or processes.
 
 For an external monitor, chain `UseManagementApi()` on the service discovery registration. `GET /registry/leader-status` and `GET /registry/services` require `ServiceDiscovery.View`. Leader release and election configuration stay in the facade.

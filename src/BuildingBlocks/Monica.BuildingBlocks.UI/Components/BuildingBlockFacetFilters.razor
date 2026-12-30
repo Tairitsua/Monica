@@ -37,10 +37,10 @@
                     key == BuildingBlocksView.Unassigned ? L["Workbench:structure:unassignedOwner"] : key));
                 break;
             case "runtime":
-                foreach (var status in new[] { "working", "activeOwner", "remoteHttp", "issue", "Unhealthy", "Degraded", "Healthy", "inactive", "shared" })
+                foreach (var status in new[] { "assigned", "working", "activeOwner", "remoteHttp", "issue", "Unhealthy", "Degraded", "Initializing", "Unobserved", "Healthy", "inactive", "shared" })
                 {
                     result.Add((status, Count(L[$"Workbench:structure:runtimeFilterLabels:{status}"],
-                        View.Blocks.Count(block => BuildingBlocksView.MatchesRuntime(block, status)))));
+                        View.Blocks.Count(block => View.MatchesRuntime(block, status)))));
                 }
                 break;
         }
