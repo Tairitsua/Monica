@@ -36,6 +36,8 @@ The registered UnitOfWork behavior joins an active unit of work in either mode. 
 | Require a returned result to succeed | `child.EnsureSuccess(manager, "Reservation");` | Returns the original successful result. A failed step aborts the active unit of work, even if caught. |
 | Explicitly stop an active transaction | `manager.Current!.Abort();` | Always throws. Further Shared work, flushing and commit are blocked. [Pass a cause](#first-failure-diagnostics) to preserve diagnostics. |
 
+Application operations validate [result statuses](../../monica-infra-execution/references/results.md#constructing-an-outcome) before committing. An `Unknown` or undefined status raises an exception. If it escapes the owner, even flushed writes roll back. A defined failure returned normally still allows commit.
+
 A Shared child has no savepoint. Inside the owner, check each required result before returning. For a known conflict, throw a caller-safe `BusinessException` and let it escape. For other failures, `EnsureSuccess` prevents commit even if caught. Inject `IUnitOfWorkManager manager` from the operation scope.
 
 ```csharp

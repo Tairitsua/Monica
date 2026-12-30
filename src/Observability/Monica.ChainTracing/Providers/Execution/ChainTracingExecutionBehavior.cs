@@ -1,5 +1,4 @@
 using Monica.Core.Execution;
-using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.ChainTracing.Abstractions;
 using Monica.ChainTracing.Extensions;
@@ -45,7 +44,7 @@ internal sealed class ChainTracingExecutionBehavior<TInput, TResult>(IChainTraci
             var description = $"{responseTypeName}({response.Status})";
             if (!string.IsNullOrWhiteSpace(message)) description += $"[{message}]";
 
-            if (response.IsSuccess())
+            if (response.IsSuccessfulForTrace())
             {
                 scope.EndWithSuccess(description);
             }

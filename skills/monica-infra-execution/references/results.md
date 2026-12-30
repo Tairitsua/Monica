@@ -19,7 +19,7 @@ Result<OrderDto?> optional = Result.Success<OrderDto?>(null);
 
 `Success` sets status 200; `Created` sets 201. The no-data factories initialize `Message` to the empty string, and the data factories initialize it to null. `Failure` defaults to `BadRequest` (400); it requires a defined failure status and throws `ArgumentOutOfRangeException` for `Unknown`, success statuses, or undefined values. `ResultStatus` is the supported HTTP outcome whitelist. Express detailed reasons with `ResultErrorCodes` instead of inventing statuses.
 
-A default-constructed envelope starts at `Unknown`, not success. Use factories rather than returning bare strings, payloads or incomplete envelopes.
+A default-constructed envelope starts at `Unknown`. Returning it or an undefined status from an application operation raises `InvalidOperationException` regardless of tracing. A Shared call inside an active unit of work propagates the exception to its owner. At the outer API boundary, the default exception handler maps it to `InternalError`. Return a defined failure from `Result.Failure` for a business rejection.
 
 ## Reading and forwarding
 

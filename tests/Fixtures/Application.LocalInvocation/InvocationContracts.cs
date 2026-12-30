@@ -5,7 +5,7 @@ public sealed record CommandCoordinate(bool Independent = false, bool FailParent
     bool CallOriginalAfterView = false);
 
 /// <summary>Writes in the selected participant and calls a nested query.</summary>
-public sealed record CommandTransactionChild(bool Fail = false);
+public sealed record CommandTransactionChild(bool Fail = false, bool InvalidResult = false);
 
 /// <summary>Reads the receiving operation's scope identity.</summary>
 public sealed record QueryTransactionScope(bool Cancel = false);

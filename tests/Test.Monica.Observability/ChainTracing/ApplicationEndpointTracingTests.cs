@@ -70,13 +70,34 @@ public sealed class ApplicationEndpointTracingTests
         if (exposeDiagnostics) chain.ToString().Should().Contain("SELECT 1");
     }
 
+    [Fact]
+    public async Task Complete_WhenStatusIsInvalid_ShouldRecordFailedAttemptAndEndpointWithoutThrowing()
+    {
+        await using var application = await new ChainTracingTestApplicationFactory(true).CreateAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+        using var scope = application.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var endpoint = services.GetRequiredService<IApplicationEndpointTracing>()
+            .Begin(new DefaultHttpContext(), "Test.Get", "Test.Get.get");
+        var attempt = services.GetRequiredService<IRemoteCallTracing>().Begin("Child.Get", "Child");
+        var response = new Result();
+
+        attempt!.Complete(response);
+        endpoint.Complete(response);
+
+        var root = services.GetRequiredService<IChainTracing>().GetCurrentChain()!.Root!;
+        root.IsFailed.Should().BeTrue();
+        root.Children.Should().ContainSingle().Which.IsFailed.Should().BeTrue();
+        response.Status.Should().Be(ResultStatus.Unknown);
+    }
+
     private sealed class ChainTracingTestApplicationFactory(bool exposeDiagnostics)
         : MonicaTestApplicationFactory<ModuleChainTracing>
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.ConfigureApplication(options => options.DebugMode = exposeDiagnostics);
-            builder.AddChainTracing().UseEndpointTracing();
+            builder.AddChainTracing().UseEndpointTracing().UseExecutionTracing();
         }
     }
 }

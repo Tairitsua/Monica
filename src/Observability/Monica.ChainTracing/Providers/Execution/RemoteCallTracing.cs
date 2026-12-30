@@ -1,8 +1,8 @@
 using Monica.ChainTracing.Abstractions;
 using Monica.ChainTracing.Extensions;
 using Monica.ChainTracing.Models;
+using Monica.ChainTracing.Services.Support;
 using Monica.Core.Execution.Http;
-using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 
 namespace Monica.ChainTracing.Providers.Execution;
@@ -24,7 +24,7 @@ internal sealed class RemoteCallTracing(IChainTracing tracing) : IRemoteCallTrac
         public void Complete(IResultEnvelope result)
         {
             scope.MergeRemoteChain(result);
-            if (result.IsSuccess()) scope.EndWithSuccess(result.Status.ToString());
+            if (result.IsSuccessfulForTrace()) scope.EndWithSuccess(result.Status.ToString());
             else scope.EndWithFailure(result.Status.ToString());
         }
 

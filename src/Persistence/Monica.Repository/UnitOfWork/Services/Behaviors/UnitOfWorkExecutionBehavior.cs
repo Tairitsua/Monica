@@ -1,4 +1,6 @@
 using Monica.Core.Execution;
+using Monica.Core.Results;
+using Monica.Core.Results.Abstractions;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
 
@@ -37,6 +39,15 @@ internal sealed class UnitOfWorkExecutionBehavior<TInput, TResult>(IUnitOfWorkMa
         }
         if (context.Descriptor.IsReadOnly)
             options = (options ?? new UnitOfWorkScopeOptions()) with { IsReadOnly = true };
-        return await unitOfWorkManager.RunAsync(next.Invoke, options, context.CancellationToken);
+        if (context.Descriptor.Point != ApplicationExecutionPoints.Operation)
+            return await unitOfWorkManager.RunAsync(next.Invoke, options, context.CancellationToken);
+
+        // A valid rejection may commit. An invalid operation result must fail before the owner commits.
+        return await unitOfWorkManager.RunAsync(async () =>
+        {
+            var result = await next();
+            if (result is IResultEnvelope envelope) _ = envelope.IsSuccess();
+            return result;
+        }, options, context.CancellationToken);
     }
 }

@@ -87,7 +87,6 @@ public sealed class QueryTransactionTests
     [InlineData(ResultStatus.BadGateway)]
     [InlineData(ResultStatus.ServiceUnavailable)]
     [InlineData(ResultStatus.GatewayTimeout)]
-    [InlineData(ResultStatus.Unknown)]
     public async Task SharedQuery_WhenFailureResultIsHandled_ShouldCommitParent(ResultStatus rejection)
     {
         var token = TestContext.Current.CancellationToken;
@@ -96,7 +95,7 @@ public sealed class QueryTransactionTests
         var manager = scope.Resolve<IUnitOfWorkManager>();
         await manager.RunAsync(async () =>
         {
-            scope.Resolve<TransactionPrimaryContext>().Entries.Add(new OperationEntry { Name = "must roll back" });
+            scope.Resolve<TransactionPrimaryContext>().Entries.Add(new OperationEntry { Name = "handled failure" });
             await manager.Current!.FlushAsync(token);
             var result = await scope.Resolve<IOrderingQueryApi>().ReadTransactionAsync(new(rejection), token);
             Assert.Equal(rejection, result.Status);

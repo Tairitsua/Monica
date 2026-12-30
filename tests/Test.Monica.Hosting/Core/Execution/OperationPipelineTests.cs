@@ -1,10 +1,13 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
 using Monica.Core.Execution;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
+using NSubstitute;
 using Xunit;
 
 namespace Test.Monica.Core.Execution;
@@ -46,6 +49,35 @@ public sealed class OperationPipelineTests
                 marker.Descriptor.TransactionMode);
         }
         Assert.NotEqual(first.ServiceProvider.GetRequiredService<Marker>().Id, second.ServiceProvider.GetRequiredService<Marker>().Id);
+    }
+
+    [Fact]
+    public async Task Execute_WhenSampledWithoutManifestEntry_ShouldSkipOptionalTagsAndInvokeTarget()
+    {
+        var binding = new OperationExecutionBinding<Target, Input, Guid>("Test.Read",
+            typeof(Target).GetMethod(nameof(Target.Read))!, null, OperationIntent.Query,
+            args => (Input)args[0]!, (target, input, ct) => target.Read(input, ct));
+        var builder = Host.CreateApplicationBuilder();
+        builder.AddMonicaWithTestDiscovery(typeof(OperationPipelineTests).Assembly,
+            TestTypeDiscovery.InNamespace("Test.Monica.Core"), monica => monica.AddExecutionPipeline());
+        var model = Substitute.For<IApplicationModel>();
+        model.Operations.Returns(new Dictionary<string, ApplicationOperationDefinition>());
+        model.GetOperation("Test.Read").Returns(_ => throw new InvalidOperationException("Unknown operation."));
+        builder.Services.AddSingleton(model);
+        builder.Services.AddScoped<Marker>();
+        binding.Register(builder.Services);
+        using var host = builder.Build();
+        await using var scope = host.Services.CreateAsyncScope();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == ApplicationExecutionPoints.ActivitySourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var result = await binding.ExecuteAsync(scope.ServiceProvider, [new Input(false)], TestContext.Current.CancellationToken);
+
+        Assert.Equal(scope.ServiceProvider.GetRequiredService<Marker>().Id, result);
     }
 
     [Theory]

@@ -34,7 +34,7 @@ public sealed class QueryHandlerReadTransaction(TransactionPrimaryContext db) : 
             catch (DbException) { return Result.Failure<QueryTransactionReceipt>("The application handled the query failure."); }
         }
         if (request.Rejection is { } rejection)
-            return rejection == ResultStatus.Unknown
+            return rejection == ResultStatus.Unknown || !Enum.IsDefined(rejection)
                 ? new Result<QueryTransactionReceipt> { Status = rejection, Message = "Query rejected." }
                 : Result.Failure<QueryTransactionReceipt>("Query rejected.", rejection);
         return Result.Success(new QueryTransactionReceipt(db.Database.CurrentTransaction is not null, await db.Entries.CountAsync(cancellationToken)));

@@ -4,7 +4,6 @@ using Monica.ChainTracing.Extensions;
 using Monica.ChainTracing.Models;
 using Monica.ChainTracing.Services.Support;
 using Monica.Core.Execution.Http;
-using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 
 namespace Monica.ChainTracing.Providers.AspNetCore;
@@ -26,7 +25,7 @@ internal sealed class ApplicationEndpointTracing(IChainTracing chainTracing, Cha
     {
         public void Complete(IResultEnvelope? response = null)
         {
-            var success = response?.IsSuccess() ?? context.Response.StatusCode < StatusCodes.Status400BadRequest;
+            var success = response?.IsSuccessfulForTrace() ?? context.Response.StatusCode < StatusCodes.Status400BadRequest;
             var outcome = response?.Status.ToString() ?? $"HTTP {context.Response.StatusCode}";
             if (success) scope.EndWithSuccess(outcome);
             else scope.EndWithFailure(outcome);

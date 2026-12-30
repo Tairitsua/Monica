@@ -69,6 +69,9 @@ public interface IOperationExecutionBinding
     /// The receiving HTTP endpoint supplies its actual public or RPC binding as an execution feature.
     /// Local invocations omit the feature, including calls nested inside an HTTP request.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// The operation returned a result envelope with an unknown or undefined status.
+    /// </exception>
     Task<object?> ExecuteAsync(IServiceProvider services, object?[] arguments, CancellationToken cancellationToken,
         Guid? invocationId = null, OperationHttpBinding? transport = null);
 }

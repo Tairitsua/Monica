@@ -34,9 +34,9 @@ public sealed class OperationExecutionBinding<TTarget, TInput, TResult>(
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var activity = ApplicationExecutionPoints.StartActivity(_descriptor.DisplayName, ActivityKind.Internal);
-        if (activity is { IsAllDataRequested: true } && services.GetService<IApplicationModel>() is { } model)
+        if (activity is { IsAllDataRequested: true } && services.GetService<IApplicationModel>() is { } model &&
+            model.Operations.TryGetValue(_descriptor.DisplayName, out var operation))
         {
-            var operation = model.GetOperation(_descriptor.DisplayName);
             activity.SetTag("monica.app.id", model.AppId);
             activity.SetTag("monica.role.id", operation.RoleId);
             activity.SetTag("monica.invocation.id", invocationId?.ToString("D"));
@@ -57,8 +57,9 @@ public sealed class OperationExecutionBinding<TTarget, TInput, TResult>(
                 features.Set(new OperationInput(inputIndices.Select(index => arguments[index]).ToArray()));
             var result = await services.GetRequiredService<IExecutionPipeline>().ExecuteAsync<TInput, TResult>(
                 _descriptor, input, target, () => invoke(target, input, cancellationToken), cancellationToken, features);
-            activity?.SetStatus(result is IResultEnvelope envelope && !envelope.IsSuccess()
-                ? ActivityStatusCode.Error : ActivityStatusCode.Ok);
+            // This boundary also covers non-transactional queries and short-circuited operations.
+            var success = result is not IResultEnvelope envelope || envelope.IsSuccess();
+            activity?.SetStatus(success ? ActivityStatusCode.Ok : ActivityStatusCode.Error);
             return result;
         }
         catch (Exception exception)

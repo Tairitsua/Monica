@@ -145,6 +145,7 @@ public sealed class CommandHandlerTransactionChild(TransactionSecondaryContext d
         db.Entries.Add(new OperationEntry { Name = "child" });
         await db.SaveChangesAsync(cancellationToken);
         if (ledger.AfterChildCommit is { } callback) manager.Current!.OnCommitted(callback);
+        if (request.InvalidResult) return new Result<TransactionReceipt>();
         if (request.Fail) return Result.Failure<TransactionReceipt>("Child failed after flushing.");
         return Result.Success(new TransactionReceipt(scope.Id, Guid.Empty, ledger.GrandchildScope, ledger.ChildUser));
     }

@@ -63,7 +63,8 @@ internal sealed class RemoteCallFacade(
             stage = "response";
             var result = await decoder.ReadAsync<TResponse>(response, context.Transport, linked.Token);
             linked.Token.ThrowIfCancellationRequested();
-            IdentifyForwardedOrigin(result, context);
+            var success = result.IsSuccess();
+            if (!success) IdentifyForwardedOrigin(result, context);
             // Target identity for the call-chain node regardless of outcome; presentation keeps this
             // reserved member only on hosts that expose diagnostic details.
             result.SetMetadata(ResultMetadataKeys.RemoteService, context.Service.Name);
@@ -71,8 +72,8 @@ internal sealed class RemoteCallFacade(
             // flowing; every other host still strips them at this boundary.
             result.PrepareForPresentation(serializer.SerializerOptions, messages, traceId, context.Service.Name,
                 context.Operation, exposeReservedDiagnostics: applicationOptions.DebugMode);
-            activity?.SetStatus(result.IsSuccess() ? ActivityStatusCode.Ok : ActivityStatusCode.Error);
-            outcome = result.IsSuccess() ? "success" : "business_failure";
+            activity?.SetStatus(success ? ActivityStatusCode.Ok : ActivityStatusCode.Error);
+            outcome = success ? "success" : "business_failure";
             trace?.Complete(result);
             return result;
         }
@@ -144,7 +145,7 @@ internal sealed class RemoteCallFacade(
     {
         // A forwarded application failure keeps the origin's own error untouched; only an error that does not
         // identify its origin gains the immediate dependency so clients can show where the failure came from.
-        if (result.IsSuccess() || !result.TryGetError(serializer.SerializerOptions, out var forwarded) ||
+        if (!result.TryGetError(serializer.SerializerOptions, out var forwarded) ||
             forwarded.Service is not null || forwarded.Operation is not null) return;
         result.SetError(new ResultError(forwarded.Code, forwarded.TraceId,
             context.Service.Name, context.Operation, forwarded.Fields));

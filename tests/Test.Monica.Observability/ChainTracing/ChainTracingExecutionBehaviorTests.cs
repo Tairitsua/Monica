@@ -52,6 +52,25 @@ public sealed class ChainTracingExecutionBehaviorTests
         tracing.EndException.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(ResultStatus.Unknown)]
+    [InlineData((ResultStatus)460)]
+    public async Task ExecuteAsync_WhenStatusIsInvalid_ShouldRecordFailureAndPreserveResult(ResultStatus status)
+    {
+        var tracing = new TrackingChainTracing();
+        var behavior = new ChainTracingExecutionBehavior<string, Result<string>>(tracing);
+        var expected = new Result<string> { Status = status };
+
+        var result = await behavior.ExecuteAsync(
+            CreateContext<LocalComponent, Result<string>>(),
+            () => Task.FromResult(expected));
+
+        result.Should().BeSameAs(expected);
+        tracing.EndCount.Should().Be(1);
+        tracing.EndSuccess.Should().BeFalse();
+        tracing.EndException.Should().BeNull();
+    }
+
     [Fact]
     public async Task ExecuteAsync_WhenTerminalThrows_ShouldCompleteTraceWithSameExceptionAndRethrow()
     {
