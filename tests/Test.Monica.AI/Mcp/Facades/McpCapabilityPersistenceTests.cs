@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,14 +18,14 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Server;
 using Monica.AI.Abstractions;
-using Monica.Skills.AgentCapabilities.Abstractions;
-using Monica.Skills.AgentCapabilities.Models;
+using Monica.AI.Skills.AgentCapabilities.Abstractions;
+using Monica.AI.Skills.AgentCapabilities.Models;
 using Monica.AI.Chat.Models;
 using Monica.AI.Facades;
-using Monica.Mcp.Abstractions;
-using Monica.Mcp.Facades;
-using Monica.Mcp.Models;
-using Monica.Mcp.Services;
+using Monica.AI.Mcp.Abstractions;
+using Monica.AI.Mcp.Facades;
+using Monica.AI.Mcp.Models;
+using Monica.AI.Mcp.Services;
 using Monica.AI.Models;
 using Monica.AI.Services;
 using Monica.Core.Results;
@@ -196,6 +197,11 @@ public sealed class McpCapabilityPersistenceTests
         var saved = profiles.Current.Profiles.Should().ContainSingle().Which;
         saved.Name.Should().Be(result.Data.Name);
         profiles.Resolve(saved).Headers.Should().Contain("X-Key", "value");
+        // Existing deployments protect headers with this purpose across assembly renames.
+        var protector = scope.Resolve<IDataProtectionProvider>()
+            .CreateProtector("Monica.Mcp.RequestHeaders.v1", "NEW-CLIENT", saved.Endpoint);
+        var headers = protector.Unprotect(saved.RequestHeaders!.ProtectedValue!);
+        JsonSerializer.Deserialize<Dictionary<string, string>>(headers).Should().Contain("X-Key", "value");
         File.Exists(files.Files.GetPath("capabilities.json")).Should().BeFalse();
         await unavailable.DidNotReceive().GetManagementInfoAsync(Arg.Any<CancellationToken>());
         await unavailable.DidNotReceive().RefreshAsync(Arg.Any<CancellationToken>());
@@ -387,7 +393,7 @@ public sealed class McpCapabilityPersistenceTests
         public void Dispose() { }
     }
 
-    private sealed class DisabledMcpServer : global::Monica.Mcp.Abstractions.McpServer<DisabledMcpServer>
+    private sealed class DisabledMcpServer : global::Monica.AI.Mcp.Abstractions.McpServer<DisabledMcpServer>
     {
         public override McpServerDefinition Definition { get; } = new("local", "Protected local definition");
         public override bool IsEnabled => false;

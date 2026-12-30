@@ -1,5 +1,5 @@
-using Monica.Skills.AgentCapabilities.Abstractions;
-using Monica.Skills.AgentCapabilities.Models;
+using Monica.AI.Skills.AgentCapabilities.Abstractions;
+using Monica.AI.Skills.AgentCapabilities.Models;
 
 namespace Monica.AI.Skills.Services;
 

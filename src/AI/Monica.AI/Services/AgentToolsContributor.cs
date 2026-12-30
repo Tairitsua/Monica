@@ -1,5 +1,5 @@
 using Monica.AI.Abstractions;
-using Monica.Skills;
+using Monica.AI.Skills;
 
 namespace Monica.AI.Services;
 

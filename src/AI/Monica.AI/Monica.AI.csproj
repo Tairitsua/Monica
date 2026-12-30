@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../Monica.Skills/Monica.Skills.csproj" />
+    <ProjectReference Include="../Monica.AI.Skills/Monica.AI.Skills.csproj" />
   </ItemGroup>
 
 </Project>

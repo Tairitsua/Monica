@@ -1,10 +1,10 @@
 # Publish tools for agents
 
-Choose a host boundary first. `Monica.Core` owns authoring attributes, `Monica.Skills` builds typed functions and `Monica.Mcp` hosts MCP. A web application can serve tools without adding a chat provider, model, storage directory or UI.
+Choose a host boundary first. `Monica.Core` owns authoring attributes, `Monica.AI.Skills` builds typed functions and `Monica.AI.Mcp` hosts MCP. A web application can serve tools without adding a chat provider, model, storage directory or UI.
 
 ## Publish public operations
 
-Add `Monica.Mcp` to the host of an existing Monica application, such as `dotnet new monica-orders`. Keep the existing application model, type discovery, HTTP authentication and generated operation bindings. Register a named HTTP client pointing at the application API root, including any path base and a trailing slash. Configure its credentials in the application.
+Add `Monica.AI.Mcp` to the host of an existing Monica application, such as `dotnet new monica-orders`. Keep the existing application model, type discovery, HTTP authentication and generated operation bindings. Register a named HTTP client pointing at the application API root, including any path base and a trailing slash. Configure its credentials in the application.
 
 ```csharp
 using Monica.Core.Execution;
@@ -42,7 +42,7 @@ Use the same selector for a dedicated MCP endpoint and direct typed tools in a c
 ```csharp
 using Monica.Core.Authorization.Models;
 using Monica.Modules;
-using Monica.Skills;
+using Monica.AI.Skills;
 
 static void SelectSupport(ToolSelection tools)
 {

@@ -2,7 +2,7 @@
 
 Use SDK exporters for telemetry leaving the process, and Monica's in-process collector (`/telemetry`) to inspect exact instruments and retained observations on the current host. Local collection does not provide durable or cross-instance storage. For process-counter history see [Runtime Metrics](metrics.md); for authoring new instruments use `$monica-opentelemetry`.
 
-Agent tool invocations emit `agent.tool.invoke` spans from `Monica.Skills`. Monica includes that source in tracing. Correlate `agent.endpoint`, `agent.tool.id` and `agent.tool.outcome` with the downstream HTTP or execution span on the same trace. The invocation log omits arguments and response bodies.
+The `Monica.AI.Skills` package emits `agent.tool.invoke` spans on the `Monica.Skills` activity source. Monica includes that source in tracing. Correlate `agent.endpoint`, `agent.tool.id` and `agent.tool.outcome` with the downstream HTTP or execution span on the same trace. The invocation log omits arguments and response bodies.
 
 ## Register SDK exporters and signals
 

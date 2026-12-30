@@ -120,9 +120,9 @@
     <Project Path="src/Documents/Monica.Markdown.UI/Monica.Markdown.UI.csproj" />
   </Folder>
   <Folder Name="/src/AI/">
-    <Project Path="src/AI/Monica.Skills/Monica.Skills.csproj" />
-    <Project Path="src/AI/Monica.Mcp/Monica.Mcp.csproj" />
     <Project Path="src/AI/Monica.AI/Monica.AI.csproj" />
+    <Project Path="src/AI/Monica.AI.Mcp/Monica.AI.Mcp.csproj" />
+    <Project Path="src/AI/Monica.AI.Skills/Monica.AI.Skills.csproj" />
     <Project Path="src/AI/Monica.AI.UI/Monica.AI.UI.csproj" />
   </Folder>
   <Folder Name="/src/DevOps/">

@@ -72,7 +72,7 @@ On a supporting module registration, chain `UseManagementApi()` to select its op
 
 Set `MonicaEndpointPort` through `ConfigureModuleSystem` to restrict marked endpoints to a local port. This adds an HTTP listener by default. Set `AutoAddMonicaHttpListener = false` when the deployment owns the binding. For request summaries and query protection see `$monica-infra-observability` → `references/logging.md`.
 
-Class `Skill<TSelf>` definitions and `[SkillSource]` metadata in `Monica.Core` are inert until a consumer loads `Monica.Skills`. Keep skill types in the discovery scope and register annotated facade types as concrete services. `AddMcp().Publish(...)` selects a host endpoint independently of `AddAISkillSystem()`. See `$monica-infra-ai` for selection, authentication and tool publication.
+Class `Skill<TSelf>` definitions and `[SkillSource]` metadata in `Monica.Core` are inert until a consumer loads `Monica.AI.Skills`. Keep skill types in the discovery scope and register annotated facade types as concrete services. `AddMcp().Publish(...)` selects a host endpoint independently of `AddAISkillSystem()`. See `$monica-infra-ai` for selection, authentication and tool publication.
 
 ## Diagnose composition
 

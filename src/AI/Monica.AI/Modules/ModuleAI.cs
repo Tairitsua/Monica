@@ -1,11 +1,11 @@
-using Monica.Skills.AgentCapabilities.Models;
+using Monica.AI.Skills.AgentCapabilities.Models;
 using Monica.Core.Authorization;
 using Monica.Core.Identity;
 using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Monica.Skills.AgentCapabilities.Abstractions;
-using Monica.Skills.AgentCapabilities.Services;
+using Monica.AI.Skills.AgentCapabilities.Abstractions;
+using Monica.AI.Skills.AgentCapabilities.Services;
 using Monica.AI.Abstractions;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.Chat.Facades;

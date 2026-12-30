@@ -2,14 +2,13 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.AI.Abstractions;
-using Monica.Skills.AgentCapabilities.Abstractions;
+using Monica.AI.Skills.AgentCapabilities.Abstractions;
 using Monica.AI.Skills.Models;
 using Monica.AI.Skills.Services;
 using Monica.Core;
 using Monica.AI.Skills;
 using Monica.Core.Skills;
-using Monica.Skills;
-using Monica.Skills.Internal;
+using Monica.AI.Skills.Internal;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 

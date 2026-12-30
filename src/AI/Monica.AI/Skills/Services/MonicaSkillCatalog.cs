@@ -1,9 +1,8 @@
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.Logging;
-using Monica.Skills.AgentCapabilities.Models;
-using Monica.Skills.AgentCapabilities.Services;
-using Monica.Skills;
-using Monica.Skills.Internal;
+using Monica.AI.Skills.AgentCapabilities.Models;
+using Monica.AI.Skills.AgentCapabilities.Services;
+using Monica.AI.Skills;
 using Monica.AI.Skills.Internal;
 using Monica.AI.Skills.Internal.FileSkill;
 using Monica.AI.Skills.Models;

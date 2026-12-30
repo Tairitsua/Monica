@@ -1,7 +1,7 @@
 using System.Collections.Frozen;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Monica.Skills.AgentCapabilities.Models;
+using Monica.AI.Skills.AgentCapabilities.Models;
 using Monica.AI.Skills.Services;
 using Monica.Core.Skills;
 using Monica.Core.Skills.Annotations;

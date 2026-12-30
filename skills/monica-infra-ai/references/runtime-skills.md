@@ -1,6 +1,8 @@
 # Skills available to chat agents
 
-Register `AddAISkillSystem()` inside `builder.AddMonica(...)` so chat agents discover concrete `Skill<TSelf>` classes in the host's type-discovery scope or file-based Agent Skills directories (brings in `AddAI()` and XML documentation).
+Reference `Monica.AI` for `AddAISkillSystem()`, chat adapters and file skill settings. The shared `Monica.AI.Skills` package provides `AddSkills()` and `ToolSelection` independently of chat. Both assemblies contribute types under the `Monica.AI.Skills` namespace.
+
+Register `AddAISkillSystem()` inside `builder.AddMonica(...)` so chat agents discover concrete `Skill<TSelf>` classes in the host's type-discovery scope or file-based Agent Skills directories. This registration includes AI, shared skills and XML documentation.
 
 ## Register class skills, file skills, and read-only roots
 

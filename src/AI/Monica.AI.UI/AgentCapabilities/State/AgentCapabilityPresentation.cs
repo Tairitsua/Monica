@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Localization;
-using Monica.Skills.AgentCapabilities.Models;
-using Monica.Mcp.Models;
+using Monica.AI.Skills.AgentCapabilities.Models;
+using Monica.AI.Mcp.Models;
 using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.AI.UI.AgentCapabilities.State;

@@ -5,7 +5,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Monica.AI.Abstractions;
-using Monica.Skills.AgentCapabilities.Models;
+using Monica.AI.Skills.AgentCapabilities.Models;
 using Monica.AI.Services;
 using Monica.AI.Services.Support;
 

@@ -3,9 +3,9 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
-using Monica.Mcp.Facades;
+using Monica.AI.Mcp.Facades;
 using Monica.Modules;
-using Monica.Skills;
+using Monica.AI.Skills;
 using Xunit;
 
 namespace Test.Monica.Reference.Api.Composition;

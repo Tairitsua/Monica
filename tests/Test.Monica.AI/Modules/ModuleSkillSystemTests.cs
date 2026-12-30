@@ -1,7 +1,7 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
-using Monica.Skills;
-using Monica.Mcp.Models;
+using Monica.AI.Skills;
+using Monica.AI.Mcp.Models;
 using System.Collections.Concurrent;
 using System.Reflection;
 using AwesomeAssertions;
@@ -9,10 +9,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Monica.Skills.AgentCapabilities.Abstractions;
-using Monica.Skills.AgentCapabilities.Models;
-using Monica.Mcp.Services;
-using Monica.Mcp.Internal;
+using Monica.AI.Skills.AgentCapabilities.Abstractions;
+using Monica.AI.Skills.AgentCapabilities.Models;
+using Monica.AI.Mcp.Services;
+using Monica.AI.Mcp.Internal;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Annotations;
 using Monica.Core.Skills;
@@ -81,7 +81,7 @@ public sealed class ModuleSkillSystemTests
         var project = catalog.FindLocalServer("project")!;
         project.Tools.Should().ContainSingle().Which.Name.Should().Be("test_providers_count_providers");
         project.Manifest.Entries.Single(row => row.Owner == EndpointRouteSkill.NAME).Disposition
-            .Should().Be(global::Monica.Skills.ToolDisposition.MissingModule);
+            .Should().Be(global::Monica.AI.Skills.ToolDisposition.MissingModule);
         await using var management = application.CreateScope(ct);
         var info = await management.Resolve<IAgentCapabilityService>().GetManagementInfoAsync(ct);
         info.McpEntries.Should().ContainSingle().Which.Tools.Should().ContainSingle().Which.Parameters.Should().BeEmpty();

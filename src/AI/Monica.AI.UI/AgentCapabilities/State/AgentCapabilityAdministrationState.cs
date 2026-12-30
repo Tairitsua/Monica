@@ -1,10 +1,10 @@
 using Monica.Core.Configuration;
 using Monica.UI.Hosting;
 using Microsoft.Extensions.Localization;
-using Monica.Skills.AgentCapabilities.Models;
+using Monica.AI.Skills.AgentCapabilities.Models;
 using Monica.AI.Facades;
-using Monica.Mcp.Facades;
-using Monica.Mcp.Models;
+using Monica.AI.Mcp.Facades;
+using Monica.AI.Mcp.Models;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Shared.Support;
 using Monica.Core.Results;

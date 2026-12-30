@@ -3,7 +3,6 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Monica.Core.Skills;
 using Monica.Core.Skills.Models;
-using Monica.Skills.Internal;
 
 namespace Monica.AI.Skills.Internal;
 

@@ -4,7 +4,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
-using Monica.Mcp.Internal;
+using Monica.AI.Mcp.Internal;
 using Monica.Modules;
 using Test.Monica.AI.Chat.Providers;
 

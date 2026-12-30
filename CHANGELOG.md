@@ -18,7 +18,7 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Breaking Changes
 
-- MCP moves from `Monica.AI.Mcp` to the optional `Monica.Mcp` package and namespace. Shared capability types move from `Monica.AI.AgentCapabilities` to `Monica.Skills.AgentCapabilities`. `AddMcp()` no longer registers AI. Class skills no longer declare `McpServerDefinition` or create one server per skill.
+- MCP hosting moves out of `Monica.AI` into the optional `Monica.AI.Mcp` package. Its namespace remains `Monica.AI.Mcp`. Shared capability types move from `Monica.AI.AgentCapabilities` to `Monica.AI.Skills.AgentCapabilities`. `AddMcp()` no longer registers AI. Class skills no longer declare `McpServerDefinition` or create one server per skill.
 
 - `Monica.Authority` now supplies optional JWT authentication. Applications own password storage, organization codes, service accounts and permission encoding. The [named grant example](skills/monica-infra-web/references/application-authorization.md) and [indexed permission template](skills/monica-infra-web/references/permission-bit-authorization.md) use the existing authorization kernel.
 - [JWT issuance and refresh](skills/monica-infra-web/references/jwt-authentication.md) use `IAccessTokenIssuer.Issue` for access alone or `IJwtAuthManager.Issue` for a pair. `RefreshAsync` requires the same stable `uid`, reloads claims and rotates the refresh token once. `RevokeAll` targets the subject on the current host.
@@ -70,7 +70,7 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Migration
 
-- Reference `Monica.Mcp` for MCP hosts. Replace skill-server overrides and exposure switches with `AddMcp().Publish("project", tools => tools.IncludeSkills())` and configure `Mcp.Invoke`. Register `AddAISkillSystem()` separately for chat. Use `McpCapabilityEntry.HostExposureActive` for exposure and `SetEntryEnabledAsync` for runtime narrowing.
+- Reference `Monica.AI.Mcp` for MCP hosts. Replace skill-server overrides and exposure switches with `AddMcp().Publish("project", tools => tools.IncludeSkills())` and configure `Mcp.Invoke`. Register `AddAISkillSystem()` separately for chat. Use `McpCapabilityEntry.HostExposureActive` for exposure and `SetEntryEnabledAsync` for runtime narrowing.
 
 - Replace `StaticAfterStartup` with `ConfigurationReloadBehavior.RequiresRestart`. Read `node.ReloadBehavior` for the effective declaration and `definition.ResolveImpact(path)` for a write. Replace Managed restart flags with `RestartRequired`, `NeedsReview` or `OnlineReloadable` and handle an absent impact when no write committed. Keep checking post-commit warnings. Declare settings through `[Configuration]` instead of calling `IConfigurationDefinitionRegistry.Register`. In BuildingBlocks use `Kind` and `DeclaredReloadBehavior` on configuration details, and `Options`, `Snapshot` or `Monitor` on each usage.
 

@@ -6,7 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../../src/AI/Monica.Mcp/Monica.Mcp.csproj" />
+    <ProjectReference Include="../../src/AI/Monica.AI.Mcp/Monica.AI.Mcp.csproj" />
     <ProjectReference Include="../../examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api/Monica.Reference.Api.csproj" />
     <ProjectReference Include="../../src/Application/Monica.Authority/Monica.Authority.csproj" />
     <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />

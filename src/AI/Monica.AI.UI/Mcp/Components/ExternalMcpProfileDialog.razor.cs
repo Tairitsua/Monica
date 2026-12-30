@@ -1,8 +1,8 @@
 using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using ModelContextProtocol.Client;
-using Monica.Skills.AgentCapabilities.Models;
-using Monica.Mcp.Models;
+using Monica.AI.Skills.AgentCapabilities.Models;
+using Monica.AI.Mcp.Models;
 using Monica.AI.UI.Shared.Support;
 using Monica.Core.Results;
 using Monica.UI.Shared.Components.Dialogs;

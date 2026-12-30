@@ -1,10 +1,10 @@
-using Monica.Skills.Internal;
+using Monica.AI.Skills.Internal;
 using Monica.AI.Configuration.Services;
 using Monica.Core.Configuration;
 using Monica.Core.Authorization;
 using Monica.Modules;
-using Monica.Skills.AgentCapabilities.Abstractions;
-using Monica.Skills.AgentCapabilities.Models;
+using Monica.AI.Skills.AgentCapabilities.Abstractions;
+using Monica.AI.Skills.AgentCapabilities.Models;
 using Monica.Core.Results;
 
 namespace Monica.AI.Facades;

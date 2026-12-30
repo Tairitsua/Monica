@@ -2,15 +2,15 @@
 
 Grant `Mcp.View` for catalog reads and `Mcp.Manage` for connection details, profile changes, probes and skill-pack export. Read-only projections omit external headers and endpoint details. HTTP clients need [endpoint access](../../monica-infra-web/references/access-control.md) through `Mcp.Invoke`.
 
-`AddMcp()` discovers `McpServer<TSelf>` classes in the host's type-discovery scope and manages external HTTP clients. Reference `Monica.Mcp`. It loads `Monica.Skills` and XML documentation independently of chat and providers. To publish business operations, facade methods and class skills together, follow [tool publication](tool-publication.md). For class and file skills, see [runtime skills](runtime-skills.md).
+`AddMcp()` discovers `McpServer<TSelf>` classes in the host's type-discovery scope and manages external HTTP clients. Reference `Monica.AI.Mcp`. It loads `Monica.AI.Skills` and XML documentation independently of chat and providers. To publish business operations, facade methods and class skills together, follow [tool publication](tool-publication.md). For class and file skills, see [runtime skills](runtime-skills.md).
 
 ## Host a local MCP server
 
 Derive from `McpServer<TSelf>`, choose `Http` or `Stdio`, and mark tool methods with `[SkillTool]`.
 
 ```csharp
-using Monica.Mcp.Abstractions;
-using Monica.Mcp.Models;
+using Monica.AI.Mcp.Abstractions;
+using Monica.AI.Mcp.Models;
 using Monica.Core.Skills.Annotations;
 
 public sealed class OperationsMcpServer : McpServer<OperationsMcpServer>

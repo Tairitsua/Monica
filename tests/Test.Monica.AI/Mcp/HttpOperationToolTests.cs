@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.ApplicationModel.Models;
 using Monica.Core.Execution;
 using Monica.Core.XmlDocumentation.Abstractions;
-using Monica.Skills.Internal;
+using Monica.AI.Skills.Internal;
 using NSubstitute;
 
 namespace Test.Monica.AI.Mcp;

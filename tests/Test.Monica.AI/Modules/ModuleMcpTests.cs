@@ -1,5 +1,5 @@
 using AwesomeAssertions;
-using Monica.Mcp.Models;
+using Monica.AI.Mcp.Models;
 using Monica.Modules;
 
 namespace Test.Monica.AI.Modules;

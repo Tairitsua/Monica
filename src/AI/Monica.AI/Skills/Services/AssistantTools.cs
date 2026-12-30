@@ -1,7 +1,7 @@
 using Microsoft.Extensions.AI;
-using Monica.Skills;
-using Monica.Skills.AgentCapabilities.Models;
-using Monica.Skills.Internal;
+using Monica.AI.Skills;
+using Monica.AI.Skills.AgentCapabilities.Models;
+using Monica.AI.Skills.Internal;
 
 namespace Monica.AI.Skills.Services;
 
