@@ -29,7 +29,13 @@ internal sealed class ConfigurationMutationGroupApplyService(
         IReadOnlyDictionary<string, ConfigurationTargetDocument>? observedTargets = null)
     {
         var prepared = await PrepareAsync(request, ct, historical, observedTargets);
-        return new() { Issues = prepared.Issues };
+        return new()
+        {
+            Issues = prepared.Issues,
+            Impact = prepared.Issues.Count == 0
+                ? prepared.Definitions.SelectMany(d => d.Commands).Max(item => (ConfigurationChangeImpact?)item.Impact)
+                : null
+        };
     }
 
     internal async Task<ConfigurationMutationGroupApplyResult> ApplyAsync(
@@ -71,7 +77,7 @@ internal sealed class ConfigurationMutationGroupApplyService(
                     SaveRequest = new()
                     {
                         Definition = d.Target.Definition, Json = d.RawJson,
-                        ExpectedVersion = SharedVersion(d.Commands.Select(cmd => cmd.ExpectedVersion)) ?? d.Target.Version ?? 0,
+                        ExpectedVersion = SharedVersion(d.Commands.Select(item => item.Command.ExpectedVersion)) ?? d.Target.Version ?? 0,
                         Context = request.Context
                     },
                     Histories = d.Histories
@@ -162,7 +168,7 @@ internal sealed class ConfigurationMutationGroupApplyService(
             var definition = target.Definition;
             var json = target.RawJson;
             var histories = new List<ConfigurationValueHistory>();
-            var normalizedCommands = new List<ConfigurationMutationCommand>();
+            var normalizedCommands = new List<PreparedCommand>();
             var beforeIssues = issues.Count;
             foreach (var command in commands)
             {
@@ -199,14 +205,14 @@ internal sealed class ConfigurationMutationGroupApplyService(
                     {
                         HistoryId = $"{groupId}:{commandOrder++:D8}", DefinitionKey = definition.DefinitionKey,
                         LogicalPath = normalized.LogicalPath, ConfigurationPath = pathProjector.Project(definition.SectionPath, normalized.LogicalPath),
-                    MutationKind = normalized.MutationKind,
+                        MutationKind = normalized.MutationKind,
                         State = normalized.MutationKind == ConfigurationMutationKind.Remove ? ConfigurationValueState.Removed : ConfigurationValueState.Active,
                         OldValue = old, NewValue = normalized.MutationKind == ConfigurationMutationKind.Remove
                             ? ConfigurationStoredValue.Null : editor.ReadValue(definition, json, normalized.LogicalPath) ?? normalized.Value,
                         ModifiedTime = group.CreatedTime, ModifierId = group.ModifierId, ModifierName = group.ModifierName,
                         Reason = group.Reason, MutationGroupId = groupId
                     });
-                    normalizedCommands.Add(normalized);
+                    normalizedCommands.Add(new(normalized, path.Node.Impact));
                 }
                 catch (ConfigurationValidationFailedException exception)
                 {
@@ -241,17 +247,16 @@ internal sealed class ConfigurationMutationGroupApplyService(
     private static void AddApplied(Dictionary<string, ConfigurationMutationOutcome> outcomes, PreparedDefinition prepared,
         long version, DateTimeOffset modifiedTime)
     {
-        foreach (var command in prepared.Commands)
+        foreach (var (command, impact) in prepared.Commands)
         {
             var definition = prepared.Target.Definition;
-            var behavior = ConfigurationSchemaNavigator.ResolvePath(definition.Root, command.LogicalPath)?.ReloadBehaviorOverride ?? definition.ReloadBehavior;
             outcomes[command.RequestId] = new()
             {
                 RequestId = command.RequestId, Status = ConfigurationMutationOutcomeStatus.Applied,
                 Result = new()
                 {
                     DefinitionKey = definition.DefinitionKey, LogicalPath = command.LogicalPath,
-                    NewVersion = version, ModifiedTime = modifiedTime, RequiresRestart = behavior.RequiresProcessRestart()
+                    NewVersion = version, ModifiedTime = modifiedTime, Impact = impact
                 }
             };
         }
@@ -260,8 +265,9 @@ internal sealed class ConfigurationMutationGroupApplyService(
     private static ConfigurationPostCommitIssue Issue(ConfigurationPostCommitIssueKind kind, string source, string message, Exception exception) =>
         new() { Kind = kind, Source = source, Message = message, Detail = exception.ToString() };
 
+    private readonly record struct PreparedCommand(ConfigurationMutationCommand Command, ConfigurationChangeImpact Impact);
     private sealed record PreparedDefinition(ConfigurationTargetDocument Target, string? RawJson,
-        IReadOnlyList<ConfigurationMutationCommand> Commands, IReadOnlyList<ConfigurationValueHistory> Histories);
+        IReadOnlyList<PreparedCommand> Commands, IReadOnlyList<ConfigurationValueHistory> Histories);
     private sealed record PreparedGroup(ConfigurationMutationGroup Group, IReadOnlyList<PreparedDefinition> Definitions,
         IReadOnlyList<ConfigurationValidationIssue> Issues);
 }

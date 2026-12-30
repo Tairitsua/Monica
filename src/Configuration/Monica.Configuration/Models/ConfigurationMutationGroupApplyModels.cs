@@ -37,6 +37,8 @@ public sealed record ConfigurationMutationGroupApplyResult
     /// <summary>Structured findings from the single candidate-validation pass; present on validation rejection.</summary>
     public IReadOnlyList<ConfigurationValidationIssue> Issues { get; init; } = [];
     public IReadOnlyList<ConfigurationMutationOutcome> Outcomes { get; init; } = [];
+    /// <summary>Highest impact of committed commands, or null when no command committed.</summary>
+    public ConfigurationChangeImpact? Impact => Outcomes.Max(outcome => outcome.Result?.Impact);
     /// <summary>Durable changes may already be Applied when these side effects fail.</summary>
     public IReadOnlyList<ConfigurationPostCommitIssue> PostCommitIssues { get; init; } = [];
     public string? Message { get; init; }

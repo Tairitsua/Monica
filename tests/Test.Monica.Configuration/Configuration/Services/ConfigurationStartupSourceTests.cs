@@ -49,7 +49,7 @@ public sealed class ConfigurationStartupSourceTests
             var context = new ConfigurationRuntimeContext { StartupOptions = reader };
             context.Capture(configuration);
             var registry = new ConfigurationDefinitionRegistry();
-            registry.Register(definition);
+            registry.Publish([definition]);
             var inspector = new ConfigurationSourceInspector(context, registry,
                 new ConfigurationPathProjector(), Options.Create(new ModuleConfigurationOption()));
             if (environmentFile)

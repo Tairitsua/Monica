@@ -36,7 +36,7 @@ public sealed class OptionsOrderProcessing
 }
 ```
 
-Choose `IOptionsSnapshot<T>` for a scoped value or `IOptionsMonitor<T>` for a long-lived consumer that supports live changes. Match the declared reload behavior to those consumers.
+Choose `IOptionsSnapshot<T>` for a scoped value or `IOptionsMonitor<T>` for a long-lived consumer that supports live changes. Declare the class default and any property overrides according to how consumers use the values. The BuildingBlocks catalog lists each distinct constructor accessor and the class default. An `IOptions<T>` consumer of a class declared `OnlineReloadable` merits a cache review. This diagnostic never changes the configuration contract or the [impact of a write](../../../monica-infra-configuration/references/runtime-changes.md#review-write-impact).
 
 ### Startup persistence settings
 

@@ -416,7 +416,7 @@ public sealed class ConfigurationSourceInspectorTests : IDisposable
         var runtimeContext = new ConfigurationRuntimeContext();
         runtimeContext.Capture(configuration);
         var registry = new ConfigurationDefinitionRegistry();
-        registry.Register(definition ?? TestConfigurationFactory.Definition());
+        registry.Publish([definition ?? TestConfigurationFactory.Definition()]);
 
         return new ConfigurationSourceInspector(
             runtimeContext,

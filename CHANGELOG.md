@@ -16,6 +16,8 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Breaking Changes
 
+- [Configuration](skills/monica-infra-configuration/references/runtime-changes.md#review-write-impact) now reports `Impact` on Managed writes and previews. `ConfigurationMutationResult` and `OptionsWriteResult` no longer expose `RequiresRestart`. The definition registry is read-only and the scanner resolves inherited behavior and subtree impact once. BuildingBlocks reports class declarations and constructor accessors without changing reload metadata.
+
 - Use `ModuleWebStage.AfterAuthorization` in place of `ModuleWebStage.AfterRouting` for module middleware. Its position is unchanged. Keep native CORS at the [host `pipeline.AfterRouting` callback](skills/monica-infra-hosting/references/host-composition.md#place-native-middleware) before authentication.
 - Inspect modules through `MonicaApplication.Modules` and `.Dependencies`. Read `RuntimeSnapshots` for order and use `GetModuleProviders(Type)` with `snapshot.Provider` for provider metadata. The public module instance, generic provider lookup, registry logger, registration summary and convenience order map have been removed.
 - Resolve `JobSchedulerFacade` and `OpenTelemetryFacade` from the caller's scope. Scheduler internals, service registration workers, trace and metrics implementations, default execution behaviors, EventBus dispatch adapters, Markdown defaults and Core's wire, discovery, logging and exception adapters are no longer public. Use the module registrations and public provider contracts. Replace direct `JobExecutor` calls in tests with the [scoped test helper](skills/monica-application-unit-testing/references/templates.md#recurring-jobs).
@@ -60,6 +62,8 @@ This project follows semantic versioning for public NuGet packages. Release cand
 - Test projects were consolidated into 12 suites under `tests/Test.Monica.*`.
 
 ### Migration
+
+- Replace `StaticAfterStartup` with `ConfigurationReloadBehavior.RequiresRestart`. Read `node.ReloadBehavior` for the effective declaration and `definition.ResolveImpact(path)` for a write. Replace Managed restart flags with `RestartRequired`, `NeedsReview` or `OnlineReloadable` and handle an absent impact when no write committed. Keep checking post-commit warnings. Declare settings through `[Configuration]` instead of calling `IConfigurationDefinitionRegistry.Register`. In BuildingBlocks use `Kind` and `DeclaredReloadBehavior` on configuration details, and `Options`, `Snapshot` or `Monitor` on each usage.
 
 Packages that no longer exist, and where their contents went:
 

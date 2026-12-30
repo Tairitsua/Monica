@@ -98,10 +98,7 @@ public sealed class MonicaConfigurationProviderPartialReloadTests : IDisposable
         params ConfigurationDefinition[] definitions)
     {
         var registry = new ConfigurationDefinitionRegistry();
-        foreach (var definition in definitions)
-        {
-            registry.Register(definition);
-        }
+        registry.Publish(definitions);
 
         var configuration = new ConfigurationBuilder().Build();
         var runtimeContext = new ConfigurationRuntimeContext();

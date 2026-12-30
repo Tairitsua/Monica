@@ -81,9 +81,12 @@ public sealed record ConfigurationNodeDefinition
         && TextSemantic == ConfigurationTextSemantic.RegexPattern;
 
     /// <summary>
-    /// Gets a reload behavior override for this node.
+    /// Gets the effective declaration after inheritance has been resolved during discovery.
     /// </summary>
-    public ConfigurationReloadBehavior? ReloadBehavior { get; init; }
+    public ConfigurationReloadBehavior ReloadBehavior { get; init; } = ConfigurationReloadBehavior.Unknown;
+
+    /// <summary>Impact of writing this node, including all descendants and collection templates.</summary>
+    public ConfigurationChangeImpact Impact { get; init; } = ConfigurationChangeImpact.NeedsReview;
 
     /// <summary>
     /// Gets dictionary metadata when this node is a dictionary.

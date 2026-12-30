@@ -1,3 +1,4 @@
+@using Monica.Configuration.Models
 @using Monica.ApplicationModel.Models
 @using Monica.Core.Execution
 @implements IDisposable
@@ -306,15 +307,11 @@
                 <h3>@T("secConfig")</h3><p class="bb-sheet-hint">@T("configHint")</p>
                 <dl class="bb-dossier-kv">
                     <div><dt>@T("kDefKey")</dt><dd><code>@config.DefinitionKey</code><MoCopyButton Value="@config.DefinitionKey" Label="@L["Workbench:copy"]" /></dd></div>
-                    <div><dt>@T("kReloadMode")</dt><dd>
-                        @if (config.IsOffline is { } offline)
-                        {
-                            <span class="mo-vl-status mo-vl-status--pill mo-vl-role--@(offline ? "warning" : "info")">
-                                <i class="mo-vl-status-dot" aria-hidden="true"></i>@L.GetConfigurationModeText(offline)
-                            </span>
-                        }
-                        else { <span class="bb-hatch-pill">@L.GetConfigurationModeText(null)</span> }
-                    </dd></div>
+                    <div><dt>@T("kOwnership")</dt><dd>@(config.Kind == ConfigurationKind.Startup ? T("startup") : T("managed"))</dd></div>
+                    @if (config.Kind == ConfigurationKind.Managed)
+                    {
+                        <div><dt>@T("kDeclaredDefault")</dt><dd>@L.GetDeclaredReloadText(config.DeclaredReloadBehavior)</dd></div>
+                    }
                 </dl>
                 <h4 class="bb-sheet-subhead">@T("kConfigConsumers")</h4>
                 @if (config.Usages.Count == 0) { <p class="bb-sheet-empty-note">@T("noConfigConsumers")</p> }
@@ -324,7 +321,16 @@
                         @foreach (var usage in config.Usages)
                         {
                             <li><button type="button" class="bb-sheet-relation" @onclick="() => GoTo(usage.BuildingBlock.Key)">
-                                <span class="bb-relation-copy"><strong>@MoIdentifier.Wrap(usage.BuildingBlock.Title)</strong><code class="bb-clr-key">@MoIdentifier.Wrap(usage.BuildingBlock.Key)</code></span>
+                                <span class="bb-relation-copy">
+                                    <strong>@MoIdentifier.Wrap(usage.BuildingBlock.Title)</strong>
+                                    <code class="bb-clr-key">@MoIdentifier.Wrap(usage.BuildingBlock.Key)</code>
+                                    @if (config.Kind == ConfigurationKind.Managed &&
+                                         config.DeclaredReloadBehavior == ConfigurationReloadBehavior.OnlineReloadable &&
+                                         usage.UsageType == EConfigurationUsageType.Options)
+                                    {
+                                        <small class="bb-sheet-hint">@T("cacheRisk")</small>
+                                    }
+                                </span>
                                 <span class="mo-vl-capsule mo-vl-role--info">@L.GetConfigurationUsageText(usage.UsageType)</span>
                                 <MoIcon Icon="@MoIcons.ChevronRight" Size="15px" />
                             </button></li>

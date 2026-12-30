@@ -1,3 +1,4 @@
+using Monica.Configuration.Models;
 using Microsoft.Extensions.Localization;
 using Monica.BuildingBlocks.Models;
 using Monica.BuildingBlocks.UI.Models;
@@ -115,23 +116,21 @@ public static class BuildingBlocksLocalizationExtensions
         };
     }
 
-    public static string GetConfigurationModeText(this IStringLocalizer<BuildingBlocksResource> localizer, bool? isOffline)
+    public static string GetDeclaredReloadText(this IStringLocalizer<BuildingBlocksResource> localizer,
+        ConfigurationReloadBehavior behavior) => behavior switch
     {
-        return isOffline switch
-        {
-            true => localizer["Shared:ConfigurationModes:Offline"].Value,
-            false => localizer["Shared:ConfigurationModes:Online"].Value,
-            null => localizer["Shared:ConfigurationModes:Unknown"].Value
-        };
-    }
+        ConfigurationReloadBehavior.OnlineReloadable => localizer["Shared:ConfigurationDefaults:Online"].Value,
+        ConfigurationReloadBehavior.RequiresRestart => localizer["Shared:ConfigurationDefaults:Restart"].Value,
+        _ => localizer["Shared:ConfigurationDefaults:Unknown"].Value
+    };
 
     public static string GetConfigurationUsageText(this IStringLocalizer<BuildingBlocksResource> localizer, EConfigurationUsageType usage)
     {
         return usage switch
         {
-            EConfigurationUsageType.Offline => localizer["Shared:ConfigurationUsageTypes:Offline"].Value,
-            EConfigurationUsageType.OnlineSnapshot => localizer["Shared:ConfigurationUsageTypes:OnlineSnapshot"].Value,
-            EConfigurationUsageType.OnlineMonitor => localizer["Shared:ConfigurationUsageTypes:OnlineMonitor"].Value,
+            EConfigurationUsageType.Options => localizer["Shared:ConfigurationUsageTypes:Options"].Value,
+            EConfigurationUsageType.Snapshot => localizer["Shared:ConfigurationUsageTypes:Snapshot"].Value,
+            EConfigurationUsageType.Monitor => localizer["Shared:ConfigurationUsageTypes:Monitor"].Value,
             EConfigurationUsageType.Unknown => localizer["Shared:ConfigurationUsageTypes:Unknown"].Value,
             _ => localizer["Shared:ConfigurationUsageTypes:Unknown"].Value
         };

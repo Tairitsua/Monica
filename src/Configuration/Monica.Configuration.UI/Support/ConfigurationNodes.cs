@@ -86,7 +86,9 @@ internal static class ConfigurationNodes
 
     internal static PendingChange CreateChange(ConfigurationDefinitionState state, ConfigurationNodeDefinition node, LogicalPath path,
         ConfigurationMutationKind kind, ConfigurationStoredValue value, ConfigurationStoredValue? old)
-        => new()
+    {
+        var resolved = Resolve(state.Definition.Root, path);
+        return new()
         {
             DefinitionKey = state.Definition.DefinitionKey,
             DefinitionDisplayName = state.Definition.DisplayName,
@@ -96,9 +98,10 @@ internal static class ConfigurationNodes
             Value = value,
             OriginalValue = old,
             ExpectedVersion = state.EffectiveValueVersion ?? 0,
-            IsSensitive = ContainsSensitiveValue(Resolve(state.Definition.Root, path)),
+            IsSensitive = ContainsSensitiveValue(resolved),
             NodeKind = node.NodeKind,
             ValueKind = node.ValueKind,
-            ReloadBehavior = node.ResolveEffectiveReloadBehavior(state.Definition)
+            Impact = resolved?.Impact
         };
+    }
 }

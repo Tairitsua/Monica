@@ -44,8 +44,7 @@ public sealed class BuildingBlockEventTemplateTests
             options,
             options.Naming,
             NullLogger<BuildingBlockCatalog>.Instance,
-            assembly.GetTypes().Select(CreateShape),
-            configurationDefinitionRegistry: null);
+            assembly.GetTypes().Select(CreateShape));
 
         var eventUnit = catalog.GetAll<DomainEventBuildingBlock>().Should().ContainSingle().Which;
         var handlerUnit = catalog.GetAll<EventHandlerBuildingBlock>().Should().ContainSingle().Which;

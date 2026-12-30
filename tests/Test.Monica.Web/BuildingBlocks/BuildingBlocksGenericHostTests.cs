@@ -2,7 +2,10 @@ using Monica.Testing.Hosting;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Monica.Configuration.Abstractions;
+using Monica.Configuration.Bootstrap;
+using Monica.Core.Configuration;
 using Monica.Configuration.Models;
 using Monica.Core;
 using Monica.Core.Modularity.Extensions;
@@ -37,25 +40,54 @@ public sealed class BuildingBlocksGenericHostTests
             && !snapshot.RequiresWebHost);
     }
 
-    [Fact]
-    public void Composition_ShouldEnrichReloadBehaviorBeforeCatalogResolution()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Composition_KeepsTheSameConfigurationContractAndReload(bool enabled)
     {
-        var builder = Host.CreateApplicationBuilder();
-        builder.AddMonicaWithTestDiscovery(typeof(BuildingBlocksGenericHostTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.BuildingBlocks"), monica =>
+        var directory = Directory.CreateTempSubdirectory("monica-configuration-");
+        try
         {
-            monica.ConfigureTypeDiscovery(options => options
-                .ExcludeDefault()
-                .Add(typeof(BuildingBlockCatalogTests).Assembly));
-            monica.AddConfiguration();
-            monica.AddBuildingBlocks();
-        });
+            var builder = Host.CreateApplicationBuilder();
+            builder.AddMonicaWithTestDiscovery(typeof(BuildingBlocksGenericHostTests).Assembly,
+                type => type == typeof(BuildingBlockCatalogTests.ReloadableOptions)
+                    || type == typeof(BuildingBlockCatalogTests.ReloadableOptionsConsumer), monica =>
+                {
+                    monica.ConfigureTypeDiscovery(options => options.ExcludeDefault().Add(typeof(BuildingBlockCatalogTests).Assembly));
+                    monica.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
+                    monica.AddConfiguration(MonicaConfigurationInputPlan.Create(inputs =>
+                        inputs.UseFileConfigurationStore(options => options.RootDirectory = directory.FullName)));
+                    if (enabled) monica.AddBuildingBlocks();
+                });
 
-        using var host = builder.Build();
-        var registry = host.Services.GetRequiredService<IConfigurationDefinitionRegistry>();
+            using var host = builder.Build();
+            var registry = host.Services.GetRequiredService<IConfigurationDefinitionRegistry>();
+            var definition = registry.GetRequired("Test.ReloadableOptions");
+            if (enabled)
+            {
+                var catalog = host.Services.GetRequiredService<IBuildingBlockCatalog>();
+                Assert.NotNull(catalog.FindByFullName(typeof(BuildingBlockCatalogTests.ReloadableOptionsConsumer).FullName));
+                Assert.Same(definition, registry.GetRequired(definition.DefinitionKey));
+            }
+            Assert.Equal(ConfigurationReloadBehavior.Unknown, definition.ReloadBehavior);
 
-        // Composition infers the behavior before a consumer asks for the building-block catalog.
-        registry.TryGet("Test.ReloadableOptions", out var definition).Should().BeTrue();
-        definition!.ReloadBehavior.Should().Be(ConfigurationReloadBehavior.OnlineReloadable);
+            await host.StartAsync(TestContext.Current.CancellationToken);
+            await using var scope = host.Services.CreateAsyncScope();
+            var monitor = scope.ServiceProvider.GetRequiredService<IOptionsMonitor<BuildingBlockCatalogTests.ReloadableOptions>>();
+            Assert.Equal(0, monitor.CurrentValue.Limit);
+            var editor = scope.ServiceProvider.GetRequiredService<IOptionsEditor<BuildingBlockCatalogTests.ReloadableOptions>>();
+            var saved = await editor.UpdateAsync(edit => edit.Set(x => x.Limit, 42),
+                "Verify configuration ownership", TestContext.Current.CancellationToken);
+            Assert.Equal(OptionsWriteStatus.Applied, saved.Status);
+            Assert.Equal(ConfigurationChangeImpact.NeedsReview, saved.Impact);
+            Assert.Empty(saved.Warnings);
+            Assert.Equal(42, monitor.CurrentValue.Limit);
+            await host.StopAsync(TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
     [Fact]

@@ -154,7 +154,7 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
 
         _services = services;
         _runtimeContext.AutonomousWork = Application.Application.AutonomousWork;
-        services.TryAddSingleton<IConfigurationDefinitionRegistry>(_definitionRegistry);
+        services.AddSingleton<IConfigurationDefinitionRegistry>(_definitionRegistry);
         services.TryAddSingleton(_runtimeContext);
         services.TryAddSingleton(_providerAccessor);
         services.TryAddSingleton<ConfigurationValidator>();
@@ -326,7 +326,7 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
             ?? throw new InvalidOperationException($"{nameof(ModuleConfiguration)} services have not been configured.");
 
         _runtimeContext.StartupOptions!.RegisterDefinitions(registrations);
-        _definitionRegistry.RegisterRange(registrations.Select(static registration => registration.Definition));
+        _definitionRegistry.Publish(registrations.Select(static registration => registration.Definition));
 
         foreach (var registration in registrations.Where(registration => registration.Definition.Kind == ConfigurationKind.Managed))
         {

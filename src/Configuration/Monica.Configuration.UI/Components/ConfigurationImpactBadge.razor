@@ -1,0 +1,18 @@
+@inject IStringLocalizer<ConfigurationUIResource> L
+
+@if (Impact is { } impact)
+{
+    var label = ConfigurationImpactFormatter.Label(impact, L);
+    <span title="@ConfigurationImpactFormatter.Description(impact, L)">
+        <ConfigurationBadge Role="@ConfigurationImpactFormatter.Role(impact)">
+            @(WholeDocument ? L["Impact:WholeDocument", label].Value : label)
+        </ConfigurationBadge>
+    </span>
+}
+
+@code {
+    /// <summary>Identifies a root replacement when individual field edits can differ.</summary>
+    [Parameter] public bool WholeDocument { get; set; }
+    /// <summary>The declared impact of this write scope. Empty or invalid previews have no impact.</summary>
+    [Parameter, EditorRequired] public ConfigurationChangeImpact? Impact { get; set; }
+}

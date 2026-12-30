@@ -10,7 +10,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Application\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
-    <ProjectReference Include="..\..\Configuration\Monica.Configuration\Monica.Configuration.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
     <ProjectReference Include="..\..\Messaging\Monica.DataChannel\Monica.DataChannel.csproj" />
     <ProjectReference Include="..\..\Messaging\Monica.EventBus\Monica.EventBus.csproj" />

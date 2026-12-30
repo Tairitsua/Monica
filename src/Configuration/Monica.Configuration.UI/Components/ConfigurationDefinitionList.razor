@@ -441,7 +441,7 @@
         if (definition.Kind == ConfigurationKind.Startup)
             return RestartDefinitionKeys.Contains(definition.DefinitionKey) ? (MoIcons.Restart, "tone-warning") : (MoIcons.Lock, "tone-info");
         if (DriftedDefinitionKeys.Contains(definition.DefinitionKey)) return (MoIcons.Refresh, "tone-warning");
-        if (DefinitionDetails.TryGetValue(definition.DefinitionKey, out var detail) && detail.ReloadBehavior.RequiresProcessRestart())
+        if (DefinitionDetails.TryGetValue(definition.DefinitionKey, out var detail) && detail.Root.Impact == ConfigurationChangeImpact.RestartRequired)
             return (MoIcons.Sliders, "tone-secondary");
         return (MoIcons.Sliders, "tone-primary");
     }

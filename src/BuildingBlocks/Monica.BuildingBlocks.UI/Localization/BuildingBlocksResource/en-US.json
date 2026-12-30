@@ -103,15 +103,15 @@
       "Warning": "Warning",
       "Error": "Error"
     },
-    "ConfigurationModes": {
-      "Offline": "Offline configuration",
-      "Online": "Online configuration",
-      "Unknown": "Unknown mode"
+    "ConfigurationDefaults": {
+      "Online": "Online reload",
+      "Restart": "Restart required",
+      "Unknown": "Unspecified"
     },
     "ConfigurationUsageTypes": {
-      "Offline": "IOptions",
-      "OnlineSnapshot": "IOptionsSnapshot",
-      "OnlineMonitor": "IOptionsMonitor",
+      "Options": "IOptions",
+      "Snapshot": "IOptionsSnapshot",
+      "Monitor": "IOptionsMonitor",
       "Unknown": "Unknown usage"
     },
     "MethodModifiers": {
@@ -555,7 +555,7 @@
     "retry": "Retry",
     "scopeNote": "The startup catalog is fixed. Refresh reads existing resources and role summaries without activating components.",
     "sheet": {
-      "configHint": "Definition metadata and discovered options accessor patterns; live configuration values are never loaded here.",
+      "configHint": "Class defaults and constructor accessors only. Properties can override the default. No configuration values are read.",
       "domainCoreRoleNote": "This domain-core block runs its background work under role {0}.",
       "domainCoreSharedNote": "This domain-core block is available to colocated roles as shared code.",
       "hostNote": "This block belongs to the current host's composition assembly.",
@@ -580,7 +580,11 @@
       "remoteRoleNote": "Published calls follow required role {0} over HTTP to {1}.",
       "kOwner": "Owner",
       "kPublishedDomain": "Published for subdomain",
-      "kReloadMode": "Inferred reload behavior",
+      "kOwnership": "Ownership",
+      "managed": "Managed",
+      "startup": "Startup (frozen until restart)",
+      "kDeclaredDefault": "Class default",
+      "cacheRisk": "IOptions can retain the previous value. Check how this consumer reads changes.",
       "kRole": "Owning runtime role",
       "kActiveOwner": "ActiveOwner constraint",
       "kRuntimeStatus": "Instance runtime state",

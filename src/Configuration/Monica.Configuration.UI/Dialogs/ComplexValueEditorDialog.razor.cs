@@ -175,11 +175,6 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
     private ConfigurationScrollInteropSession? _scrollInteropSession;
     private DotNetObjectReference<ComplexValueEditorDialog>? _scrollObserver;
 
-    private ConfigurationReloadBehavior EffectiveReloadBehavior => ActiveNode.ResolveEffectiveReloadBehavior(ActiveDefinition);
-
-    private string ReloadBehaviorMessage =>
-        ConfigurationReloadBehaviorFormatter.Description(EffectiveReloadBehavior, L);
-
     private bool RequiresNewEntryKey =>
         _focusNode.NodeKind == ConfigurationNodeKind.Dictionary
         || _focusNode is { NodeKind: ConfigurationNodeKind.List, ListTemplate.SupportsPerItemMutation: true };
@@ -1167,11 +1162,6 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
     {
         var value = ReadScalarAsString(node);
         return value is null ? null : ConfigurationRegexTextCodec.NormalizeDisplayValue(schema, value);
-    }
-
-    private ConfigurationReloadBehavior EffectiveReloadBehaviorFor(ConfigurationNodeDefinition schema)
-    {
-        return schema.ResolveEffectiveReloadBehavior(ActiveDefinition);
     }
 
     private string DisplayName(ConfigurationNodeDefinition schema)

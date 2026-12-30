@@ -32,7 +32,7 @@
                                     @L[change.MutationKind == ConfigurationMutationKind.Remove ? "Mutation:Kinds:Remove" : "Mutation:Kinds:Set"]
                                 </ConfigurationBadge>
                             }
-                            <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(change.ReloadBehavior)">@ConfigurationReloadBehaviorFormatter.Label(change.ReloadBehavior, L)</ConfigurationBadge>
+                            <ConfigurationImpactBadge Impact="change.Impact" />
                         </div>
                         <ConfigurationPendingChangeValue Change="change" />
                     </div>

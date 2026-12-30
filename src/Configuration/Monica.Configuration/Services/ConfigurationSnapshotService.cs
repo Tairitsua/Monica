@@ -45,6 +45,7 @@ internal sealed class ConfigurationSnapshotService(
         return new()
         {
             SnapshotId = snapshotId, Targets = plan.Changes, SkippedDefinitionKeys = plan.Skipped, Issues = preview.Issues,
+            Impact = preview.Impact,
             ExpectedVersions = plan.Documents.ToDictionary(pair => pair.Key, pair => pair.Value.Version ?? 0, StringComparer.OrdinalIgnoreCase)
         };
     }

@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Monica.Configuration.Models;
 
 namespace Monica.Core.Configuration;
 
@@ -97,6 +98,6 @@ public sealed record OptionsWriteResult(OptionsWriteStatus Status)
     public IReadOnlyList<OptionsWriteIssue> Issues { get; init; } = [];
     /// <summary>Non-fatal problems with audit, local refresh, notification or version capture.</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
-    /// <summary>Whether any committed setting is declared restart-only.</summary>
-    public bool RequiresRestart { get; init; }
+    /// <summary>Highest declared subtree impact across committed edits, or null when nothing was committed.</summary>
+    public ConfigurationChangeImpact? Impact { get; init; }
 }

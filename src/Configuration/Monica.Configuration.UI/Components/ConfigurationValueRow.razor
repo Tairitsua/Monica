@@ -8,7 +8,6 @@
 @implements IAsyncDisposable
 
 @{
-    var reload = Node.ResolveEffectiveReloadBehavior(Definition);
     var issue = Issue;
     var target = ExactChange?.Value ?? TargetValue;
     var source = EffectiveValue?.EffectiveSource;
@@ -23,9 +22,10 @@
                 { <span class="cfg-req-star" title="@L["State:Value:Required"]">*</span> }
             </h3>
             @if (Node.IsSensitive) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:Sensitive"]</ConfigurationBadge> }
-            @if (Definition.Kind == ConfigurationKind.Managed && reload != Definition.ReloadBehavior)
+            @if (Definition.Kind == ConfigurationKind.Managed &&
+                 (Node.Impact != Definition.Root.Impact || Node.ReloadBehavior != Definition.ReloadBehavior))
             {
-                <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(reload)">@ConfigurationReloadBehaviorFormatter.Label(reload, L)</ConfigurationBadge>
+                <ConfigurationImpactBadge Impact="Node.Impact" />
             }
             @if (HasPending) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:State:Staged"]</ConfigurationBadge> }
             @if (issue is not null) { <ConfigurationBadge Role="MoVisualRole.Error">@L["Console:InvalidField"]</ConfigurationBadge> }

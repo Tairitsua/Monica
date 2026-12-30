@@ -157,20 +157,17 @@
       "Remove": "Remove"
     }
   },
-  "ReloadBehaviors": {
+  "Impact": {
+    "WholeDocument": "Whole document · {0}",
     "Labels": {
-      "Inherit": "Inherited reload mode",
-      "Unknown": "Reload mode pending review",
-      "OnlineReloadable": "Online reloadable",
-      "RequiresRestart": "Restart required",
-      "StaticAfterStartup": "Fixed after startup"
+      "NeedsReview": "Needs review",
+      "OnlineReloadable": "Online reload supported",
+      "RestartRequired": "Restart required"
     },
     "Descriptions": {
-      "Inherit": "Inherit the reload behavior of the containing configuration.",
-      "Unknown": "Monica cannot confirm whether this configuration is read by the running service online. Saving may require a service restart.",
-      "OnlineReloadable": "The running service can read the new value online after it is saved.",
-      "RequiresRestart": "Restart the service after saving before relying on the new value.",
-      "StaticAfterStartup": "This configuration is read during service startup, so saving requires a service restart."
+      "NeedsReview": "Reload behavior is unspecified for part of this scope. Check how consumers read the new values.",
+      "OnlineReloadable": "All settings in this scope declare online reload support. Check any reload warnings after saving.",
+      "RestartRequired": "Writing this entire scope includes a setting that requires a restart. Individual fields can differ."
     }
   },
   "History": {
@@ -217,7 +214,7 @@
       "DefinitionKey": "Definition key: {0}",
       "ClrType": "CLR type: {0}",
       "NodeKind": "Node kind: {0}",
-      "ReloadBehavior": "Reload behavior: {0}",
+      "Impact": "Write impact · {0}",
       "Description": "Description: {0}",
       "CollapsedRows": "Collapsed fields: {0}"
     },
@@ -852,7 +849,6 @@
     "WholeList": "Replaces the entire list",
     "EntrySearch": "Search entries",
     "Atomic": "Save {0} changes across {1} definitions in one transaction.",
-    "RestartCount": "Changes requiring restart · {0}",
     "Versions": "Expected Store versions",
     "Create": "New document",
     "Recheck": "The original Store version is unavailable. Review the changed paths or refresh the definition."

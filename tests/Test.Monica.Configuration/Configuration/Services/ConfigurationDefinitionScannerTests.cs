@@ -13,6 +13,79 @@ namespace Test.Monica.Configuration.Services;
 public class ConfigurationDefinitionScannerTests
 {
     [Fact]
+    public void Scan_ResolvesInheritedDeclarationsAndIncludesAllTemplateDescendantsInSubtreeImpact()
+    {
+        var definition = CreateScanner().Scan(typeof(ImpactOptions));
+        Assert.Equal(ConfigurationReloadBehavior.OnlineReloadable, definition.ReloadBehavior);
+        Assert.Equal(ConfigurationChangeImpact.RestartRequired, definition.Root.Impact);
+        Assert.Equal(ConfigurationChangeImpact.OnlineReloadable, definition.ResolveImpact(LogicalPath.FromProperties("live")));
+        Assert.Null(definition.ResolveImpact(LogicalPath.FromProperties("missing")));
+
+        var branch = definition.Root.Children.Single(node => node.Name == "Branch");
+        Assert.Equal(ConfigurationReloadBehavior.Unknown, branch.ReloadBehavior);
+        Assert.Equal(ConfigurationChangeImpact.NeedsReview, branch.Impact);
+        Assert.Equal(ConfigurationReloadBehavior.Unknown, branch.Children.Single(node => node.Name == "Default").ReloadBehavior);
+        Assert.Equal(ConfigurationChangeImpact.OnlineReloadable,
+            definition.ResolveImpact(LogicalPath.FromProperties("Branch", "Live")));
+
+        var list = LogicalPath.FromProperties("Workers");
+        var dictionary = LogicalPath.FromProperties("ByName");
+        foreach (var path in new[] { list, dictionary, list.Append(new ListIndexSegment(3)),
+                     list.Append(new ListItemKeySegment("a")), dictionary.Append(new DictionaryKeySegment("b")) })
+            Assert.Equal(ConfigurationChangeImpact.RestartRequired, definition.ResolveImpact(path));
+        Assert.Equal(ConfigurationChangeImpact.OnlineReloadable, definition.ResolveImpact(
+            dictionary.Append(new DictionaryKeySegment("b")).Append(new PropertySegment("Name"))));
+    }
+
+    [Fact]
+    public void Scan_StartupFreezesInheritedNodesAndRejectsOnlineOverridesInsideCollections()
+    {
+        var definition = CreateScanner().Scan(typeof(StartupOptions));
+        Assert.Equal(ConfigurationReloadBehavior.RequiresRestart, definition.ReloadBehavior);
+        Assert.Equal(ConfigurationReloadBehavior.RequiresRestart, definition.Root.Children.Single().ReloadBehavior);
+        Assert.Equal(ConfigurationChangeImpact.RestartRequired, definition.Root.Impact);
+        Assert.Throws<InvalidOperationException>(() => CreateScanner().Scan(typeof(InvalidStartupOptions)));
+    }
+
+    [Configuration("Impact", ReloadBehavior = ConfigurationReloadBehavior.OnlineReloadable)]
+    public sealed class ImpactOptions
+    {
+        public int Live { get; set; }
+        [OptionSetting(ReloadBehavior = ConfigurationReloadBehavior.Unknown)]
+        public ImpactBranch Branch { get; set; } = new();
+        public List<Worker> Workers { get; set; } = [];
+        public Dictionary<string, Worker> ByName { get; set; } = [];
+    }
+
+    public sealed class ImpactBranch
+    {
+        public int Default { get; set; }
+        [OptionSetting(ReloadBehavior = ConfigurationReloadBehavior.OnlineReloadable)]
+        public int Live { get; set; }
+    }
+
+    public sealed class Worker
+    {
+        [OptionSetting(IsListItemKey = true)]
+        public string Name { get; set; } = "";
+        [OptionSetting(ReloadBehavior = ConfigurationReloadBehavior.RequiresRestart)]
+        public int Port { get; set; }
+    }
+
+    [Configuration("Boot", Kind = ConfigurationKind.Startup)]
+    public sealed class StartupOptions
+    {
+        [OptionSetting(ReloadBehavior = ConfigurationReloadBehavior.Unknown)]
+        public int Port { get; set; }
+    }
+
+    [Configuration("InvalidBoot", Kind = ConfigurationKind.Startup)]
+    public sealed class InvalidStartupOptions
+    {
+        public List<ImpactBranch> Branches { get; set; } = [];
+    }
+
+    [Fact]
     public void Scan_WhenTheRootConstructorIsPrivate_ShouldRejectTheContractWithoutExecutingIt()
     {
         var act = () => CreateScanner().Scan(typeof(PrivateConstructorOptions));

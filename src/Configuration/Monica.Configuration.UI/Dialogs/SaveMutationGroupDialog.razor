@@ -8,10 +8,7 @@
         <div class="cfg-save-summary">
             <MoIcon Icon="@MoIcons.Database" Size="15px" />
             <strong>@L["StateDesign:Atomic", Changes.Count, _groups.Count]</strong>
-            @if (_restartCount > 0)
-            {
-                <ConfigurationBadge Role="MoVisualRole.Warning">@L["StateDesign:RestartCount", _restartCount]</ConfigurationBadge>
-            }
+            <ConfigurationImpactBadge Impact="_preview?.Impact" />
         </div>
         <div class="configuration-save-group-dialog-body">
             <section class="configuration-save-group-form">
@@ -140,7 +137,6 @@
     private ConfigurationMutationGroupValidationPreview? _preview;
     private IReadOnlyList<ConfigurationValidationIssue> _writeIssues = [];
     private IReadOnlyList<IGrouping<string, PendingChange>> _groups = [];
-    private int _restartCount;
     private bool _jsonMode, _jsonBusy;
     private string? _jsonError;
     private readonly Dictionary<string, ConfigurationDefinitionState> _documents = new(StringComparer.OrdinalIgnoreCase);
@@ -158,7 +154,6 @@
     {
         if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         _groups = Changes.GroupBy(change => change.DefinitionKey, StringComparer.OrdinalIgnoreCase).ToArray();
-        _restartCount = Changes.Count(change => change.ReloadBehavior.RequiresProcessRestart());
         _label = L["Group:DefaultLabel", TimeDisplay.Format(DateTimeOffset.UtcNow)];
         try
         {

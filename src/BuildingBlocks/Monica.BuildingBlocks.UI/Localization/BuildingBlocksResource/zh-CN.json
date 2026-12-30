@@ -103,16 +103,16 @@
       "Warning": "警告",
       "Error": "错误"
     },
-    "ConfigurationModes": {
-      "Offline": "离线配置",
-      "Online": "在线配置",
-      "Unknown": "未知模式"
+    "ConfigurationDefaults": {
+      "Online": "支持热更新",
+      "Restart": "需要重启",
+      "Unknown": "未声明"
     },
     "ConfigurationUsageTypes": {
-      "Offline": "IOptions",
-      "OnlineSnapshot": "IOptionsSnapshot",
-      "OnlineMonitor": "IOptionsMonitor",
-      "Unknown": "未知方式"
+      "Options": "IOptions",
+      "Snapshot": "IOptionsSnapshot",
+      "Monitor": "IOptionsMonitor",
+      "Unknown": "未知访问方式"
     },
     "MethodModifiers": {
       "Static": "静态",
@@ -555,7 +555,7 @@
     "retry": "重试",
     "scopeNote": "启动时识别构件和归属。刷新仅查询现有实例与角色摘要，不会激活构件。",
     "sheet": {
-      "configHint": "展示配置定义元数据与发现的选项访问模式，此处不会读取或暴露实际配置值。",
+      "configHint": "仅展示类级声明和构造函数使用的访问器。属性可覆盖默认声明，此处不读取配置值。",
       "domainCoreRoleNote": "该子域核心构件的后台任务由角色 {0} 执行。",
       "domainCoreSharedNote": "该子域核心构件作为共享代码供同宿主角色使用。",
       "hostNote": "该构件属于当前宿主的组合程序集。",
@@ -580,7 +580,11 @@
       "remoteRoleNote": "已发布调用通过 HTTP 路由到 {1} 上的所需角色 {0}。",
       "kOwner": "负责人",
       "kPublishedDomain": "发布面向子域",
-      "kReloadMode": "推断重载行为",
+      "kOwnership": "配置类型",
+      "managed": "托管配置",
+      "startup": "启动配置（重启后生效）",
+      "kDeclaredDefault": "类级默认声明",
+      "cacheRisk": "IOptions 可能保留旧值，请核对该使用方如何读取更新。",
       "kRole": "所属运行角色",
       "kActiveOwner": "ActiveOwner 执行约束",
       "kRuntimeStatus": "当前实例工作态",

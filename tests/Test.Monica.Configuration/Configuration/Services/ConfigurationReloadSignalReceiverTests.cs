@@ -19,7 +19,7 @@ public sealed class ConfigurationReloadSignalReceiverTests
     {
         var definition = TestConfigurationFactory.Definition();
         var registry = new ConfigurationDefinitionRegistry();
-        registry.Register(definition);
+        registry.Publish([definition]);
         var coordinator = new RecordingReloadCoordinator();
         var receiver = CreateReceiver(registry, coordinator);
         var first = CreateSignal(definition.DefinitionKey, version: 2);
@@ -40,7 +40,7 @@ public sealed class ConfigurationReloadSignalReceiverTests
     {
         var definition = TestConfigurationFactory.Definition();
         var registry = new ConfigurationDefinitionRegistry();
-        registry.Register(definition);
+        registry.Publish([definition]);
         var coordinator = new RecordingReloadCoordinator();
         coordinator.SetLoadedVersion(definition.DefinitionKey, 5);
         var receiver = CreateReceiver(registry, coordinator);

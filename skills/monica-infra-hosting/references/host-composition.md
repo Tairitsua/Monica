@@ -60,7 +60,7 @@ If a custom pipeline has no identifiable appsettings boundary, call `builder.Set
 
 ## Enable module-owned editors
 
-A module can contribute a Managed definition through `DeclareManagedSettings<T>()`. Supply a Store through `AddConfiguration(plan)` or register your own `IOptionsEditor<T>` and runtime options during composition. Keep the original `OptionsRevision` (definition key and Store version) through review. See [typed options editing](../../monica-infra-configuration/references/typed-editing.md).
+A module can contribute a Managed definition through `DeclareManagedSettings<T>()`. Supply a Store through `AddConfiguration(plan)` or register your own `IOptionsEditor<T>` and runtime options during composition. Keep the original `OptionsRevision` (definition key and Store version) through review. A custom editor should return `OptionsWriteResult.Impact` for committed paths, leave it null for an unchanged or unsuccessful edit, and report refresh failures separately in `Warnings`. See [typed options editing](../../monica-infra-configuration/references/typed-editing.md).
 
 ## Select discovery and HTTP exposure
 

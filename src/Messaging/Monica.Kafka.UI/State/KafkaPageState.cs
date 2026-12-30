@@ -1,3 +1,4 @@
+using Monica.Configuration.Models;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Localization;
@@ -294,7 +295,8 @@ public sealed class KafkaPageState(
 
             Evidence.TryRemove(clusterId, out _);
             await LoadWorkspaceAsync(null, interactive: true, force: false, cancellationToken);
-            if (outcome.RequiresRestart || outcome.Warnings.Count > 0 || ErrorMessage is not null)
+            if (outcome.Impact is ConfigurationChangeImpact.RestartRequired or ConfigurationChangeImpact.NeedsReview
+                || outcome.Warnings.Count > 0 || ErrorMessage is not null)
                 ClusterWriteWarning = localizer["Clusters:Messages:ReviewSave"];
             return true;
         });

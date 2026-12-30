@@ -1,3 +1,4 @@
+using Monica.Configuration.Models;
 using Monica.Core.Configuration;
 using Monica.Core.Results;
 
@@ -8,7 +9,10 @@ internal static class AISettingsEditing
 {
     internal const string ReviewMessage = "Settings saved. Check the active configuration and change history.";
 
-    internal static bool RequiresReview(this OptionsWriteResult result) => result.RequiresRestart || result.Warnings.Count > 0;
+    internal static bool NeedsImpactReview(this OptionsWriteResult result) =>
+        result.Impact is ConfigurationChangeImpact.NeedsReview or ConfigurationChangeImpact.RestartRequired;
+
+    internal static bool RequiresReview(this OptionsWriteResult result) => result.NeedsImpactReview() || result.Warnings.Count > 0;
 
     public static async Task<OptionsDocument<T>?> ReadForEditingAsync<T>(
         this IOptionsEditor<T>? editor, CancellationToken ct) where T : class

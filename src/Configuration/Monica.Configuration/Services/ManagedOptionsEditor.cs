@@ -68,7 +68,7 @@ internal sealed class ManagedOptionsEditor<T>(
         {
             Message = result.Message,
             Issues = result.Issues.Select(issue => new OptionsWriteIssue(issue.LogicalPath.ToCanonicalString(), issue.Message)).ToArray(),
-            RequiresRestart = result.Outcomes.Any(outcome => outcome.Result?.RequiresRestart == true),
+            Impact = result.Impact,
             Warnings = result.PostCommitIssues.Select(issue => issue.Message).ToArray()
         };
     }

@@ -157,20 +157,17 @@
       "Remove": "移除"
     }
   },
-  "ReloadBehaviors": {
+  "Impact": {
+    "WholeDocument": "整份写入 · {0}",
     "Labels": {
-      "Inherit": "继承设置",
-      "Unknown": "生效方式待确认",
-      "OnlineReloadable": "可在线生效",
-      "RequiresRestart": "需要重启",
-      "StaticAfterStartup": "启动后固定"
+      "NeedsReview": "需确认",
+      "OnlineReloadable": "支持热更新",
+      "RestartRequired": "需要重启"
     },
     "Descriptions": {
-      "Inherit": "继承所属配置的重载行为。",
-      "Unknown": "系统无法确认该配置是否会被运行中的服务在线读取，保存后可能需要重启服务。",
-      "OnlineReloadable": "保存后运行中的服务可以在线读取新配置。",
-      "RequiresRestart": "保存后需要重启服务才能安全生效。",
-      "StaticAfterStartup": "该配置在服务启动时读取，保存后需要重启服务。"
+      "NeedsReview": "此范围内有配置未声明重载行为，请确认使用方如何读取新值。",
+      "OnlineReloadable": "此范围内的配置均声明支持热更新。保存后请留意重载警告。",
+      "RestartRequired": "写入整个范围会涉及需要重启的配置。单独修改某个字段的影响可能不同。"
     }
   },
   "History": {
@@ -217,7 +214,7 @@
       "DefinitionKey": "定义 Key: {0}",
       "ClrType": "CLR 类型: {0}",
       "NodeKind": "节点类型: {0}",
-      "ReloadBehavior": "重载行为: {0}",
+      "Impact": "写入影响 · {0}",
       "Description": "说明: {0}",
       "CollapsedRows": "折叠字段数: {0}"
     },
@@ -852,7 +849,6 @@
     "WholeList": "替换整个列表",
     "EntrySearch": "搜索条目",
     "Atomic": "在同一事务内保存 {1} 个配置定义的 {0} 项变更。",
-    "RestartCount": "需重启的变更 · {0}",
     "Versions": "预期 Store 版本",
     "Create": "新建文档",
     "Recheck": "无法获取原始 Store 版本。请查看变更路径或刷新配置定义。"

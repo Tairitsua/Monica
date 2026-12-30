@@ -9,6 +9,8 @@ public sealed record ConfigurationSnapshotRestorePreview
     public IReadOnlyList<ConfigurationSnapshotTargetChange> Targets { get; init; } = [];
     public IReadOnlyList<string> SkippedDefinitionKeys { get; init; } = [];
     public IReadOnlyList<ConfigurationValidationIssue> Issues { get; init; } = [];
+    /// <summary>Highest declared impact of the proposed writes, or null for an invalid or empty plan.</summary>
+    public ConfigurationChangeImpact? Impact { get; init; }
     public bool CanApply => Issues.Count == 0;
 }
 

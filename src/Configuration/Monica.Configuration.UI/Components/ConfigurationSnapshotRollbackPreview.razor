@@ -1,6 +1,7 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <div class="configuration-snapshot-rollback-preview">
+    <ConfigurationImpactBadge Impact="Preview.Impact" />
     @if (Preview.SkippedDefinitionKeys.Count > 0)
     {
         <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Snapshots:Rollback:Messages:Skipped", Preview.SkippedDefinitionKeys.Count]

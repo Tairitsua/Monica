@@ -54,6 +54,29 @@ Each submitted definition uses one observed `ExpectedVersion`. Zero requires a m
 
 `Remove`, `Set(null)` and `Set([])` have distinct meanings. Patch only reviewed paths. Current CLR definitions drive validation. Unregistered documents stay in the Store and cannot be edited from this host. Use `GetUnregisteredDocumentsAsync` on diagnostics to list their keys and versions. Only purge a key after all hosts have stopped using it. A purged key must never be reused.
 
+## Review write impact
+
+`ConfigurationChangeImpact` in `Monica.Configuration.Models` is ordered by severity. Use the maximum for a batch, service or other group of known paths.
+
+| Impact | What the declarations cover |
+| --- | --- |
+| `OnlineReloadable` | Every affected node declares support for online reload. |
+| `NeedsReview` | At least one node has unknown behavior and none requires restart. Check the consumers before relying on the new value. |
+| `RestartRequired` | At least one affected node requires a process restart. |
+
+The scanner resolves inheritance once. A write includes the addressed node and all its descendants, including list items and dictionary values described by templates. A leaf edit excludes siblings. Replacing or removing a parent includes unchanged descendants. A snapshot restore writes the root of every changed document. Historical rollback uses the current schema for its submitted paths.
+
+`definition.ResolveImpact(path)` works without reading the Store. A path outside the schema returns `null`. Handle such paths before aggregating. For an empty set, a nullable maximum is `null`.
+
+```csharp
+var impacts = commands.Select(command =>
+    registry.GetRequired(command.DefinitionKey).ResolveImpact(command.LogicalPath)
+    ?? throw new InvalidOperationException("Path outside the active schema."));
+ConfigurationChangeImpact? impact = impacts.Select(value => (ConfigurationChangeImpact?)value).Max();
+```
+
+Read `Impact` from a valid group, history or snapshot preview and check it again on the applied group (`ApplyResult` for snapshots). Each committed command carries its own `Result.Impact`. Invalid or empty previews and groups with no committed commands have no impact. Reload and notification still run after a commit at every severity. A failed refresh is a separate `PostCommitIssues` entry and cannot change the declaration.
+
 ## Undo audited changes
 
 Query the history facade with `GetHistoryAsync` or `QueryHistoryPageAsync`. Pass the reviewed history IDs to `PreviewHistoryRollbackAsync(ids, ct)`, then use `RollbackHistoriesAsync(ids, preview.ExpectedVersions, reason, ct)`. For a whole group, preview all group rows and use `RollbackGroupAsync(groupId, preview.ExpectedVersions, reason, ct)`. Rollback appends a new group. The original audit remains unchanged.

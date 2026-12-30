@@ -537,12 +537,7 @@ public partial class ConfigurationHistoryPage
             lines.Add(L["History:PathTooltip:Node", NodeDisplay(node)]);
             lines.Add(L["History:PathTooltip:ClrType", node.ClrTypeName]);
             lines.Add(L["History:PathTooltip:NodeKind", node.NodeKind]);
-            if (definition is not null)
-            {
-                lines.Add(L[
-                    "History:PathTooltip:ReloadBehavior",
-                    ConfigurationReloadBehaviorFormatter.Label(EffectiveReloadBehavior(definition, node), L)]);
-            }
+            lines.Add(L["History:PathTooltip:Impact", ConfigurationImpactFormatter.Label(node.Impact, L)]);
 
             if (!string.IsNullOrWhiteSpace(node.Description))
             {
@@ -633,13 +628,6 @@ public partial class ConfigurationHistoryPage
     private string NodeDisplay(ConfigurationNodeDefinition node)
     {
         return string.IsNullOrWhiteSpace(node.DisplayName) ? node.Name : node.DisplayName!;
-    }
-
-    private static ConfigurationReloadBehavior EffectiveReloadBehavior(
-        ConfigurationDefinition definition,
-        ConfigurationNodeDefinition node)
-    {
-        return node.ResolveEffectiveReloadBehavior(definition);
     }
 
     private string GroupLabel(string? groupId)

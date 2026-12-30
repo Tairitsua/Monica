@@ -220,7 +220,7 @@ internal sealed class AIConfigurationService(
         {
             return await ReadAsync(editor, ct).ConfigureAwait(false) with
             {
-                Warnings = result.RequiresRestart ? [.. result.Warnings, AISettingsEditing.ReviewMessage] : result.Warnings
+                Warnings = result.NeedsImpactReview() ? [.. result.Warnings, AISettingsEditing.ReviewMessage] : result.Warnings
             };
         }
         catch (Exception)

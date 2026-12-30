@@ -30,7 +30,7 @@ var result = await editor.UpdateAsync(edit =>
 }, "Add missing airport defaults", ct);
 ```
 
-The synchronous callback runs at most once. Recompute from `edit.Value`. Only staged changes are submitted, using that snapshot's revision. A race returns `Conflict`. An empty edit returns `Unchanged` without creating history. Check `Issues` after validation failures. On success check `RequiresRestart` and `Warnings`. Never repeat a committed write to repair a refresh failure.
+The synchronous callback runs at most once. Recompute from `edit.Value`. Only staged changes are submitted, using that snapshot's revision. A race returns `Conflict`. An empty edit returns `Unchanged` without creating history. Check `Issues` after validation failures. For `Applied`, inspect [`Impact`](runtime-changes.md#review-write-impact) and `Warnings` independently. `Unchanged`, conflicts, rejected edits and forbidden writes have no committed impact (`null`). Never repeat a committed write to repair a refresh failure.
 
 ## Supply access and attribution
 

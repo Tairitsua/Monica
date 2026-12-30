@@ -4,6 +4,7 @@
 {
     @if (Preview.CanApply)
     {
+        <ConfigurationImpactBadge Impact="Preview.Impact" />
         <div class="mo-alert" data-tone="success" role="status"><MoIcon Icon="@MoIcons.Success" /><div>@L["Validation:Valid"]</div></div>
     }
     else

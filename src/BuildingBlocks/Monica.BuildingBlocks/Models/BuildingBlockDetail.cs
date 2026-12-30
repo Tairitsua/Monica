@@ -89,16 +89,13 @@ public sealed class BuildingBlockConfigurationDetail
     /// </summary>
     public required string DefinitionKey { get; init; }
 
-    /// <summary>
-    /// Gets whether values require restart. Startup values always require restart; Managed values use discovered access patterns.
-    /// </summary>
-    public bool? IsOffline { get; init; }
-
-    /// <summary>
-    /// Gets the reload behavior determined by Startup ownership or inferred from Managed consumer access patterns.
-    /// </summary>
+    /// <summary>Ownership declared on the options class, independent of host activation.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter))]
-    public ConfigurationReloadBehavior? ReloadBehavior { get; init; }
+    public ConfigurationKind Kind { get; init; }
+
+    /// <summary>Declared class default. Accessor usage never changes this value.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public ConfigurationReloadBehavior DeclaredReloadBehavior { get; init; }
 
     /// <summary>
     /// Gets discovered configuration consumers and their access patterns.

@@ -8,46 +8,53 @@ namespace Test.Monica.Configuration.Services;
 public sealed class ConfigurationDefinitionRegistryTests
 {
     [Fact]
-    public void RegisterRange_WhenSourceEnumerationFails_ShouldPreserveThePreviousSnapshot()
+    public void Publish_WhenSourceEnumerationFails_ShouldNotExposePartialDefinitions()
     {
         var registry = new ConfigurationDefinitionRegistry();
-        var existing = TestConfigurationFactory.Definition();
-        registry.Register(existing);
 
-        var act = () => registry.RegisterRange(EnumerateThenFail());
+        var act = () => registry.Publish(EnumerateThenFail());
 
         act.Should().Throw<InvalidOperationException>().WithMessage("Analysis failed.");
-        registry.GetAll().Should().ContainSingle().Which.Should().BeSameAs(existing);
+        registry.GetAll().Should().BeEmpty();
     }
 
     [Fact]
-    public void Register_WhenAnExistingDefinitionMovesIntoAnotherSection_ShouldLeaveBothOwnersIntact()
+    public void Publish_WhenSectionsOverlap_ShouldRejectTheEntireBatch()
     {
         var a = TestConfigurationFactory.Definition();
-        var b = a with { DefinitionKey = "Test.Other", SectionPath = "Test:Other" };
+        var b = a with { DefinitionKey = "Test.Other", SectionPath = "test:app:Child" };
         var registry = new ConfigurationDefinitionRegistry();
-        registry.RegisterRange([a, b]);
-        var updated = a with { DisplayName = "Updated" };
-        registry.Register(updated);
 
-        Action replace = () => registry.Register(b with { SectionPath = "test:app:Child" });
+        Action publish = () => registry.Publish([a, b]);
 
-        replace.Should().Throw<InvalidOperationException>().WithMessage("*Test.AppOptions*Test:App*test:app:Child*Test.Other*");
-        registry.GetRequired(a.DefinitionKey).Should().BeSameAs(updated);
-        registry.GetRequired(b.DefinitionKey).Should().BeSameAs(b);
+        publish.Should().Throw<InvalidOperationException>().WithMessage("*Test.AppOptions*Test:App*test:app:Child*Test.Other*");
+        registry.GetAll().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Publish_WhenAlreadyPublished_ShouldRetainOriginalDefinitions()
+    {
+        var registry = new ConfigurationDefinitionRegistry();
+        var existing = TestConfigurationFactory.Definition();
+        registry.Publish([existing]);
+
+        Action replace = () => registry.Publish([existing with { DisplayName = "Updated" }]);
+
+        replace.Should().Throw<InvalidOperationException>();
+        registry.GetRequired(existing.DefinitionKey).Should().BeSameAs(existing);
     }
 
     [Theory]
     [InlineData(ConfigurationKind.Startup, ConfigurationKind.Managed)]
     [InlineData(ConfigurationKind.Managed, ConfigurationKind.Startup)]
-    public void RegisterRange_WhenOnlyOneSectionIsManaged_ShouldAllowParentAndChild(
+    public void Publish_WhenOnlyOneSectionIsManaged_ShouldAllowParentAndChild(
         ConfigurationKind parentKind, ConfigurationKind childKind)
     {
         var child = TestConfigurationFactory.Definition() with { Kind = childKind };
         var parent = child with { DefinitionKey = "Test.Group", SectionPath = "Test", Kind = parentKind };
         var registry = new ConfigurationDefinitionRegistry();
 
-        registry.RegisterRange([parent, child]);
+        registry.Publish([parent, child]);
 
         registry.GetAll().Should().HaveCount(2);
     }

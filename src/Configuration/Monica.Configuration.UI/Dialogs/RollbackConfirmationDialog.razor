@@ -17,6 +17,7 @@
             }
             @if (!_loading && _preview is { } preview)
             {
+                <ConfigurationImpactBadge Impact="preview.Impact" />
                 <section class="cfg-expected">
                     <strong>@L["HistoryDesign:Versions"]</strong>
                     <dl>

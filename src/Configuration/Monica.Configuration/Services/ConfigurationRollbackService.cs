@@ -19,6 +19,7 @@ internal sealed class ConfigurationRollbackService(
         return new()
         {
             Issues = preview.Issues,
+            Impact = preview.Impact,
             ExpectedVersions = plan.Targets.ToDictionary(pair => pair.Key, pair => pair.Value.Version ?? 0, StringComparer.OrdinalIgnoreCase),
             CurrentValuesByHistoryId = rows.ToDictionary(row => row.HistoryId, row =>
             {

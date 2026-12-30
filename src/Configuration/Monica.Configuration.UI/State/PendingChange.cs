@@ -17,7 +17,7 @@ public sealed record PendingChange
     public bool IsSensitive { get; init; }
     public ConfigurationNodeKind NodeKind { get; init; }
     public ConfigurationValueKind? ValueKind { get; init; }
-    public ConfigurationReloadBehavior ReloadBehavior { get; init; }
+    public ConfigurationChangeImpact? Impact { get; init; }
 
     internal ConfigurationMutationCommand ToCommand() => new()
     {

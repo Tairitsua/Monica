@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Monica.Configuration.Abstractions;
 using Monica.Core.XmlDocumentation.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Modules;
@@ -47,26 +46,15 @@ internal sealed class BuildingBlockCatalog : IBuildingBlockCatalog
     /// <summary>
     /// Creates and structurally completes one host catalog during module composition.
     /// </summary>
-    /// <remarks>
-    /// Composition-time completion is a timing contract: Monica.Configuration publishes definition
-    /// metadata during host build, so reload-behavior inference must enrich the definition registry
-    /// before the host service provider exists. XML documentation attachment is deferred to
-    /// <see cref="AttachDocumentation"/> because the documentation service requires the built provider.
-    /// </remarks>
     internal static BuildingBlockCatalog CreateAnalyzed(
         ModuleBuildingBlocksOption options,
         BuildingBlockNamingOptions namingOptions,
         ILogger logger,
-        IEnumerable<BusinessTypeShape> shapes,
-        IConfigurationDefinitionRegistry? configurationDefinitionRegistry)
+        IEnumerable<BusinessTypeShape> shapes)
     {
         var catalog = new BuildingBlockCatalog(options, namingOptions, logger);
         catalog.Discover(shapes);
         catalog.ConnectUnits();
-        BuildingBlockConfigurationReloadBehaviorEnricher.Enrich(
-            configurationDefinitionRegistry,
-            catalog,
-            logger);
         return catalog;
     }
 
@@ -241,17 +229,17 @@ internal sealed class BuildingBlockCatalog : IBuildingBlockCatalog
         if (Match(typeof(IOptionsMonitor<>)) is { } monitor)
         {
             optionsInterface = monitor;
-            usageType = EConfigurationUsageType.OnlineMonitor;
+            usageType = EConfigurationUsageType.Monitor;
         }
         else if (Match(typeof(IOptionsSnapshot<>)) is { } snapshot)
         {
             optionsInterface = snapshot;
-            usageType = EConfigurationUsageType.OnlineSnapshot;
+            usageType = EConfigurationUsageType.Snapshot;
         }
         else if (Match(typeof(IOptions<>)) is { } options)
         {
             optionsInterface = options;
-            usageType = EConfigurationUsageType.Offline;
+            usageType = EConfigurationUsageType.Options;
         }
         else
         {

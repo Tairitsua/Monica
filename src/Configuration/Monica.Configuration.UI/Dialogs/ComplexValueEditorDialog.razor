@@ -10,11 +10,7 @@
                 <div>
                     <div class="configuration-complex-heading-id">
                         <MoDialogHeading Text="@($"{L["Dialogs:ComplexEditor:Title"]} · {DisplayName(ActiveNode)}")" />
-                        <span title="@ReloadBehaviorMessage">
-                            <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(EffectiveReloadBehavior)">
-                                @ConfigurationReloadBehaviorFormatter.Label(EffectiveReloadBehavior, L)
-                            </ConfigurationBadge>
-                        </span>
+                        <ConfigurationImpactBadge Impact="ActiveNode.Impact" />
                     </div>
                     <code>@($"{ActiveDefinition.DefinitionKey}:{ActiveNode.RelativePath.ToCanonicalString()}")</code>
                 </div>

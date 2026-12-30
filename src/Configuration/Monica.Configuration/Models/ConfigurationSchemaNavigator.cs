@@ -1,7 +1,7 @@
 namespace Monica.Configuration.Models;
 
 /// <summary>
-/// Resolves logical paths through configuration schemas and preserves ancestor-level metadata semantics.
+/// Resolves logical paths through configuration schemas.
 /// </summary>
 internal static class ConfigurationSchemaNavigator
 {
@@ -9,11 +9,17 @@ internal static class ConfigurationSchemaNavigator
         ConfigurationNodeDefinition root,
         LogicalPath logicalPath)
     {
-        return ResolvePath(root, logicalPath)?.Node;
+        var current = root;
+        foreach (var segment in logicalPath.Segments)
+        {
+            current = ResolveChild(current, segment);
+            if (current is null) return null;
+        }
+        return current;
     }
 
     /// <summary>
-    /// Resolves a logical path to its schema node, schema-canonical path, and nearest explicit reload-behavior override.
+    /// Resolves a logical path to its schema node and canonical path.
     /// </summary>
     public static ConfigurationSchemaPathResolution? ResolvePath(
         ConfigurationNodeDefinition root,
@@ -21,7 +27,6 @@ internal static class ConfigurationSchemaNavigator
     {
         var current = root;
         var canonicalSegments = new List<ConfigurationPathSegment>(logicalPath.Depth);
-        var reloadBehavior = ExplicitReloadBehavior(current.ReloadBehavior);
         foreach (var segment in logicalPath.Segments)
         {
             current = ResolveChild(current, segment);
@@ -31,13 +36,11 @@ internal static class ConfigurationSchemaNavigator
             }
 
             canonicalSegments.Add(CanonicalizeSegment(segment, current));
-            reloadBehavior = ExplicitReloadBehavior(current.ReloadBehavior) ?? reloadBehavior;
         }
 
         return new ConfigurationSchemaPathResolution(
             current,
-            new LogicalPath(canonicalSegments),
-            reloadBehavior);
+            new LogicalPath(canonicalSegments));
     }
 
     public static bool IsSensitivePath(
@@ -77,20 +80,9 @@ internal static class ConfigurationSchemaNavigator
             ? new PropertySegment(resolvedNode.Name)
             : requestedSegment;
     }
-
-    private static ConfigurationReloadBehavior? ExplicitReloadBehavior(
-        ConfigurationReloadBehavior? reloadBehavior)
-    {
-        return reloadBehavior is null or ConfigurationReloadBehavior.Inherit
-            ? null
-            : reloadBehavior;
-    }
 }
 
-/// <summary>
-/// Describes one resolved schema path and the metadata inherited along that path.
-/// </summary>
+/// <summary>One resolved schema node and its canonical path.</summary>
 internal sealed record ConfigurationSchemaPathResolution(
     ConfigurationNodeDefinition Node,
-    LogicalPath CanonicalPath,
-    ConfigurationReloadBehavior? ReloadBehaviorOverride);
+    LogicalPath CanonicalPath);

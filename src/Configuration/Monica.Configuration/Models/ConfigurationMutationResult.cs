@@ -7,6 +7,7 @@ public sealed record ConfigurationMutationResult
     public required LogicalPath LogicalPath { get; init; }
     public long? NewVersion { get; init; }
     public DateTimeOffset ModifiedTime { get; init; }
-    public bool RequiresRestart { get; init; }
+    /// <summary>Impact of writing the addressed subtree, independent of post-commit issues.</summary>
+    public required ConfigurationChangeImpact Impact { get; init; }
     public IReadOnlyList<ConfigurationPostCommitIssue> PostCommitIssues { get; init; } = [];
 }

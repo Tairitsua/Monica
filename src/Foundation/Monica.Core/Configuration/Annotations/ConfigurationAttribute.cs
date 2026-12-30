@@ -81,7 +81,8 @@ public sealed class ConfigurationAttribute : Attribute
     public string? Category { get; set; }
 
     /// <summary>
-    /// Gets or sets the default reload behavior for nodes under this definition.
+    /// Gets or sets the class default. Managed definitions default to Unknown, which calls for review.
+    /// Startup definitions are frozen until restart. Accessor types never determine this declaration.
     /// </summary>
     public ConfigurationReloadBehavior ReloadBehavior { get; set; } = ConfigurationReloadBehavior.Unknown;
 

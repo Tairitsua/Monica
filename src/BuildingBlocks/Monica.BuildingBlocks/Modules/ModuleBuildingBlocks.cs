@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Monica.Configuration.Abstractions;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
@@ -83,16 +82,11 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IM
     /// <inheritdoc />
     public override void PostConfigureServices(ModuleContext<ModuleBuildingBlocksOption> context)
     {
-        // Structural analysis must complete during composition: Monica.Configuration publishes
-        // definition metadata while the host pipeline is built, so options-usage inference enriches
-        // the definition registry before any publication snapshot can observe the scanner's
-        // unresolved defaults.
         _catalog = BuildingBlockCatalog.CreateAnalyzed(
             Option,
             Option.Naming,
             Logger,
-            _discoveryPlan.GetRequiredSnapshot(),
-            ResolveDefinitionRegistry(context.Services));
+            _discoveryPlan.GetRequiredSnapshot());
     }
 
     private BuildingBlockCatalog ResolveCatalog(IServiceProvider serviceProvider)
@@ -104,17 +98,6 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IM
             ? serviceProvider.GetService<IXmlDocumentationService>()
             : null);
         return catalog;
-    }
-
-    // ModuleConfiguration exposes its definition registry as an instance singleton, so composition-time
-    // inference can pull the live instance from the finalized service collection without a provider.
-    private static IConfigurationDefinitionRegistry? ResolveDefinitionRegistry(IServiceCollection services)
-    {
-        return services
-            .LastOrDefault(descriptor =>
-                !descriptor.IsKeyedService
-                && descriptor.ServiceType == typeof(IConfigurationDefinitionRegistry))
-            ?.ImplementationInstance as IConfigurationDefinitionRegistry;
     }
 
     /// <inheritdoc />

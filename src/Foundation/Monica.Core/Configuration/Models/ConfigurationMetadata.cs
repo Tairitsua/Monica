@@ -38,12 +38,23 @@ public enum ConfigurationReloadBehavior
     OnlineReloadable,
 
     /// <summary>
-    /// The value is read dynamically but requires a process restart before it is observed safely.
+    /// Restart the process to safely observe changes, including values captured at startup.
     /// </summary>
-    RequiresRestart,
+    RequiresRestart
+}
 
-    /// <summary>
-    /// The value is intentionally fixed after startup and should not be treated as hot-reloadable.
-    /// </summary>
-    StaticAfterStartup
+/// <summary>
+/// Declared impact of replacing or removing a configuration subtree, ordered from lowest to highest severity.
+/// The highest impact wins across descendants and commands. This does not report reload or notification success.
+/// </summary>
+public enum ConfigurationChangeImpact
+{
+    /// <summary>All affected nodes declare online reload support.</summary>
+    OnlineReloadable = 0,
+
+    /// <summary>At least one node has unspecified behavior and none requires restart.</summary>
+    NeedsReview = 1,
+
+    /// <summary>At least one affected node requires a process restart.</summary>
+    RestartRequired = 2
 }

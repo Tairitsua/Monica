@@ -57,6 +57,13 @@ public sealed record ConfigurationDefinition
     public required ConfigurationNodeDefinition Root { get; init; }
 
     /// <summary>
+    /// Returns the impact of writing the addressed subtree without reading stored values.
+    /// Returns null for a path outside this schema. Collection keys and indices resolve through templates.
+    /// </summary>
+    public ConfigurationChangeImpact? ResolveImpact(LogicalPath path) =>
+        ConfigurationSchemaNavigator.ResolveNode(Root, path)?.Impact;
+
+    /// <summary>
     /// Determines whether a flattened Microsoft configuration path is sensitive according to this definition,
     /// including sensitivity inherited from a declared ancestor. Path segments are matched case-insensitively.
     /// </summary>

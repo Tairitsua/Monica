@@ -197,6 +197,7 @@ public sealed partial class ManagedConfigurationRuntimeTests
             new Endpoint { Key = "public", Secret = "sensitive" }), "Add", Token);
         saved.Status.Should().Be(OptionsWriteStatus.Applied, "{0}", saved.Message);
         saved.Warnings.Should().NotBeEmpty();
+        saved.Impact.Should().Be(ConfigurationChangeImpact.NeedsReview);
         var masked = await editor.ReadAsync(Token);
         masked.Value.Endpoints.Single().Secret.Should().BeNull();
         var changed = await editor.UpdateAsync(masked.Revision, e => e.UpdateItem(x => x.Endpoints, "public",
@@ -220,6 +221,61 @@ public sealed partial class ManagedConfigurationRuntimeTests
     private static ClaimsPrincipal Principal(string id, string name) =>
         new(new ClaimsIdentity([new Claim("uid", id), new Claim(ClaimTypes.Name, name)], "test"));
 
+    [Fact]
+    public async Task Impact_UsesTheSubmittedScopeForPreviewCommitTypedEditingAndRollback()
+    {
+        var factory = CreateFactory([typeof(EditorOptions)], snapshots: true);
+        await using var app = await factory.CreateAsync(cancellationToken: Token);
+        await using var scope = app.CreateScope(Token);
+        var facade = scope.Resolve<ConfigurationFacade>();
+        var editor = scope.Resolve<IOptionsEditor<EditorOptions>>();
+        var history = scope.Resolve<ConfigurationHistoryFacade>();
+        var snapshots = scope.Resolve<IConfigurationSnapshots>();
+
+        var live = Command("editor", "live", "5");
+        var review = Command("editor", "Endpoints", "[]");
+        var restart = Command("editor", "wait", "7");
+        Assert.Null(Require(await facade.PreviewMutationGroupAsync(Group(), Token)).Impact);
+        Assert.Null(Require(await facade.PreviewMutationGroupAsync(Group(Command("editor", "wait", "-1")), Token)).Impact);
+        Assert.Equal(ConfigurationChangeImpact.OnlineReloadable,
+            Require(await facade.PreviewMutationGroupAsync(Group(live), Token)).Impact);
+        Assert.Equal(ConfigurationChangeImpact.NeedsReview,
+            Require(await facade.PreviewMutationGroupAsync(Group(review, live), Token)).Impact);
+        var group = Group(live, restart, review);
+        var preview = Require(await facade.PreviewMutationGroupAsync(group, Token));
+        var applied = Require(await facade.ApplyMutationGroupAsync(group, Token));
+        Assert.Equal(ConfigurationChangeImpact.RestartRequired, preview.Impact);
+        Assert.Equal(preview.Impact, applied.Impact);
+        Assert.Equal([ConfigurationChangeImpact.OnlineReloadable, ConfigurationChangeImpact.RestartRequired,
+            ConfigurationChangeImpact.NeedsReview], applied.Outcomes.Select(item => item.Result!.Impact));
+        var snapshot = Assert.Single(Require(await snapshots.ListAsync(cancellationToken: Token)));
+        var change = await editor.UpdateAsync(e => e.Set(x => x.Live, 9), "Online field only", Token);
+        Assert.Equal(ConfigurationChangeImpact.OnlineReloadable, change.Impact);
+        var row = Require(await history.GetHistoryAsync("editor", LogicalPath.FromProperties("Live"), cancellationToken: Token)).First();
+        var undo = Require(await history.PreviewHistoryRollbackAsync([row.HistoryId], Token));
+        Assert.Equal(ConfigurationChangeImpact.OnlineReloadable, undo.Impact);
+        var rolledBack = Require(await history.RollbackGroupAsync(row.MutationGroupId!, undo.ExpectedVersions, "Undo", Token));
+        Assert.Equal(undo.Impact, rolledBack.Impact);
+
+        var mixed = await editor.UpdateAsync(e =>
+        {
+            e.Set(x => x.Wait, 8);
+            e.Set(x => x.Live, 10);
+        }, "Both fields", Token);
+        Assert.Equal(ConfigurationChangeImpact.RestartRequired, mixed.Impact);
+        Assert.Null((await editor.UpdateAsync(_ => { }, "Nothing", Token)).Impact);
+        await editor.UpdateAsync(e => e.Set(x => x.Wait, 7), "Restore restart-only field", Token);
+        // Only Live differs, but snapshot restore writes the whole document.
+        var restore = Require(await snapshots.PreviewRestoreAsync(snapshot.SnapshotId, Token));
+        Assert.Equal(ConfigurationChangeImpact.RestartRequired, restore.Impact);
+        var restored = Require(await snapshots.RestoreAsync(new()
+        {
+            SnapshotId = snapshot.SnapshotId, ExpectedVersions = restore.ExpectedVersions
+        }, Token));
+        Assert.Equal(restore.Impact, restored.ApplyResult.Impact);
+        Assert.Null(Require(await snapshots.PreviewRestoreAsync(snapshot.SnapshotId, Token)).Impact);
+    }
+
     [Configuration("Frozen", Kind = ConfigurationKind.Startup)]
     public sealed class FrozenOptions
     {
@@ -231,6 +287,8 @@ public sealed partial class ManagedConfigurationRuntimeTests
     {
         [ConfigurationKeyName("wait"), Range(1, 100), OptionSetting(ReloadBehavior = ConfigurationReloadBehavior.RequiresRestart)]
         public int Wait { get; set; } = 2;
+        [OptionSetting(ReloadBehavior = ConfigurationReloadBehavior.OnlineReloadable)]
+        public int Live { get; set; }
         public List<Endpoint> Endpoints { get; set; } = [];
     }
 

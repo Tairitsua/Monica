@@ -44,8 +44,7 @@ public sealed class BuildingBlockUseCaseTemplateTests
                 .Where(static type => type.Namespace is not null &&
                     (type.Namespace.StartsWith("Domains.Ordering.", StringComparison.Ordinal) ||
                      type.Namespace.StartsWith("Roles.Ordering.", StringComparison.Ordinal)))
-                .Select(CreateShape),
-            configurationDefinitionRegistry: null);
+                .Select(CreateShape));
 
         var entityUnit = catalog.GetAll<EntityBuildingBlock>().Should().ContainSingle().Which;
         var repositoryUnit = catalog.GetAll<RepositoryBuildingBlock>().Should().ContainSingle().Which;

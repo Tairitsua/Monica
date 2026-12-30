@@ -60,7 +60,8 @@ public sealed class OptionSettingAttribute : Attribute
     public string? EditorHint { get; set; }
 
     /// <summary>
-    /// Gets or sets an optional reload behavior override for this node.
+    /// Overrides the parent declaration for this subtree. Inherit is the default.
+    /// Explicit Unknown requires review even under a parent that supports online reload.
     /// </summary>
     public ConfigurationReloadBehavior ReloadBehavior { get; set; } = ConfigurationReloadBehavior.Inherit;
 

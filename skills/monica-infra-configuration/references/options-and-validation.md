@@ -53,11 +53,11 @@ using Monica.Configuration.Abstractions;
 using Monica.Configuration.Models;
 
 public sealed class OrdersValidation(
-    IOptions<OptionsOrders> options,
+    IOptionsMonitor<OptionsOrders> options,
     IConfigurationValidator validator)
 {
     public IReadOnlyList<ConfigurationValidationIssue> Validate() =>
-        validator.Validate(options.Value);
+        validator.Validate(options.CurrentValue);
 }
 ```
 
@@ -70,7 +70,9 @@ Each issue exposes `Code` (`ConfigurationValidationIssueCode`), `LogicalPath` an
 - Startup validation (the validate-on-start behavior) runs before Managed projection activation. Host-wide Startup definitions always validate eagerly.
 - Validation on reload follows Microsoft Options instance recreation. In FailFast, a newly created default-name instance, including one recreated by `IOptionsMonitor<T>` or a new snapshot scope, must pass the instance validator. A host using additional Microsoft options validations can use the standard `OptionsBuilder<T>.ValidateOnStart()` registration. Monica selects its start/reload behavior with `RuntimeValidationBehavior`; no separate `ValidateOnReload` registration is needed.
 - In DiagnosticOnly, ordinary findings on existing Managed values are reported without rewriting the source. Explicit provisioning seeds and Manual temporary values must validate before use. `ConfigurationDiagnosticsFacade.GetRuntimeValidationReportAsync()` binds the current effective configuration and returns a report; use the instance validator to check values changed by `Configure` or `PostConfigure`.
-- Choose `RequiresRestart` or `StaticAfterStartup` for cached consumers. `OnlineReloadable` requires consumers that react to refreshed options.
+- Declare `RequiresRestart` for settings captured by a consumer until process restart. Declare `OnlineReloadable` only when all relevant consumers observe changes safely. Managed ownership alone gives no such guarantee.
+- A Managed class defaults to `Unknown`. Properties inherit the nearest declaration by default. Use `[OptionSetting(ReloadBehavior = ConfigurationReloadBehavior.Unknown)]` to explicitly require review under an online parent. Startup values remain frozen until restart and reject online overrides, including inside collections.
+- Configuration publishes the validated definitions once. `IConfigurationDefinitionRegistry` is read-only. Inspect the resolved `node.ReloadBehavior` for an individual declaration and `node.Impact` for the [impact of writing the entire subtree](runtime-changes.md#review-write-impact).
 
 ## Validation during edits
 

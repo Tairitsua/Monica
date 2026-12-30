@@ -35,27 +35,15 @@ internal sealed class ConfigurationDefinitionScanner(
             throw new InvalidOperationException($"Only Startup configuration '{definitionKey}' may declare RequiredByRoles.");
         if (attribute.Kind == ConfigurationKind.Startup && string.IsNullOrWhiteSpace(attribute.SectionPath))
             throw new InvalidOperationException($"Startup configuration definition '{definitionKey}' requires an explicit section path.");
-        if (attribute.Kind == ConfigurationKind.Startup && attribute.ReloadBehavior is not
-            (ConfigurationReloadBehavior.Unknown or ConfigurationReloadBehavior.Inherit or ConfigurationReloadBehavior.RequiresRestart))
-            throw new InvalidOperationException($"Startup configuration definition '{definitionKey}' must require restart.");
+        if (!Enum.IsDefined(attribute.ReloadBehavior))
+            throw new InvalidOperationException($"Configuration definition '{definitionKey}' has an unsupported reload behavior.");
         ConfigurationBindingPlan.EnsureRootConstructible(optionsType, definitionKey);
         ConfigurationDefinitionKey.Normalize(definitionKey);
         var sectionPath = ConfigurationSectionPathResolver.Resolve(optionsType, attribute, sectionPathConvention);
-        var root = ScanNode(
-            optionsType,
-            optionsType.Name,
-            LogicalPath.Root,
-            sectionPath,
-            attribute.ReloadBehavior,
-            new SchemaTraversalContext()) with { IsNullable = false };
-        var reloadBehavior = attribute.ReloadBehavior == ConfigurationReloadBehavior.Inherit
-            ? ConfigurationReloadBehavior.Unknown
-            : attribute.ReloadBehavior;
-        if (attribute.Kind == ConfigurationKind.Startup)
-        {
-            reloadBehavior = ConfigurationReloadBehavior.RequiresRestart;
-            root = RequireStartupReload(root, definitionKey);
-        }
+        var traversal = new SchemaTraversalContext(definitionKey, attribute.Kind);
+        var root = ScanNode(optionsType, optionsType.Name, LogicalPath.Root, sectionPath,
+            attribute.ReloadBehavior == ConfigurationReloadBehavior.Inherit
+                ? ConfigurationReloadBehavior.Unknown : attribute.ReloadBehavior, traversal);
 
         return new ConfigurationDefinition
         {
@@ -67,24 +55,9 @@ internal sealed class ConfigurationDefinitionScanner(
             ClrTypeName = optionsType.AssemblyQualifiedName ?? optionsType.FullName ?? optionsType.Name,
             FromProject = ResolveFromProject(optionsType),
             Category = attribute.Category,
-            ReloadBehavior = reloadBehavior,
+            ReloadBehavior = root.ReloadBehavior,
             Root = root,
             Binding = ConfigurationBindingPlan.Build(optionsType, root)
-        };
-    }
-
-    private static ConfigurationNodeDefinition RequireStartupReload(ConfigurationNodeDefinition node, string definitionKey)
-    {
-        if (node.ReloadBehavior is ConfigurationReloadBehavior.OnlineReloadable or ConfigurationReloadBehavior.StaticAfterStartup)
-            throw new InvalidOperationException($"Startup configuration definition '{definitionKey}' has incompatible reload behavior at '{node.RelativePath}'.");
-        return node with
-        {
-            ReloadBehavior = ConfigurationReloadBehavior.RequiresRestart,
-            Children = node.Children.Select(child => RequireStartupReload(child, definitionKey)).ToArray(),
-            DictionaryTemplate = node.DictionaryTemplate is { } dictionary
-                ? dictionary with { ValueTemplate = RequireStartupReload(dictionary.ValueTemplate, definitionKey) } : null,
-            ListTemplate = node.ListTemplate is { } list
-                ? list with { ItemTemplate = RequireStartupReload(list.ItemTemplate, definitionKey) } : null
         };
     }
 
@@ -101,18 +74,27 @@ internal sealed class ConfigurationDefinitionScanner(
         LogicalPath path,
         string configurationPath,
         ConfigurationReloadBehavior inheritedReloadBehavior,
-        SchemaTraversalContext traversal)
+        SchemaTraversalContext traversal,
+        PropertyInfo? property = null)
     {
         var nodeKind = GetNodeKind(type);
         var entered = traversal.Enter(type, nodeKind, path);
         try
         {
-            var option = type.GetCustomAttribute<OptionSettingAttribute>();
+            MemberInfo source = property ?? (MemberInfo)type;
+            var option = property?.GetCustomAttribute<OptionSettingAttribute>();
+            var behavior = traversal.ResolveReloadBehavior(inheritedReloadBehavior, option, path);
             var valueKind = nodeKind == ConfigurationNodeKind.Scalar ? GetValueKind(type) : (ConfigurationValueKind?)null;
             var children = nodeKind == ConfigurationNodeKind.Object
-                ? ScanObjectChildren(Nullable.GetUnderlyingType(type) ?? type, path, configurationPath, inheritedReloadBehavior, traversal)
+                ? ScanObjectChildren(Nullable.GetUnderlyingType(type) ?? type, path, configurationPath, behavior, traversal)
                 : [];
-            var textSemantic = ResolveTextSemantic(option, nodeKind, valueKind, type.FullName ?? type.Name);
+            var dictionary = nodeKind == ConfigurationNodeKind.Dictionary
+                ? BuildDictionaryTemplate(type, path, configurationPath, behavior, traversal) : null;
+            var list = nodeKind == ConfigurationNodeKind.List
+                ? BuildListTemplate(type, path, configurationPath, behavior, option, traversal) : null;
+            var label = property is null ? type.FullName ?? type.Name
+                : $"{property.DeclaringType?.FullName ?? property.DeclaringType?.Name}.{property.Name}";
+            var textSemantic = ResolveTextSemantic(option, nodeKind, valueKind, label);
             var editorHint = ResolveEditorHint(option);
 
             return new ConfigurationNodeDefinition
@@ -126,19 +108,16 @@ internal sealed class ConfigurationDefinitionScanner(
                 ClrTypeName = type.AssemblyQualifiedName ?? type.FullName ?? type.Name,
                 NodeKind = nodeKind,
                 ValueKind = valueKind,
-                IsNullable = IsNullable(type),
+                IsNullable = path.Depth > 0 && IsNullable(type),
                 IsSensitive = option?.IsSensitive is true,
                 TextSemantic = textSemantic,
                 EditorHint = editorHint,
-                ReloadBehavior = ResolveReloadBehavior(option),
-                DictionaryTemplate = nodeKind == ConfigurationNodeKind.Dictionary
-                    ? BuildDictionaryTemplate(type, path, configurationPath, inheritedReloadBehavior, traversal)
-                    : null,
-                ListTemplate = nodeKind == ConfigurationNodeKind.List
-                    ? BuildListTemplate(type, path, configurationPath, inheritedReloadBehavior, option, traversal)
-                    : null,
+                ReloadBehavior = behavior,
+                Impact = SubtreeImpact(behavior, children, dictionary?.ValueTemplate ?? list?.ItemTemplate),
+                DictionaryTemplate = dictionary,
+                ListTemplate = list,
                 Children = children,
-                ValidationRules = GetValidationRules(type, type.GetCustomAttributes<ValidationAttribute>()),
+                ValidationRules = GetValidationRules(type, source.GetCustomAttributes<ValidationAttribute>()),
                 EnumValues = GetEnumValues(type)
             };
         }
@@ -174,80 +153,24 @@ internal sealed class ConfigurationDefinitionScanner(
                 var childConfigurationPath = string.IsNullOrWhiteSpace(parentConfigurationPath)
                     ? propertyName
                     : $"{parentConfigurationPath}:{propertyName}";
-                var option = property.GetCustomAttribute<OptionSettingAttribute>();
-                var propertyType = property.PropertyType;
-                return ScanPropertyNode(
-                    property,
-                    option,
-                    propertyType,
-                    propertyName,
-                    childPath,
-                    childConfigurationPath,
-                    inheritedReloadBehavior,
-                    traversal);
+                return ScanNode(property.PropertyType, propertyName, childPath, childConfigurationPath,
+                    inheritedReloadBehavior, traversal, property);
             })
             .ToArray();
     }
 
-    private static ConfigurationNodeDefinition ScanPropertyNode(
-        PropertyInfo property,
-        OptionSettingAttribute? option,
-        Type propertyType,
-        string nodeName,
-        LogicalPath path,
-        string configurationPath,
-        ConfigurationReloadBehavior inheritedReloadBehavior,
-        SchemaTraversalContext traversal)
+    private static ConfigurationChangeImpact SubtreeImpact(ConfigurationReloadBehavior behavior,
+        IReadOnlyList<ConfigurationNodeDefinition> children, ConfigurationNodeDefinition? template)
     {
-        var nodeKind = GetNodeKind(propertyType);
-        var entered = traversal.Enter(propertyType, nodeKind, path);
-        try
+        var impact = behavior switch
         {
-            var valueKind = nodeKind == ConfigurationNodeKind.Scalar ? GetValueKind(propertyType) : (ConfigurationValueKind?)null;
-            var children = nodeKind == ConfigurationNodeKind.Object
-                ? ScanObjectChildren(Nullable.GetUnderlyingType(propertyType) ?? propertyType, path, configurationPath, inheritedReloadBehavior, traversal)
-                : [];
-            var textSemantic = ResolveTextSemantic(
-                option,
-                nodeKind,
-                valueKind,
-                $"{property.DeclaringType?.FullName ?? property.DeclaringType?.Name}.{property.Name}");
-            var editorHint = ResolveEditorHint(option);
-
-            return new ConfigurationNodeDefinition
-            {
-                NodeKey = option?.NodeKey ?? path.ToCanonicalString(),
-                Name = nodeName,
-                DisplayName = option?.DisplayName,
-                Description = option?.Description,
-                RelativePath = path,
-                ConfigurationPath = configurationPath,
-                ClrTypeName = propertyType.AssemblyQualifiedName ?? propertyType.FullName ?? propertyType.Name,
-                NodeKind = nodeKind,
-                ValueKind = valueKind,
-                IsNullable = IsNullable(property),
-                IsSensitive = option?.IsSensitive is true,
-                TextSemantic = textSemantic,
-                EditorHint = editorHint,
-                ReloadBehavior = ResolveReloadBehavior(option),
-                DictionaryTemplate = nodeKind == ConfigurationNodeKind.Dictionary
-                    ? BuildDictionaryTemplate(propertyType, path, configurationPath, inheritedReloadBehavior, traversal)
-                    : null,
-                ListTemplate = nodeKind == ConfigurationNodeKind.List
-                    ? BuildListTemplate(propertyType, path, configurationPath, inheritedReloadBehavior, option, traversal)
-                    : null,
-                Children = children,
-                ValidationRules = GetValidationRules(propertyType, property.GetCustomAttributes<ValidationAttribute>()),
-                EnumValues = GetEnumValues(propertyType)
-            };
-        }
-        finally
-        {
-            if (entered)
-            {
-                traversal.Exit(propertyType);
-            }
-        }
+            ConfigurationReloadBehavior.OnlineReloadable => ConfigurationChangeImpact.OnlineReloadable,
+            ConfigurationReloadBehavior.RequiresRestart => ConfigurationChangeImpact.RestartRequired,
+            _ => ConfigurationChangeImpact.NeedsReview
+        };
+        foreach (var child in children)
+            if (child.Impact > impact) impact = child.Impact;
+        return template?.Impact > impact ? template.Impact : impact;
     }
 
     private static ConfigurationDictionaryTemplate BuildDictionaryTemplate(
@@ -450,11 +373,6 @@ internal sealed class ConfigurationDefinitionScanner(
         return !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
     }
 
-    private static bool IsNullable(PropertyInfo property)
-    {
-        return IsNullable(property.PropertyType);
-    }
-
     private static IReadOnlyList<ConfigurationValidationRule> GetValidationRules(
         Type nodeType,
         IEnumerable<ValidationAttribute> attributes)
@@ -544,13 +462,6 @@ internal sealed class ConfigurationDefinitionScanner(
         return Convert.ToDecimal(value, CultureInfo.InvariantCulture);
     }
 
-    private static ConfigurationReloadBehavior? ResolveReloadBehavior(OptionSettingAttribute? option)
-    {
-        return option is null || option.ReloadBehavior == ConfigurationReloadBehavior.Inherit
-            ? null
-            : option.ReloadBehavior;
-    }
-
     private static ConfigurationTextSemantic ResolveTextSemantic(
         OptionSettingAttribute? option,
         ConfigurationNodeKind nodeKind,
@@ -582,8 +493,21 @@ internal sealed class ConfigurationDefinitionScanner(
         return string.IsNullOrWhiteSpace(editorHint) ? null : editorHint;
     }
 
-    private sealed class SchemaTraversalContext
+    private sealed class SchemaTraversalContext(string definitionKey, ConfigurationKind kind)
     {
+        public ConfigurationReloadBehavior ResolveReloadBehavior(ConfigurationReloadBehavior inherited,
+            OptionSettingAttribute? option, LogicalPath path)
+        {
+            var declared = option?.ReloadBehavior ?? ConfigurationReloadBehavior.Inherit;
+            if (!Enum.IsDefined(declared))
+                throw new InvalidOperationException($"Configuration definition '{definitionKey}' has an unsupported reload behavior at '{path}'.");
+            var behavior = declared == ConfigurationReloadBehavior.Inherit ? inherited : declared;
+            if (kind != ConfigurationKind.Startup) return behavior;
+            if (behavior == ConfigurationReloadBehavior.OnlineReloadable)
+                throw new InvalidOperationException($"Startup configuration definition '{definitionKey}' must require restart at '{path}'.");
+            return ConfigurationReloadBehavior.RequiresRestart;
+        }
+
         private readonly HashSet<Type> _activeTypes = [];
         private readonly List<SchemaTraversalFrame> _ancestors = [];
 

@@ -30,7 +30,7 @@ State search matches definition and field metadata. The Values switch includes e
 ## Editing and diagnostics
 
 - Startup displays the frozen actual values beside the current deployment candidate and restart status.
-- Managed rows show the effective value, winning provider and stored value. A draft retains the original document version. The review lists each change and its restart behavior.
+- Managed rows show the effective value, winning provider and stored value. A draft retains the original document version. The header shows the [impact of writing the whole document](runtime-changes.md#review-write-impact). A field edit can have a lower impact. Review each submitted path and the highest impact of the group before saving. “Needs review” means that an affected setting has no declared reload behavior. Check the consuming service before relying on the new value.
 - Numeric drafts use invariant decimal notation. A blank numeric field requests JSON null, while **Remove** removes the property. An incomplete number or ambiguous separator preserves the draft and blocks saving until corrected or undone.
 - JSON export/import operates on target JSON and stages changes for normal review. Export defaults the editable author field to the current caller's name, or leaves it empty for an unnamed caller. Treat this field as package metadata, never as proof of identity. Shareable packages skip sensitive fields; explicitly including sensitive data requires deliberate selection.
 - In Sources, trace contested keys to see the winner and any ancestor barrier. Open a field to compare effective and stored values with its history.

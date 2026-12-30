@@ -128,7 +128,7 @@
                                         }
                                         else if (_state?.Definition is { } definition)
                                         {
-                                            <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(definition.ReloadBehavior)">@ConfigurationReloadBehaviorFormatter.Label(definition.ReloadBehavior, L)</ConfigurationBadge>
+                                            <ConfigurationImpactBadge Impact="definition.Root.Impact" WholeDocument="true" />
                                             @if (_state.EffectiveValueVersion is { } version)
                                             {
                                                 <ConfigurationBadge>@L["Console:State:StoreDocument", version]</ConfigurationBadge>

@@ -19,15 +19,15 @@ public enum EConfigurationUsageType
     /// <summary>
     /// Uses <see cref="IOptions{T}"/>.
     /// </summary>
-    Offline,
+    Options,
     /// <summary>
     /// Uses <see cref="IOptionsSnapshot{T}"/>.
     /// </summary>
-    OnlineSnapshot,
+    Snapshot,
     /// <summary>
     /// Uses <see cref="IOptionsMonitor{T}"/>.
     /// </summary>
-    OnlineMonitor
+    Monitor
 }
 
 /// <summary>
@@ -35,7 +35,7 @@ public enum EConfigurationUsageType
 /// </summary>
 public class ConfigurationBuildingBlock : BuildingBlock
 {
-    private ConfigurationKind _kind;
+    private readonly HashSet<(BuildingBlock Consumer, EConfigurationUsageType Accessor)> _consumers = [];
 
     internal ConfigurationBuildingBlock(BusinessTypeShape shape, BuildingBlockCatalog catalog)
         : base(shape, BuildingBlockKind.Configuration, catalog)
@@ -48,42 +48,17 @@ public class ConfigurationBuildingBlock : BuildingBlock
     /// </summary>
     public string DefinitionKey { get; private set; }
 
-    /// <summary>
-    /// Configuration dependency details: record which building blocks use this configuration and how they use it
-    /// </summary>
-    public Dictionary<BuildingBlock, EConfigurationUsageType> ConfigurationDependencies { get; private set; } = new();
+    /// <summary>Ownership declared on the configuration class.</summary>
+    public ConfigurationKind Ownership { get; private set; }
 
-    /// <summary>
-    /// Gets whether values require restart. Startup values are always frozen, including snapshot and monitor access.
-    /// For Managed values, any <see cref="IOptions{T}"/> consumer requires restart; exclusively snapshot or monitor
-    /// consumers permit reload, and absent or unknown usage returns <see langword="null"/>.
-    /// </summary>
-    public bool? IsOffline
-    {
-        get
-        {
-            if (_kind == ConfigurationKind.Startup || ConfigurationDependencies.Values.Contains(EConfigurationUsageType.Offline))
-                return true;
-            if (ConfigurationDependencies.Count > 0 && ConfigurationDependencies.Values.All(
-                    usage => usage is EConfigurationUsageType.OnlineSnapshot or EConfigurationUsageType.OnlineMonitor))
-                return false;
-            return null;
-        }
-    }
+    /// <summary>Class-level declaration only. Property overrides belong to the configuration schema.</summary>
+    public ConfigurationReloadBehavior DeclaredReloadBehavior { get; private set; }
 
-    /// <summary>
-    /// Gets the frozen Startup behavior or the Managed behavior inferred from discovered options access patterns.
-    /// </summary>
-    public ConfigurationReloadBehavior? InferredReloadBehavior => IsOffline switch
-    {
-        true => ConfigurationReloadBehavior.RequiresRestart,
-        false => ConfigurationReloadBehavior.OnlineReloadable,
-        _ => null
-    };
-    internal void RecordDependency(BuildingBlock dependentUnit, EConfigurationUsageType usageType)
-    {
-        ConfigurationDependencies[dependentUnit] = usageType;
-    }
+    /// <summary>Distinct accessor types found in each discovered consumer's public constructors.</summary>
+    public IReadOnlyCollection<(BuildingBlock Consumer, EConfigurationUsageType Accessor)> ConfigurationDependencies => _consumers;
+
+    internal void RecordDependency(BuildingBlock consumer, EConfigurationUsageType accessor) =>
+        _consumers.Add((consumer, accessor));
 
     protected override BuildingBlockNamingRule? DefaultConventionOption()
     {
@@ -99,7 +74,8 @@ public class ConfigurationBuildingBlock : BuildingBlock
         ConfigurationAttribute configuration)
     {
         var unit = new ConfigurationBuildingBlock(shape, catalog);
-        unit._kind = configuration.Kind;
+        unit.Ownership = configuration.Kind;
+        unit.DeclaredReloadBehavior = configuration.ReloadBehavior;
         unit.CheckMode();
         unit.DefinitionKey = configuration.DefinitionKey ?? shape.Type.FullName ?? shape.Type.Name;
         unit.Title = configuration.DisplayName ?? unit.Title;

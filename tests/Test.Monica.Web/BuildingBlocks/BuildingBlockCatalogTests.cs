@@ -15,7 +15,6 @@ using Monica.BuildingBlocks.Facades;
 using Monica.BuildingBlocks.Models;
 using Monica.BuildingBlocks.Services;
 using Monica.BuildingBlocks.Services.Support;
-using Monica.Configuration.Abstractions;
 using Monica.Configuration.Annotations;
 using Monica.Configuration.Models;
 using Monica.Core;
@@ -455,72 +454,41 @@ public sealed class BuildingBlockCatalogTests
     }
 
     [Fact]
-    public void CreateAnalyzed_ShouldEnrichConfigurationReloadBehaviorAfterConnectionsExist()
+    public async Task ConfigurationDetail_ReportsTheDeclarationAndEachDistinctConsumerAccessor()
     {
-        const string definitionKey = "Test.ReloadableOptions";
-        var definition = CreateDefinition(definitionKey);
-        var registry = Substitute.For<IConfigurationDefinitionRegistry>();
-        registry.TryGet(definitionKey, out Arg.Any<ConfigurationDefinition?>())
-            .Returns(callInfo =>
-            {
-                callInfo[1] = definition;
-                return true;
-            });
-        var options = new ModuleBuildingBlocksOption();
+        var catalog = CreateCatalog(typeof(OptionsMixed), typeof(MixedConsumer));
+        var detail = await CreateService(catalog).GetDetailAsync(
+            typeof(OptionsMixed).FullName!, TestContext.Current.CancellationToken);
 
-        _ = BuildingBlockCatalog.CreateAnalyzed(
-            options,
-            options.Naming,
-            NullLogger<BuildingBlockCatalog>.Instance,
-            new[]
-            {
-                CreateShape(typeof(ReloadableOptions)),
-                CreateShape(typeof(ReloadableOptionsConsumer))
-            },
-            registry);
-
-        registry.Received(1).Register(Arg.Is<ConfigurationDefinition>(registered =>
-            registered.DefinitionKey == definitionKey
-            && registered.ReloadBehavior == ConfigurationReloadBehavior.OnlineReloadable));
+        var configuration = Assert.IsType<BuildingBlockConfigurationDetail>(detail.Configuration);
+        Assert.Equal(ConfigurationKind.Managed, configuration.Kind);
+        Assert.Equal(ConfigurationReloadBehavior.OnlineReloadable, configuration.DeclaredReloadBehavior);
+        Assert.Equal([EConfigurationUsageType.Options, EConfigurationUsageType.Snapshot, EConfigurationUsageType.Monitor],
+            configuration.Usages.Select(usage => usage.UsageType));
+        Assert.All(configuration.Usages, usage => Assert.Equal(typeof(MixedConsumer).FullName, usage.BuildingBlock.Key));
     }
 
     [Theory]
     [InlineData(null, EConfigurationUsageType.Unknown)]
-    [InlineData(typeof(FrozenOptionsConsumer), EConfigurationUsageType.Offline)]
-    [InlineData(typeof(FrozenSnapshotConsumer), EConfigurationUsageType.OnlineSnapshot)]
-    [InlineData(typeof(FrozenMonitorConsumer), EConfigurationUsageType.OnlineMonitor)]
-    public void StartupConfiguration_ShouldKeepRestartSemanticsRegardlessOfConsumerAccessor(
+    [InlineData(typeof(FrozenOptionsConsumer), EConfigurationUsageType.Options)]
+    [InlineData(typeof(FrozenSnapshotConsumer), EConfigurationUsageType.Snapshot)]
+    [InlineData(typeof(FrozenMonitorConsumer), EConfigurationUsageType.Monitor)]
+    public void StartupConfiguration_ReportsOwnershipWithoutInferringReloadFromAccessors(
         Type? consumerType, EConfigurationUsageType usage)
     {
-        const string definitionKey = "Test.FrozenOptions";
-        var definition = CreateDefinition(definitionKey) with
-        {
-            Kind = ConfigurationKind.Startup,
-            ReloadBehavior = ConfigurationReloadBehavior.RequiresRestart,
-        };
-        var registry = Substitute.For<IConfigurationDefinitionRegistry>();
-        registry.TryGet(definitionKey, out Arg.Any<ConfigurationDefinition?>()).Returns(call =>
-        {
-            call[1] = definition;
-            return true;
-        });
-        var types = consumerType is null ? new[] { typeof(OptionsFrozen) } : [typeof(OptionsFrozen), consumerType];
-        var options = new ModuleBuildingBlocksOption();
-        var catalog = BuildingBlockCatalog.CreateAnalyzed(options, options.Naming,
-            NullLogger<BuildingBlockCatalog>.Instance, types.Select(CreateShape).ToArray(), registry);
-
+        var catalog = consumerType is null
+            ? CreateCatalog(typeof(OptionsFrozen))
+            : CreateCatalog(typeof(OptionsFrozen), consumerType);
         var unit = catalog.FindByFullName<ConfigurationBuildingBlock>(typeof(OptionsFrozen).FullName)!;
+        Assert.Equal(ConfigurationKind.Startup, unit.Ownership);
+        Assert.Equal(ConfigurationReloadBehavior.Unknown, unit.DeclaredReloadBehavior);
         if (consumerType is null) Assert.Empty(unit.ConfigurationDependencies);
         else
         {
             var dependency = Assert.Single(unit.ConfigurationDependencies);
-            Assert.Equal(consumerType, dependency.Key.ClrType);
-            Assert.Equal(usage, dependency.Value);
+            Assert.Equal(consumerType, dependency.Consumer.ClrType);
+            Assert.Equal(usage, dependency.Accessor);
         }
-        Assert.True(unit.IsOffline);
-        Assert.Equal(ConfigurationReloadBehavior.RequiresRestart, unit.InferredReloadBehavior);
-        Assert.DoesNotContain(unit.Alerts, alert => alert.Source == "ConfigurationReloadBehaviorInference");
-        registry.DidNotReceive().Register(Arg.Any<ConfigurationDefinition>());
     }
 
     [Fact]
@@ -533,8 +501,7 @@ public sealed class BuildingBlockCatalogTests
             options,
             options.Naming,
             NullLogger<BuildingBlockCatalog>.Instance,
-            [CreateShape(typeof(XmlDescriptionOptions))],
-            configurationDefinitionRegistry: null);
+            [CreateShape(typeof(XmlDescriptionOptions))]);
 
         catalog.AttachDocumentation(documentation);
         catalog.AttachDocumentation(null);
@@ -665,8 +632,7 @@ public sealed class BuildingBlockCatalogTests
             options,
             options.Naming,
             NullLogger<BuildingBlockCatalog>.Instance,
-            types.Select(CreateShape),
-            configurationDefinitionRegistry: null);
+            types.Select(CreateShape));
         catalog.AttachDocumentation(documentation);
         return catalog;
     }
@@ -681,7 +647,7 @@ public sealed class BuildingBlockCatalogTests
         if (rule is not null)
             options.Naming.Rules[ruleKind] = rule;
         return BuildingBlockCatalog.CreateAnalyzed(options, options.Naming,
-            logger ?? NullLogger<BuildingBlockCatalog>.Instance, [CreateShape(type)], configurationDefinitionRegistry: null);
+            logger ?? NullLogger<BuildingBlockCatalog>.Instance, [CreateShape(type)]);
     }
 
     private static BusinessTypeShape CreateShape(Type type)
@@ -716,27 +682,6 @@ public sealed class BuildingBlockCatalogTests
             NullLogger<BuildingBlockProjectionService>.Instance, model);
 
         return new BuildingBlockCatalogService(catalog, projections);
-    }
-
-    private static ConfigurationDefinition CreateDefinition(string definitionKey)
-    {
-        return new ConfigurationDefinition
-        {
-            DefinitionKey = definitionKey,
-            SectionPath = "Test:Reloadable",
-            DisplayName = "Reloadable options",
-            ClrTypeName = typeof(ReloadableOptions).AssemblyQualifiedName!,
-            FromProject = "Test.Monica.BuildingBlocks",
-            Root = new ConfigurationNodeDefinition
-            {
-                NodeKey = string.Empty,
-                Name = nameof(ReloadableOptions),
-                RelativePath = LogicalPath.Root,
-                ConfigurationPath = "Test:Reloadable",
-                ClrTypeName = typeof(ReloadableOptions).AssemblyQualifiedName!,
-                NodeKind = ConfigurationNodeKind.Object
-            }
-        };
     }
 
     [BuildingBlockMetadata("  Approve Order  ",
@@ -900,7 +845,20 @@ public sealed class BuildingBlockCatalogTests
     public sealed class XmlDescriptionOptions;
 
     [Configuration(DefinitionKey = "Test.ReloadableOptions")]
-    public sealed class ReloadableOptions;
+    public sealed class ReloadableOptions
+    {
+        public int Limit { get; set; }
+    }
+
+    [Configuration("Test:Mixed", ReloadBehavior = ConfigurationReloadBehavior.OnlineReloadable)]
+    public sealed class OptionsMixed;
+
+    public sealed class MixedConsumer(
+        IOptions<OptionsMixed> first, IOptionsSnapshot<OptionsMixed> snapshot,
+        IOptionsMonitor<OptionsMixed> monitor, IOptions<OptionsMixed> second) : DomainService
+    {
+        public object[] Accessors { get; } = [first, snapshot, monitor, second];
+    }
 
     [Configuration("Test:Frozen", DefinitionKey = "Test.FrozenOptions", Kind = ConfigurationKind.Startup)]
     public sealed class OptionsFrozen;

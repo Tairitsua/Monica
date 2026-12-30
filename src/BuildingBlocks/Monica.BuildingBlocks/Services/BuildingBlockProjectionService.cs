@@ -379,15 +379,17 @@ internal sealed class BuildingBlockProjectionService(
         return new BuildingBlockConfigurationDetail
         {
             DefinitionKey = configuration.DefinitionKey,
-            IsOffline = configuration.IsOffline,
-            ReloadBehavior = configuration.InferredReloadBehavior,
+            Kind = configuration.Ownership,
+            DeclaredReloadBehavior = configuration.DeclaredReloadBehavior,
             Usages = configuration.ConfigurationDependencies
                 .Select(item => new BuildingBlockConfigurationUsage
                 {
-                    BuildingBlock = CreateReference(item.Key),
-                    UsageType = item.Value
+                    BuildingBlock = CreateReference(item.Consumer),
+                    UsageType = item.Accessor
                 })
                 .OrderBy(usage => usage.BuildingBlock.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(usage => usage.BuildingBlock.Key, StringComparer.Ordinal)
+                .ThenBy(usage => usage.UsageType)
                 .ToList()
         };
     }
