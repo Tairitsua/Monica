@@ -1,49 +1,48 @@
-:root[data-theme^="fluent-design-"] {
+:is(:root, [data-mo-palette-preview])[data-theme^="fluent-design-"] {
     --mo-scrollbar-radius: 999px;
     --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-text) 28%, transparent);
     --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-text) 48%, transparent);
     --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-text) 70%, transparent);
-    --mo-fluent-radius-control: 4px;
-    --mo-appbar-padding-inline: 12px;
-    --mo-appbar-gap: 16px;
-    --mo-appbar-backdrop-filter: blur(20px) saturate(1.18);
-    --mo-nav-menu-border-radius: 8px;
-    --mo-card-border-radius: 8px;
-    --mo-dialog-border-radius: 8px;
-    --mo-color-page-hero-background: var(--mo-fluent-surface-card);
-    --mo-color-page-hero-text: var(--mo-color-text);
-    --mo-color-page-hero-action: var(--mo-color-accent);
-    --mo-color-highlight-background: var(--mo-fluent-accent-subtle);
-    --mo-color-highlight-text: var(--mo-color-text);
-    --mo-navbar-brand-gap: 10px;
-    --mo-navbar-brand-padding: 4px 8px 4px 4px;
-    --mo-navbar-brand-radius: var(--mo-fluent-radius-control);
-    --mo-navbar-brand-hover-background: var(--mo-fluent-fill-subtle-secondary);
-    --mo-navbar-brand-hover-opacity: 1;
-    --mo-navbar-control-radius: var(--mo-fluent-radius-control);
-    --mo-button-border-radius: 4px;
-    --mo-input-border-radius: 4px;
     --mo-chip-border-radius: 4px;
-    background: var(--mo-fluent-mica-base);
+    --mo-duration-fast: 140ms;
+    --mo-duration-enter: 240ms;
+    --mo-ease: cubic-bezier(.16, 1, .3, 1);
+    --mo-press-scale: .975;
+    --mo-heading-tracking: -.015em;
+    --mo-heading-weight: 600;
+    --mo-shell-selected-background: color-mix(in srgb, var(--mo-color-accent) 14%, var(--mo-color-surface));
+    --mo-shell-selected-text: var(--mo-color-text);
+    --mo-shell-selected-shadow: none;
+    --mo-route-background: transparent;
+    --mo-route-text: var(--mo-color-text);
+    --mo-route-radius: 4px;
+    --mo-route-marker: 20px;
+    --mo-tab-marker: 20px;
+    --mo-indicator-travel: 82%;
+    --mo-tree-inset: 2px;
+    --mo-tree-padding: 12px;
+    --mo-sheet-shadow: inset 0 1px var(--mo-fluent-rim), var(--mo-shadow-1);
+    --mo-seal-background: var(--mo-shell-selected-background);
+    --mo-seal-text: var(--mo-color-accent-solid);
+    --mo-color-page-hero-background: var(--mo-color-surface);
+    --mo-color-highlight-background: color-mix(in srgb, var(--mo-color-accent) 26%, var(--mo-color-surface));
+    --mo-shadow-rest: inset 0 1px var(--mo-fluent-rim), var(--mo-shadow-2);
+    --mo-button-relief: inset 0 1px var(--mo-fluent-rim), 0 1px 1px color-mix(in srgb, var(--mo-color-shadow) 14%, transparent);
+    --mo-input-focus-shadow: inset 0 -2px var(--mo-color-accent-solid);
+    --mo-flyout-filter: blur(18px) saturate(1.25);
+    --mo-flyout-fill: color-mix(in srgb, var(--mo-color-surface-floating) 94%, transparent);
 }
 
-:root[data-theme="fluent-design-light"] {
-    --mo-fluent-mica-base: #f3f3f3;
-    --mo-fluent-surface-card: rgba(255, 255, 255, 0.70);
-    --mo-fluent-fill-subtle-secondary: rgba(0, 0, 0, 0.037);
-    --mo-fluent-stroke-card: rgba(0, 0, 0, 0.0578);
-    --mo-fluent-accent-subtle: rgba(0, 103, 192, 0.12);
+:is(:root, [data-mo-palette-preview])[data-theme="fluent-design-light"] {
+    --mo-fluent-rim: #ffffffd9;
+    --mo-button-fill: #ffffffd9;
+    --mo-shell-wash: radial-gradient(ellipse at top left, #e3f0ea, transparent 62%),
+        radial-gradient(ellipse at bottom left, #f4e9e4, transparent 60%);
 }
 
-:root[data-theme="fluent-design-dark"] {
-    --mo-fluent-mica-base: #202020;
-    --mo-fluent-surface-card: rgba(48, 48, 48, 0.70);
-    --mo-fluent-fill-subtle-secondary: rgba(255, 255, 255, 0.0605);
-    --mo-fluent-stroke-card: rgba(255, 255, 255, 0.0837);
-    --mo-fluent-accent-subtle: rgba(96, 205, 255, 0.14);
-}
-
-:where(:root[data-theme^="fluent-design-"] .mo-card:not(.mo-self-painted)) {
-    background: var(--mo-fluent-surface-card);
-    border-color: var(--mo-fluent-stroke-card);
+:is(:root, [data-mo-palette-preview])[data-theme="fluent-design-dark"] {
+    --mo-fluent-rim: #ffffff14;
+    --mo-button-fill: color-mix(in srgb, var(--mo-color-text) 4%, var(--mo-color-surface));
+    --mo-shell-wash: radial-gradient(ellipse at top left, #1d2923, transparent 65%),
+        radial-gradient(ellipse at bottom left, #2d2622, transparent 65%);
 }

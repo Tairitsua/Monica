@@ -33,6 +33,6 @@
     .mo-dialog-header { padding: .8125rem 1rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
-    .mo-dialog[open] { animation: dialog-enter .14s ease-out; }
+    .mo-dialog[open] { animation: dialog-enter var(--mo-duration-enter) var(--mo-ease); }
 }
-@keyframes dialog-enter { from { opacity: 0; transform: translateY(4px); } }
+@keyframes dialog-enter { from { opacity: 0; transform: translateY(6px) scale(.986); } }

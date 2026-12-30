@@ -16,8 +16,8 @@
     height: 34px;
     padding: 8px;
     color: var(--mo-color-shell-frame-muted);
-    border-radius: 8px;
-    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+    border-radius: var(--mo-radius-control);
+    transition: background-color var(--mo-duration-fast) var(--mo-ease), color var(--mo-duration-fast) var(--mo-ease), box-shadow var(--mo-duration-fast) var(--mo-ease);
 }
 
 .navbar-actions ::deep .action-button .mo-icon {
@@ -38,14 +38,14 @@
     background: var(--mo-color-shell-frame-hover);
 }
 
-.navbar-actions ::deep .action-button.is-open {
-    color: var(--mo-color-accent);
-    background: var(--mo-color-surface);
+.navbar-actions ::deep .action-button:is(.is-open, [aria-expanded="true"]) {
+    color: var(--mo-shell-selected-text);
+    background: var(--mo-shell-selected-background);
     box-shadow: var(--mo-shell-selected-shadow);
 }
 
 .user-button:focus-visible {
-    outline: 2px solid var(--mo-color-accent);
+    outline: 2px solid var(--mo-color-accent-solid);
     outline-offset: 2px;
 }
 
@@ -59,11 +59,11 @@
     height: 34px;
     padding: 3px 8px 3px 3px;
     min-width: 0;
-    border-radius: 8px;
+    border-radius: var(--mo-radius-control);
     color: var(--mo-color-shell-frame-text);
     cursor: pointer;
     user-select: none;
-    transition: background-color 120ms ease, box-shadow 120ms ease;
+    transition: background-color var(--mo-duration-fast) var(--mo-ease), box-shadow var(--mo-duration-fast) var(--mo-ease);
 }
 
 .user-button:hover {
@@ -78,11 +78,11 @@
 .user-button ::deep .user-chevron {
     flex: none;
     color: var(--mo-color-shell-frame-muted);
-    transition: transform 140ms ease, color 120ms ease;
+    transition: transform var(--mo-duration-fast) var(--mo-ease), color var(--mo-duration-fast) var(--mo-ease);
 }
 
 .user-button[aria-expanded="true"] ::deep .user-chevron {
-    color: var(--mo-color-accent);
+    color: var(--mo-color-accent-solid);
     transform: rotate(180deg);
 }
 

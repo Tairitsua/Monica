@@ -2,7 +2,7 @@
 :root {
     --mo-card-hover-border: var(--mo-color-input-border);
     --mo-card-hover-shadow: var(--mo-shadow-6);
-    --mo-card-hover-duration: 180ms;
+    --mo-card-hover-duration: var(--mo-duration-enter);
     --mo-card-rail-thickness: 3px;
     --mo-card-rail-inset-block: 12px;
     --mo-card-rail-radius: 999px;
@@ -12,8 +12,8 @@
     --mo-card-accent: var(--mo-color-text-muted);
     position: relative;
     transition:
-        border-color var(--mo-card-hover-duration) ease,
-        box-shadow var(--mo-card-hover-duration) ease;
+        border-color var(--mo-card-hover-duration) var(--mo-ease),
+        box-shadow var(--mo-card-hover-duration) var(--mo-ease);
 }
 
 .mo-card-surface[data-mo-card-tone="neutral"] {

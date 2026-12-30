@@ -8,7 +8,7 @@
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
-    background: var(--mo-color-shell-frame);
+    background: var(--mo-shell-wash) var(--mo-color-shell-frame);
     color: var(--mo-color-text);
 }
 .mo-layout[data-sidebar-collapsed="true"] { --mo-shell-sidebar-width: 64px; }
@@ -24,9 +24,9 @@
     margin: 0 8px 8px 0;
     overflow: hidden;
     border: 1px solid var(--mo-color-divider);
-    border-radius: 14px;
+    border-radius: var(--mo-radius-panel);
     background: var(--mo-color-background);
-    box-shadow: var(--mo-shadow-1);
+    box-shadow: var(--mo-sheet-shadow, var(--mo-shadow-1));
 }
 .mo-layout[data-layout="topbar"] .mo-main-content { margin-left: 8px; }
 .mo-body-content {
@@ -80,5 +80,5 @@
 }
 .mo-focus-exit-pill kbd {
     color: var(--mo-color-text-muted);
-    font-size: 10px;
+    font-size: 11.5px;
 }

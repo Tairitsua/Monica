@@ -1,7 +1,23 @@
-:root[data-theme^="classic-"] {
+:is(:root, [data-mo-palette-preview])[data-theme^="classic-"] {
     --mo-scrollbar-radius: 4px;
     --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-text-muted) 38%, transparent);
     --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-text-muted) 62%, transparent);
     --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-text-muted) 85%, transparent);
     --mo-nav-menu-border-radius: 6px;
+    --mo-color-navigation-rail-background: color-mix(in srgb, var(--mo-color-accent) 87%, var(--mo-color-text));
+    --mo-color-navigation-rail-text: var(--mo-color-on-inverse);
+    --mo-rail-marker: var(--mo-color-on-inverse);
+    --mo-button-relief: 0 2px 3px -1px color-mix(in srgb, var(--mo-color-shadow) 22%, transparent);
+    --mo-shell-selected-background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface));
+    --mo-shell-selected-shadow: none;
+    --mo-shadow-rest: 0 2px 6px -1px color-mix(in srgb, var(--mo-color-shadow) 16%, transparent), var(--mo-shadow-1);
+    --mo-seal-background: var(--mo-color-accent-solid);
+    --mo-seal-text: var(--mo-color-on-accent-solid);
+    --mo-route-marker: 100%;
+    --mo-route-background: transparent;
+    --mo-ease: cubic-bezier(.4, 0, .2, 1);
+}
+
+:is(:root, [data-mo-palette-preview])[data-theme="classic-dark"] {
+    --mo-color-navigation-rail-background: #31295c;
 }

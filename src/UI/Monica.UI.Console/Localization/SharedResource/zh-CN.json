@@ -22,7 +22,7 @@
   },
   "Theme": {
     "Settings": "外观",
-    "Introduction": "选择主题与导航布局。",
+    "Introduction": "先预览，应用后生效。",
     "SelectStyle": "主题",
     "ColorMode": "颜色模式",
     "NavigationLayout": "导航布局",
@@ -38,51 +38,51 @@
     "Options": {
       "Classic": {
         "Name": "经典",
-        "Description": "熟悉的 Material 表面与清晰的视觉节奏"
+        "Description": "靛蓝点缀，轻盈浮层"
       },
       "Default": {
         "Name": "默认主题",
-        "Description": "以鲜明信号色、技术字体和清晰信息层次构建的精密运维界面"
+        "Description": "石墨灰，紫罗兰点缀"
       },
       "HermesTeal": {
         "Name": "Hermes Teal",
-        "Description": "深青色、柔和对比与精致的控制台表面"
+        "Description": "深青底色，黄铜细节"
       },
       "VibeUsageMatrix": {
         "Name": "黑客矩阵",
-        "Description": "终端绿与清晰利落的技术风格"
+        "Description": "终端荧绿，等宽字形"
       },
       "MaterialDesign3": {
         "Name": "Material Design 3",
-        "Description": "柔和的色彩层次与富有表现力的圆角控件"
+        "Description": "淡紫叠色，圆润控件"
       },
       "FluentDesign": {
         "Name": "Fluent Design",
-        "Description": "轻盈层次、清晰强调与柔和景深"
+        "Description": "柔光底色，流畅动效"
       },
       "Fresh": {
         "Name": "小清新",
-        "Description": "通透的薄荷色与清爽安静的工作空间"
+        "Description": "薄荷青绿，轻快疏朗"
       },
       "MacaronSweetheart": {
         "Name": "马卡龙甜心",
-        "Description": "粉嫩色彩、柔和轮廓与俏皮细节"
+        "Description": "莓果粉彩，柔软弧线"
       },
       "InkLandscape": {
         "Name": "墨韵山水",
-        "Description": "沉静的水墨色调与疏朗的空间感"
+        "Description": "青瓷淡墨，远山云雾"
       },
       "ZenInk": {
         "Name": "禅墨",
-        "Description": "克制的墨色对比与恰到好处的留白"
+        "Description": "墨色留白，朱砂落印"
       },
       "ComicBurst": {
         "Name": "漫画爆裂",
-        "Description": "醒目的墨线轮廓与鲜明的印刷色强调"
+        "Description": "粗墨轮廓，错版投影"
       },
       "Grove": {
         "Name": "Grove",
-        "Description": "暖石色、森林绿与优雅的标题排版"
+        "Description": "森林绿与暖石色"
       }
     }
   },

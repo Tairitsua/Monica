@@ -72,7 +72,8 @@ class NativePaletteTests(unittest.TestCase):
             self.assertTrue(precision[f"--mo-font-family-{role}"].startswith("MoPrecision"))
         for theme in ("classic", "fresh"):
             self.assertTrue(groups[theme]["--mo-font-family-body"].startswith("MoDefaultBody"))
-            self.assertTrue(groups[theme]["--mo-font-family-display"].startswith("MoDefaultDisplay"))
+        self.assertTrue(groups["classic"]["--mo-font-family-display"].startswith("MoDefaultDisplay"))
+        self.assertTrue(groups["fresh"]["--mo-font-family-display"].startswith("Nunito"))
         for theme in VALIDATOR.builtin_themes():
             self.assertTrue(groups[theme]["--mo-font-family-body"])
             self.assertTrue(groups[theme]["--mo-font-family-display"])

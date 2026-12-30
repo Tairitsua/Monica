@@ -1,10 +1,57 @@
-/* Shared shape only. Button and input states are owned by the native controls. */
-:where(.mo-chip) {
-    border-radius: var(--mo-chip-border-radius, 2rem);
+/* Direct siblings define the direction of travel without measuring tab widths or scrolling the rail. */
+.mo-selection-track > :is(a, [role="tab"]) { position: relative; }
+.mo-selection-track > :is(a, [role="tab"])::after {
+    --shift: var(--mo-indicator-travel, 0%);
+    content: "";
+    position: absolute;
+    inset-block-end: var(--track-bottom);
+    inset-inline: 0;
+    margin-inline: auto;
+    width: var(--track-length);
+    height: 3px;
+    border-radius: 2px;
+    background: var(--mo-indicator);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(var(--shift)) scaleX(.2);
+    transition: opacity var(--mo-duration-fast), transform var(--mo-duration-fast) var(--mo-ease);
 }
 
-:where(.mo-menu-list) {
-    border-radius: var(--mo-nav-menu-border-radius, var(--mo-radius-default));
+.mo-selection-track > :is([aria-current="page"], [aria-selected="true"]) ~ :is(a, [role="tab"])::after {
+    --shift: calc(-1 * var(--mo-indicator-travel, 0%));
+}
+
+.mo-selection-track:dir(rtl) > :is(a, [role="tab"])::after { transform: translateX(calc(-1 * var(--shift))) scaleX(.2); }
+.mo-selection-track > :is(a[aria-current="page"], [role="tab"][aria-selected="true"])::after {
+    opacity: 1;
+    transform: none;
+    transition-duration: var(--mo-duration-enter);
+}
+
+@media (forced-colors: active) {
+    .mo-selection-track > :is(a[aria-current="page"], [role="tab"][aria-selected="true"])::after {
+        forced-color-adjust: none;
+        background: Highlight;
+        width: 70%;
+    }
+}
+
+/* The positioning primitive measures the flyout box, including transforms. Fade in place. */
+@media (prefers-reduced-motion: no-preference) {
+    :is(.mo-navbar-menu-popover, .mo-menu-list, .mo-context-menu-popover):popover-open {
+        animation: mo-menu-enter var(--mo-duration-fast) var(--mo-ease);
+    }
+}
+@keyframes mo-menu-enter { from { opacity: 0; } }
+
+/* Only spare space below the destinations can be used for the illustration. */
+.mo-sidebar-art::after {
+    content: "";
+    flex: 0 1 132px;
+    margin-top: auto;
+    background: var(--mo-sidebar-ink, var(--mo-color-accent));
+    mask: var(--mo-sidebar-art, linear-gradient(transparent, transparent)) center bottom / contain no-repeat;
+    pointer-events: none;
 }
 
 /* A preview resets only brand roles; it never becomes an application theme wrapper. */
@@ -26,6 +73,13 @@
 }
 
 /* Identity variants use one consistent Monica monogram and a theme-owned accent. */
+:root[data-theme^="classic-"],
+.mo-brand-icon[data-theme^="classic-"] {
+    --mo-brand-frame-radius: 4px;
+    --mo-brand-frame-width: 1px;
+    --mo-color-brand-accent: var(--mo-color-on-inverse);
+}
+
 :root[data-theme^="grove-"],
 .mo-brand-icon[data-theme^="grove-"] {
     --mo-color-brand-background: var(--mo-color-inverse);

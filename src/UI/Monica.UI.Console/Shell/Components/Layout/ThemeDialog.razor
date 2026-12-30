@@ -7,10 +7,20 @@
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
+@{
+    // A fixed document has no system listener. Let the browser choose the live preview while editing a draft.
+    bool[] previewModes = _isDarkMode is { } fixedMode ? [fixedMode] : [false, true];
+}
+
 <MoDialog Class="mo-theme-dialog" Dismissible="@(!SelectionDisabled)" FocusSelector=".theme-dialog__mode[aria-pressed='true']">
     <TitleContent>
         <header class="theme-dialog__header">
-            <span class="theme-dialog__mark" aria-hidden="true"><MonicaIcon Size="46px" /></span>
+            <span class="theme-dialog__mark" aria-hidden="true" data-follow-system="@(_isDarkMode is null)">
+                @foreach (var dark in previewModes)
+                {
+                    <MonicaIcon ThemeKind="@_themeKind" IsDarkMode="@dark" Size="38px" />
+                }
+            </span>
             <div>
                 <MoDialogHeading Text="@L["Theme:Settings"]" />
                 <p class="theme-dialog__intro">@L["Theme:Introduction"]</p>
@@ -19,93 +29,80 @@
     </TitleContent>
     <ChildContent>
         <div class="theme-dialog">
-            <section class="theme-dialog__section" aria-labelledby="appearance-mode-heading">
-                <div class="theme-dialog__section-heading">
+            <div class="theme-dialog__preferences">
+                <section class="theme-dialog__preference" aria-labelledby="appearance-mode-heading">
                     <h3 id="appearance-mode-heading">@L["Theme:ColorMode"]</h3>
-                    <div class="theme-dialog__modes" role="group" aria-labelledby="appearance-mode-heading">
+                    <div class="theme-dialog__segments" role="group" aria-labelledby="appearance-mode-heading">
                         @foreach (var mode in Modes)
                         {
-                            <button type="button" class="@GetModeClass(mode.Dark)" disabled="@SelectionDisabled"
+                            <button type="button" class="theme-dialog__mode" disabled="@SelectionDisabled"
                                     aria-pressed="@(_isDarkMode == mode.Dark ? "true" : "false")" @onclick="() => SetMode(mode.Dark)">
                                 <MoIcon Icon="@mode.Icon" Size="16px" /> @L[mode.Key]
                             </button>
                         }
                     </div>
-                </div>
-            </section>
-
-            @if (Shell is not null)
-            {
-                <section class="theme-dialog__section" aria-labelledby="appearance-navigation-heading">
-                    <h3 id="appearance-navigation-heading">@L["Theme:NavigationLayout"]</h3>
-                    <div class="theme-dialog__layouts" role="group" aria-labelledby="appearance-navigation-heading">
-                        <div class="theme-dialog__layout-wrapper">
-                            <button type="button" class="@GetLayoutClass(ShellNavigationLayout.Sidebar)"
-                                       disabled="@SelectionDisabled"
-                                       aria-pressed="@(_layout == ShellNavigationLayout.Sidebar ? "true" : "false")"
-                                       @onclick="() => SetLayout(ShellNavigationLayout.Sidebar)">
-                                <span class="theme-dialog__layout-illustration theme-dialog__layout-illustration--sidebar" aria-hidden="true">
-                                    <span class="theme-dialog__layout-header"></span><span class="theme-dialog__layout-navigation"></span><span class="theme-dialog__layout-body"></span>
-                                </span>
-                                <span class="theme-dialog__layout-copy"><strong>@L["Theme:Sidebar"]</strong><small>@L["Theme:SidebarDescription"]</small></span>
-                                @if (_layout == ShellNavigationLayout.Sidebar)
-                                {
-                                    <MoIcon Icon="@MoIcons.Success" Size="20px" Class="theme-dialog__layout-check" />
-                                }
-                            </button>
-                        </div>
-                        <div class="theme-dialog__layout-wrapper">
-                            <button type="button" class="@GetLayoutClass(ShellNavigationLayout.Topbar)"
-                                       disabled="@SelectionDisabled"
-                                       aria-pressed="@(_layout == ShellNavigationLayout.Topbar ? "true" : "false")"
-                                       @onclick="() => SetLayout(ShellNavigationLayout.Topbar)">
-                                <span class="theme-dialog__layout-illustration theme-dialog__layout-illustration--topbar" aria-hidden="true">
-                                    <span class="theme-dialog__layout-header"></span><span class="theme-dialog__layout-navigation"></span><span class="theme-dialog__layout-body"></span>
-                                </span>
-                                <span class="theme-dialog__layout-copy"><strong>@L["Theme:Topbar"]</strong><small>@L["Theme:TopbarDescription"]</small></span>
-                                @if (_layout == ShellNavigationLayout.Topbar)
-                                {
-                                    <MoIcon Icon="@MoIcons.Success" Size="20px" Class="theme-dialog__layout-check" />
-                                }
-                            </button>
-                        </div>
-                    </div>
                 </section>
-            }
+                @if (Shell is not null)
+                {
+                    <section class="theme-dialog__preference" aria-labelledby="appearance-navigation-heading">
+                        <h3 id="appearance-navigation-heading">@L["Theme:NavigationLayout"]</h3>
+                        <div class="theme-dialog__segments" role="group" aria-labelledby="appearance-navigation-heading">
+                            @foreach (var placement in Layouts)
+                            {
+                                <button type="button" class="theme-dialog__layout" disabled="@SelectionDisabled"
+                                        aria-pressed="@(_layout == placement.Kind ? "true" : "false")" @onclick="() => SetLayout(placement.Kind)"
+                                        title="@L[placement.Description]">
+                                    <span class="theme-dialog__layout-icon" data-placement="@placement.Kind" aria-hidden="true"></span>
+                                    @L[placement.Label]
+                                </button>
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
 
-            <section class="theme-dialog__section theme-dialog__section--catalog" aria-labelledby="appearance-theme-heading">
+            <section aria-labelledby="appearance-theme-heading">
                 <div class="theme-dialog__section-heading">
                     <h3 id="appearance-theme-heading">@L["Theme:SelectStyle"]</h3>
                     <span class="theme-dialog__selection" aria-live="polite">@ThemeDisplayTextProvider.GetCurrentThemeSummary(L, _themeKind, _isDarkMode)</span>
                 </div>
-                <div class="theme-dialog__themes" role="group" aria-labelledby="appearance-theme-heading">
+                <div class="theme-dialog__themes" role="group" aria-labelledby="appearance-theme-heading"
+                     data-layout="@_layout" data-follow-system="@(_isDarkMode is null)">
                     @foreach (var option in _themeOptions)
                     {
                         var selected = _themeKind == option.Kind;
-                        <div class="theme-dialog__theme-wrapper">
-                            <button type="button" class="@(selected ? "theme-dialog__theme is-selected" : "theme-dialog__theme")"
-                                       disabled="@SelectionDisabled" aria-pressed="@(selected ? "true" : "false")" @onclick="() => SetTheme(option.Kind)">
-                                <span class="theme-dialog__preview" data-mo-palette-preview="" data-theme="@option.Kind.ToDataAttribute(PreviewDark)" aria-hidden="true">
-                                    <span class="theme-dialog__preview-top">
-                                        <MonicaIcon ThemeKind="@option.Kind" IsDarkMode="@PreviewDark" Size="18px" />
-                                        <span class="theme-dialog__preview-line"></span><span class="theme-dialog__preview-dot"></span>
+                        <button type="button" class="theme-dialog__theme" disabled="@SelectionDisabled"
+                                aria-pressed="@(selected ? "true" : "false")" @onclick="() => SetTheme(option.Kind)">
+                            @foreach (var dark in previewModes)
+                            {
+                                <span class="theme-dialog__preview" data-mo-palette-preview="" data-theme="@option.Kind.ToDataAttribute(dark)" aria-hidden="true">
+                                    <span class="theme-dialog__preview-nav">
+                                        <MonicaIcon ThemeKind="@option.Kind" IsDarkMode="@dark" Size="15px" />
+                                        <i></i><i></i><i></i>
                                     </span>
-                                    <span class="theme-dialog__preview-content">
-                                        <span class="theme-dialog__preview-nav"><i></i><i></i><i></i></span>
-                                        <span class="theme-dialog__preview-panels"><i></i><span><i></i><i></i></span></span>
+                                    <span class="theme-dialog__preview-body">
+                                        <span class="theme-dialog__preview-title"><i></i></span>
+                                        <span class="theme-dialog__preview-chart">
+                                            <svg viewBox="0 0 104 30" preserveAspectRatio="none" focusable="false">
+                                                <path d="M0 24L10 21L19 23L31 12L42 16L52 14L63 5L72 10L82 10L93 17L104 7V30H0Z" fill="currentColor" opacity=".12" />
+                                                <path d="M0 24L10 21L19 23L31 12L42 16L52 14L63 5L72 10L82 10L93 17L104 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+                                            </svg>
+                                        </span>
+                                        <span class="theme-dialog__preview-bars"><i></i><i></i><i></i></span>
                                     </span>
                                 </span>
-                                <span class="theme-dialog__theme-copy">
-                                    <span class="theme-dialog__theme-name"><strong>@option.DisplayName</strong>
-                                        @if (selected)
-                                        {
-                                            <MoIcon Icon="@MoIcons.Success" Size="20px" />
-                                        }
-                                    </span>
-                                    <small>@option.Description</small>
+                            }
+                            <span class="theme-dialog__theme-copy">
+                                <span class="theme-dialog__theme-name">
+                                    <strong>@option.DisplayName</strong>
+                                    @if (selected)
+                                    {
+                                        <MoIcon Icon="@MoIcons.Success" Size="17px" />
+                                    }
                                 </span>
-                            </button>
-                        </div>
+                                <small>@option.Description</small>
+                            </span>
+                        </button>
                     }
                 </div>
             </section>
@@ -129,11 +126,16 @@
         (true, "Theme:Dark", MoIcons.Moon)
     ];
 
+    private static readonly (ShellNavigationLayout Kind, string Label, string Description)[] Layouts =
+    [
+        (ShellNavigationLayout.Sidebar, "Theme:Sidebar", "Theme:SidebarDescription"),
+        (ShellNavigationLayout.Topbar, "Theme:Topbar", "Theme:TopbarDescription")
+    ];
+
     private IReadOnlyList<(MonicaThemeKind Kind, string DisplayName, string Description)> _themeOptions = [];
     private MonicaThemeKind _themeKind;
     private ShellNavigationLayout _layout;
     private bool? _isDarkMode;
-    private bool PreviewDark => _isDarkMode ?? ThemeService.SystemDarkMode;
     private bool _applying;
     private bool _retired;
     private readonly object _lifetimeGate = new();
@@ -154,9 +156,6 @@
         _layout = Shell?.Layout ?? default;
         _themeOptions = ThemeDisplayTextProvider.GetThemeOptions(L);
     }
-
-    private string GetModeClass(bool? dark) => _isDarkMode == dark ? "theme-dialog__mode is-selected" : "theme-dialog__mode";
-    private string GetLayoutClass(ShellNavigationLayout layout) => _layout == layout ? "theme-dialog__layout is-selected" : "theme-dialog__layout";
 
     private void SetMode(bool? dark)
     {

@@ -9,11 +9,11 @@
     background: var(--mo-color-surface-muted);
     box-shadow: inset 0 0 0 1px var(--mo-color-border);
 }
-.configuration-evidence-tabs ::deep .mo-tab-list { gap: 3px; }
+.configuration-evidence-tabs ::deep .mo-tab-list { --mo-tab-marker: 0px; gap: 3px; }
 .configuration-evidence-tabs ::deep .mo-tab {
     min-height: 30px;
     padding: 0 13px;
-    border-radius: 7px;
+    border-radius: var(--mo-button-border-radius);
     color: var(--mo-color-text-muted);
     font: 500 13px/1.45 var(--mo-font-family-body);
     letter-spacing: normal;

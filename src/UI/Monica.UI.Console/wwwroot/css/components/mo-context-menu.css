@@ -9,7 +9,8 @@
     padding: 6px;
     border: 1px solid var(--mo-color-border);
     border-radius: var(--mo-card-border-radius, var(--mo-radius-tile));
-    background: var(--mo-color-surface-floating);
+    background: var(--mo-flyout-fill, var(--mo-color-surface-floating));
+    backdrop-filter: var(--mo-flyout-filter, none);
     color: var(--mo-color-text);
     box-shadow: var(--mo-shadow-8);
 }
@@ -30,7 +31,7 @@
     cursor: pointer;
 }
 .mo-context-menu-item:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--mo-color-hover); }
-.mo-context-menu-item:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
+.mo-context-menu-item:focus-visible { outline: 2px solid var(--mo-color-accent-solid); outline-offset: -2px; }
 .mo-context-menu-item:disabled { color: var(--mo-color-text-disabled); cursor: default; }
 .mo-context-menu-item svg { flex: none; }
 .mo-context-menu-label { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }

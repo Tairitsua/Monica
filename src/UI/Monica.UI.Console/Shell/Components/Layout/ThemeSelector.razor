@@ -19,7 +19,7 @@
         if (_retired || DialogOpen)
             return Task.CompletedTask;
 
-        _dialog = Dialogs.Open<ThemeDialog>(L["Theme:Settings"], options: new MoDialogOptions { Width = "47.5rem" });
+        _dialog = Dialogs.Open<ThemeDialog>(L["Theme:Settings"], options: new MoDialogOptions { Width = "62rem" });
         return _dialog.Completion;
     }
 

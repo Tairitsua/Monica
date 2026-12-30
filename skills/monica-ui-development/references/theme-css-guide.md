@@ -8,7 +8,7 @@ Render `<ThemeStartup />` in the static Console head before the first stylesheet
 
 Inside the interactive root, use one `ThemeProviderHost`. Its circuit-scoped `IThemeState` exposes the selected `Preference` and resolved `IsDarkMode`. Select both values together with `SetTheme(MonicaThemeKind.Grove, null)` to follow system changes. Use explicit `true` for dark and `false` for light. Keep theme and navigation layout drafts private until Apply. See [preference storage](browser-storage-guide.md#theme-persistence-pattern).
 
-Popover and dialog primitives own position and dismissal. Disable transitions in reduced motion so popup coordinates take effect on the first frame.
+Popover and dialog primitives own position and dismissal. Use `--mo-duration-fast` for interaction feedback, `--mo-duration-enter` for reveals and `--mo-ease` for both. Fade measured popovers in place. Transforms change their measured bounds. Disable transitions in reduced motion so popup coordinates take effect on the first frame.
 
 ## Shell layout
 
@@ -18,7 +18,7 @@ Only documents using the shell have this geometry. `MainLayout.razor.css` and `N
 | --- | --- |
 | Sidebar | A 64px category rail and a 232px context panel share one frame. Collapsing leaves the rail. A category button then opens a temporary 248px panel without resizing the page. |
 | Topbar | One 56px row for brand, root categories, width-aware overflow and configured actions. Expand deeper groups inside the category popup. |
-| Both | A 56px header and inset content sheet with 14px corners. The main scroll region is the `page` inline-size container. At 929px and below the sheet becomes edge-to-edge and navigation uses a temporary modal drawer. |
+| Both | A 56px header and inset content sheet with `--mo-radius-panel` corners. The main scroll region is the `page` inline-size container. At 929px and below the sheet becomes edge-to-edge and navigation uses a temporary modal drawer. |
 
 Keep the adaptive Monica mark in the shell and preview. Retain configured actions and authorized counts. Preserve native links, navigation labels and the active page during layout changes. Check the rail in short viewports, focus after dismissal, overflow and nested groups. Compare widths around the breakpoint, a phone and a desktop. Verify [Apply, Cancel and reload](theme-authoring-pitfalls.md#first-paint-and-persistence).
 
@@ -37,11 +37,11 @@ The native source is `src/UI/Monica.UI.Console/wwwroot/css/themes/mo-palette.css
 | Canvas, panel, quiet region | `--mo-color-background`, `--mo-color-surface`, `--mo-color-surface-muted` |
 | Modal, floating menu or notification, modal backdrop | `--mo-color-surface-raised`, `--mo-color-surface-floating`, `--mo-color-overlay` |
 | Body, supporting copy, disabled text | `--mo-color-text`, `--mo-color-text-muted`, `--mo-color-text-disabled` |
-| Boundaries | `--mo-color-divider`, `--mo-color-divider-light`, `--mo-color-border`, `--mo-color-input-border` |
+| Boundaries | `--mo-color-divider`, `--mo-color-border` and `--mo-field-stroke` for native field edges |
 | Action fill and label | `--mo-color-accent-solid` and `--mo-color-on-accent-solid` |
 | Tinted status | `--mo-color-state-info-soft-background`, `--mo-color-state-info-soft-text`, `--mo-color-state-info-soft-border` |
 | Chart and illustration | `--mo-color-accent`, `--mo-color-secondary`, `--mo-color-role-third` and state colors |
-| Geometry and elevation | `--mo-radius-default`, `--mo-shadow-1`, `--mo-shadow-2`, `--mo-shadow-4`, `--mo-shadow-8` |
+| Geometry and elevation | `--mo-radius-control`, `--mo-radius-tile`, `--mo-radius-panel` and `--mo-shadow-rest` |
 
 Solid pairs exist for `accent`, `secondary`, `info`, `success`, `warning` and `error`. Use the solid foreground on a quiet surface or pair it with its matching on-color for a filled control. Selection, severity and disabled state carry different meanings. Keep a readable text or icon cue beside color. Verify actual foreground contrast after hover, press and focus treatments.
 
@@ -49,10 +49,10 @@ The `-rgb` roles contain three comma-separated channels. Use `rgba(var(--mo-colo
 
 ## Add or adjust a theme
 
-1. Give a new `MonicaThemeKind` a unique stable number. Keep `Default = 0` and `Classic = 1`. The latter retains the original Material palette. Add localized `Theme:Options:{Kind}:Name` and `Description` values for each supported culture.
-2. In `mo-palette.css` define one family block for fonts, sizing and geometry and one block per resolved color mode. Use the existing selectors for the document, brand icon and local palette preview. The common block recomputes derived roles in each scope. A child overriding an input cannot change a derived custom property already computed on its parent.
-3. Add a dedicated `themes/mo-theme-{token}.css` only for theme-specific treatments. Import it through `mo-theme-main.css`. Keep overlays, viewport geometry and shared interactions under their component owners.
-4. Render a preview with `data-mo-palette-preview` and `data-theme="@kind.ToDataAttribute(dark)"`. Pass `ThemeKind` and `IsDarkMode` to `MonicaIcon` for a standalone preview. Avoid adding a global theme class to preview descendants.
+1. Give a new `MonicaThemeKind` a unique stable number. Keep `Default = 0` and `Classic = 1`. Classic keeps the Material indigo and pink identity. Add localized `Theme:Options:{Kind}:Name` and `Description` values for each supported culture.
+2. In `mo-palette.css` define one family block for fonts, sizing and geometry and one block per resolved color mode. Use the existing selectors for the document, brand icon and local palette preview. The common block recomputes derived roles in each scope. Keep the third category distinct from primary, secondary and info colors. Recompute aliases wherever their inputs change, including previews.
+3. Add a dedicated `themes/mo-theme-{token}.css` only for theme-specific treatments. Import it through `mo-theme-main.css`. Components own overlays, viewport geometry and shared interactions. Supply shape, ink and timing through roles. For optional sidebar art, keep the mask consumer alongside the theme files so relative URLs resolve from the same static asset directory.
+4. Render a preview with `data-mo-palette-preview` and `data-theme="@kind.ToDataAttribute(dark)"`. Pass `ThemeKind` and `IsDarkMode` to `MonicaIcon` for a standalone preview. Keep application theme classes off preview descendants. When staging system mode, use `prefers-color-scheme` for the samples and icon. A document in fixed mode has no live system listener.
 5. Run the [palette and resource checks](repository-tooling.md) and inspect [browser behavior](theme-authoring-pitfalls.md). Compare [Precision](monica-precision-design-language.md) and [Grove](monica-grove-design-language.md) as distinct type and layout examples.
 
 ## Markdown and code highlighting

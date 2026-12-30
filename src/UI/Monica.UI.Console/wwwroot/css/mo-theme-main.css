@@ -31,76 +31,63 @@
 @import url('./components/mo-visual-language.css');
 @import url('./components/mo-side-sheet.css');
 
-/*
- * Shared semantic color contract for first-party Monica UI.
- * Derive shell and component roles from the document palette.
- * Theme files may override this small contract for their own visual language.
- */
-:root {
-    --mo-radius-control: 6px;
-    --mo-radius-tile: 8px;
-    --mo-radius-panel: 12px;
+/* Recompute derived values in every preview, including when the document uses another family. */
+:root,
+[data-mo-palette-preview] {
+    --mo-radius-badge: min(5px, var(--mo-radius-control));
+    --mo-button-border-radius: var(--mo-radius-control);
+    --mo-input-border-radius: var(--mo-radius-control);
+    --mo-chip-border-radius: 999px;
+    --mo-card-border-radius: var(--mo-radius-tile);
+    --mo-nav-menu-border-radius: var(--mo-radius-tile);
+    --mo-dialog-border-radius: var(--mo-radius-panel);
     --mo-duration-fast: 120ms;
-    --mo-ease: ease-out;
-    --mo-appbar-background: var(--mo-color-topbar);
-    --mo-appbar-dark-background: var(--mo-appbar-background);
-    --mo-appbar-border-bottom: 1px solid var(--mo-color-divider);
-    --mo-appbar-box-shadow: none;
-    --mo-appbar-backdrop-filter: blur(10px);
-    --mo-appbar-padding-inline: 24px;
-    --mo-appbar-gap: 32px;
+    --mo-duration-enter: 180ms;
+    --mo-ease: cubic-bezier(.2, .8, .2, 1);
+    --mo-field-stroke: color-mix(in srgb, var(--mo-color-text-muted) 68%, var(--mo-color-input-border));
+    --mo-shadow-rest: 0 1px 2px color-mix(in srgb, var(--mo-color-shadow) 5%, transparent);
+    --mo-panel-outline: 0 0 0 1px var(--mo-color-border);
 
-    --mo-navbar-brand-gap: 12px;
-    --mo-navbar-brand-padding: 0;
-    --mo-navbar-brand-radius: var(--mo-radius-default);
-    --mo-navbar-brand-hover-background: transparent;
-    --mo-navbar-brand-hover-opacity: 0.8;
-    --mo-navbar-brand-logo-size: 32px;
-    --mo-navbar-brand-name-size: 0.9375rem;
-    --mo-navbar-brand-name-weight: 600;
-    --mo-navbar-control-radius: var(--mo-radius-default);
-    --mo-navbar-action-color: var(--mo-color-text-muted);
-    --mo-navbar-action-hover-color: var(--mo-color-text);
-    --mo-navbar-action-hover-background: var(--mo-color-hover);
-    --mo-navbar-divider-color: var(--mo-color-divider);
-
-    --mo-color-navigation-rail-background: var(--mo-color-surface-muted);
-    --mo-color-navigation-rail-text: var(--mo-color-text-muted);
     --mo-color-navigation-context-background: var(--mo-color-sidebar);
     --mo-color-shell-frame: var(--mo-color-navigation-context-background);
     --mo-color-shell-frame-text: var(--mo-color-text);
     --mo-color-shell-frame-muted: var(--mo-color-text-muted);
     --mo-color-shell-frame-hover: var(--mo-color-hover);
-    --mo-color-role-third: var(--mo-color-secondary);
-    --mo-shell-selected-shadow: 0 0 0 1px color-mix(in srgb, var(--mo-color-text) 7%, transparent), 0 1px 2px color-mix(in srgb, var(--mo-color-text) 7%, transparent);
+    --mo-color-navigation-rail-background: transparent;
+    --mo-color-navigation-rail-text: var(--mo-color-shell-frame-muted);
+    --mo-shell-wash: none;
+    --mo-shell-selected-background: var(--mo-color-surface);
+    --mo-shell-selected-text: var(--mo-color-accent-solid);
+    --mo-shell-selected-shadow: 0 0 0 1px color-mix(in srgb, var(--mo-color-text) 7%, transparent),
+        0 1px 3px color-mix(in srgb, var(--mo-color-shadow) 9%, transparent);
+    --mo-route-background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface));
+    --mo-route-text: color-mix(in srgb, var(--mo-color-accent-solid) 75%, var(--mo-color-text));
+    --mo-route-radius: var(--mo-radius-tile);
+    --mo-indicator: var(--mo-color-accent-solid);
+    --mo-selected-row: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface));
+    --mo-route-marker: 0px;
+    --mo-seal-background: var(--mo-color-inverse);
+    --mo-seal-text: var(--mo-color-on-inverse);
 
     --mo-color-page-hero-background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface));
     --mo-color-page-hero-text: var(--mo-color-text);
-    --mo-color-page-hero-action: var(--mo-color-accent);
-
     --mo-color-highlight-background: rgba(var(--mo-color-warning-rgb), 0.26);
     --mo-color-highlight-text: var(--mo-color-text);
 
-    --mo-color-code-key: var(--mo-color-accent);
-    --mo-color-code-string: var(--mo-color-success);
-    --mo-color-code-number: var(--mo-color-info);
-    --mo-color-code-boolean: var(--mo-color-secondary);
-    --mo-color-code-null: var(--mo-color-text-muted);
-
     --mo-color-state-info-soft-background: rgba(var(--mo-color-info-rgb), 0.12);
-    --mo-color-state-info-soft-text: var(--mo-color-info-solid);
+    --mo-color-state-info-soft-text: color-mix(in srgb, var(--mo-color-info-solid) 80%, var(--mo-color-text));
     --mo-color-state-info-soft-border: rgba(var(--mo-color-info-rgb), 0.26);
 
     --mo-color-state-success-soft-background: rgba(var(--mo-color-success-rgb), 0.12);
-    --mo-color-state-success-soft-text: var(--mo-color-success-solid);
+    --mo-color-state-success-soft-text: color-mix(in srgb, var(--mo-color-success-solid) 80%, var(--mo-color-text));
     --mo-color-state-success-soft-border: rgba(var(--mo-color-success-rgb), 0.26);
 
     --mo-color-state-warning-soft-background: rgba(var(--mo-color-warning-rgb), 0.16);
-    --mo-color-state-warning-soft-text: var(--mo-color-warning-solid);
+    --mo-color-state-warning-soft-text: color-mix(in srgb, var(--mo-color-warning-solid) 80%, var(--mo-color-text));
     --mo-color-state-warning-soft-border: rgba(var(--mo-color-warning-rgb), 0.28);
 
     --mo-color-state-error-soft-background: rgba(var(--mo-color-error-rgb), 0.12);
-    --mo-color-state-error-soft-text: var(--mo-color-error-solid);
+    --mo-color-state-error-soft-text: color-mix(in srgb, var(--mo-color-error-solid) 80%, var(--mo-color-text));
     --mo-color-state-error-soft-border: rgba(var(--mo-color-error-rgb), 0.26);
 }
 

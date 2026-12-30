@@ -1,31 +1,26 @@
-:root[data-theme^="macaron-sweetheart-"] {
+:is(:root, [data-mo-palette-preview])[data-theme^="macaron-sweetheart-"] {
+    --mo-tree-marker: 0px;
     --mo-scrollbar-radius: 999px;
     --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 38%, transparent);
     --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 66%, transparent);
     --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 88%, transparent);
-    --mo-nav-menu-border-radius: 10px;
-    --mo-appbar-backdrop-filter: blur(14px) saturate(1.08);
-    --mo-macaron-border: rgba(var(--mo-color-accent-rgb), 0.24);
     --mo-button-border-radius: 999px;
-    --mo-input-border-radius: 10px;
-    --mo-card-border-radius: 12px;
-    --mo-dialog-border-radius: 16px;
-    --mo-chip-border-radius: 999px;
-    background: var(--mo-macaron-bg);
+    --mo-route-radius: 999px;
+    --mo-duration-fast: 160ms;
+    --mo-duration-enter: 240ms;
+    --mo-ease: cubic-bezier(.25, 1, .35, 1);
+    --mo-press-scale: .96;
+    --mo-shell-wash: radial-gradient(ellipse at 18% 0%, rgba(var(--mo-color-secondary-rgb), .07), transparent 58%);
+    --mo-shell-selected-shadow: 0 2px 0 color-mix(in srgb, var(--mo-color-accent) 21%, transparent);
+    --mo-shadow-rest: 0 4px 12px -4px color-mix(in srgb, var(--mo-color-shadow) 12%, transparent);
+    --mo-seal-background: color-mix(in srgb, var(--mo-color-accent) 15%, var(--mo-color-surface));
+    --mo-seal-text: var(--mo-color-accent-solid);
+    --mo-sidebar-art: url('./art/macaron.svg');
+    --mo-heading-tracking: 0;
+    --mo-heading-weight: 500;
 }
 
-:root[data-theme="macaron-sweetheart-light"] {
-    --mo-macaron-bg: #fff6fa;
-    --mo-macaron-surface: rgba(255, 255, 255, 0.94);
-}
-
-:root[data-theme="macaron-sweetheart-dark"] {
-    --mo-macaron-bg: #3b2835;
-    --mo-macaron-surface: rgba(74, 52, 68, 0.96);
-}
-
-:where(:root[data-theme^="macaron-sweetheart-"] .mo-card:not(.mo-self-painted)) {
-    background: var(--mo-macaron-surface);
-    border-color: var(--mo-macaron-border);
-    box-shadow: var(--mo-shadow-2);
+:is(:root, [data-mo-palette-preview])[data-theme="macaron-sweetheart-dark"] {
+    --mo-shell-selected-background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface));
+    --mo-shell-selected-text: var(--mo-color-text);
 }

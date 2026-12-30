@@ -48,8 +48,6 @@ public class ThemeState(IOptions<ModuleUIConsoleOption> options) : IThemeState
         OnThemeChanged?.Invoke();
     }
 
-    internal bool SystemDarkMode => _systemDarkMode;
-
     internal void SetSystemDarkMode(bool dark)
     {
         if (_systemDarkMode == dark)

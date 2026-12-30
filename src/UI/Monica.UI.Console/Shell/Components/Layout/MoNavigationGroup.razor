@@ -15,7 +15,7 @@
             <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
         </span>
     </button>
-    <div id="@_contentId" class="mo-navigation-group__children" hidden="@(!_expanded)">
+    <div id="@_contentId" class="mo-navigation-group__children" inert="@(!_expanded)">
         <NavigationTree Group="@Group" ActiveItem="@ActiveItem" ShowPageIcons="@ShowPageIcons" />
     </div>
 </section>

@@ -69,7 +69,7 @@
     private static readonly (string Key, MoVisualRole Role)[] Lanes =
     [
         ("setup", MoVisualRole.Third), ("discovery", MoVisualRole.Info), ("registration", MoVisualRole.Primary),
-        ("work", MoVisualRole.Info), ("barrier", MoVisualRole.Warning), ("pipeline", MoVisualRole.Third)
+        ("work", MoVisualRole.Info), ("barrier", MoVisualRole.Warning), ("pipeline", MoVisualRole.Secondary)
     ];
 
     private static string? LaneOf(ModuleDiagnosticsTraceSpan span) => span.Kind switch

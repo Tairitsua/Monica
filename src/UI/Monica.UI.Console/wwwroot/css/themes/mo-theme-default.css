@@ -1,28 +1,22 @@
-:root[data-theme^="default-"] {
+:is(:root, [data-mo-palette-preview])[data-theme^="default-"] {
     --mo-scrollbar-radius: 4px;
     --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-text-muted) 32%, transparent);
     --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-text-muted) 48%, transparent);
     --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-text-muted) 64%, transparent);
-    --mo-button-border-radius: 6px;
-    --mo-card-border-radius: 8px;
-    --mo-dialog-border-radius: 12px;
-    --mo-input-border-radius: 6px;
-    --mo-chip-border-radius: 999px;
-    --mo-nav-menu-border-radius: 8px;
     --mo-color-page-hero-background: var(--mo-color-inverse);
     --mo-color-page-hero-text: var(--mo-color-on-inverse);
-    --mo-color-page-hero-action: var(--mo-color-on-inverse);
+    --mo-shell-selected-shadow: 0 0 0 1px rgba(var(--mo-color-accent-rgb), .12), var(--mo-shadow-2);
+    --mo-shell-wash: radial-gradient(ellipse at 5% 0%, rgba(var(--mo-color-accent-rgb), .045), transparent 36%);
+    --mo-route-background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface));
+    --mo-route-text: var(--mo-color-accent-solid);
+    --mo-shadow-rest: 0 1px 3px color-mix(in srgb, var(--mo-color-shadow) 4%, transparent);
 }
 
-:root[data-theme="default-light"] {
-    --mo-color-role-third: #63778E;
-}
-
-:root[data-theme="default-dark"] {
-    --mo-color-role-third: #8B9EB5;
+:is(:root, [data-mo-palette-preview])[data-theme="default-dark"] {
+    --mo-seal-background: color-mix(in srgb, var(--mo-color-accent) 14%, var(--mo-color-surface));
+    --mo-seal-text: var(--mo-color-accent-solid);
     --mo-color-page-hero-background: var(--mo-color-surface);
     --mo-color-page-hero-text: var(--mo-color-text);
-    --mo-color-page-hero-action: var(--mo-color-text);
 }
 
 /* Keep the Precision action fills separate from the brighter dark-mode text roles. */
@@ -36,9 +30,4 @@
     --mo-tone: #cb304e;
     --mo-on-tone: #fff;
     --mo-fill-shade: var(--mo-color-surface);
-}
-
-:where(:root[data-theme^="default-"] .mo-card:not(.mo-self-painted)) {
-    border-color: var(--mo-color-border);
-    box-shadow: none;
 }

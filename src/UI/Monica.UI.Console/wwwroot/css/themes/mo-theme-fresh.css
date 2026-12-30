@@ -1,17 +1,17 @@
-:root[data-theme^="fresh-"] {
+:is(:root, [data-mo-palette-preview])[data-theme^="fresh-"] {
     --mo-scrollbar-radius: 8px;
     --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 32%, transparent);
     --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 56%, transparent);
     --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 80%, transparent);
-    --mo-button-border-radius: 8px;
-    --mo-card-border-radius: 12px;
-    --mo-input-border-radius: 8px;
-    --mo-dialog-border-radius: 12px;
-    --mo-chip-border-radius: 999px;
-    --mo-appbar-backdrop-filter: blur(12px);
-    --mo-nav-menu-border-radius: 8px;
-}
-
-:where(:root[data-theme^="fresh-"] .mo-card:not(.mo-self-painted)) {
-    box-shadow: var(--mo-shadow-2);
+    --mo-button-border-radius: 10px;
+    --mo-duration-fast: 145ms;
+    --mo-duration-enter: 215ms;
+    --mo-ease: cubic-bezier(.2, .9, .25, 1);
+    --mo-press-scale: .98;
+    --mo-shell-wash: radial-gradient(ellipse at 0% 0%, rgba(var(--mo-color-info-rgb), .065), transparent 50%),
+        radial-gradient(ellipse at 10% 90%, rgba(var(--mo-color-accent-rgb), .09), transparent 50%);
+    --mo-shadow-rest: 0 4px 14px -6px color-mix(in srgb, var(--mo-color-shadow) 14%, transparent);
+    --mo-route-radius: 999px;
+    --mo-seal-background: color-mix(in srgb, var(--mo-color-accent) 14%, var(--mo-color-surface));
+    --mo-seal-text: var(--mo-color-accent-solid);
 }

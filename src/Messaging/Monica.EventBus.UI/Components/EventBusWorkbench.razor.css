@@ -38,11 +38,12 @@
     border-radius: 9px;
     background: var(--mo-color-surface-muted);
 }
+.eb-overlay ::deep .eb-evidence-tabs .mo-tab-list { --mo-tab-marker: 0px; }
 .eb-overlay ::deep .eb-evidence-tabs .mo-tab {
     min-height: 30px;
     padding: 0 11px;
     margin: 0;
-    border-radius: 6px;
+    border-radius: var(--mo-button-border-radius);
     color: var(--mo-color-text-muted);
     font: 500 12.5px/1.4 var(--mo-font-family-body);
     text-transform: none;

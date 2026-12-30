@@ -22,7 +22,7 @@
   },
   "Theme": {
     "Settings": "Appearance",
-    "Introduction": "Choose your theme and navigation layout.",
+    "Introduction": "Preview before applying changes.",
     "SelectStyle": "Theme",
     "ColorMode": "Color mode",
     "NavigationLayout": "Navigation layout",
@@ -38,51 +38,51 @@
     "Options": {
       "Classic": {
         "Name": "Classic",
-        "Description": "Familiar Material surfaces with a clean rhythm"
+        "Description": "Indigo and raised surfaces"
       },
       "Default": {
         "Name": "Default",
-        "Description": "A precise operational theme with vivid signal colors, technical typography, and clear information hierarchy"
+        "Description": "Graphite and violet"
       },
       "HermesTeal": {
         "Name": "Hermes Teal",
-        "Description": "Deep teal, quiet contrast, and refined dashboard surfaces"
+        "Description": "Deep teal with brass trim"
       },
       "VibeUsageMatrix": {
         "Name": "Hacker Matrix",
-        "Description": "Terminal green with a crisp technical character"
+        "Description": "Green monospace type"
       },
       "MaterialDesign3": {
         "Name": "Material Design 3",
-        "Description": "Soft color layers and expressive rounded controls"
+        "Description": "Lilac and rounded shapes"
       },
       "FluentDesign": {
         "Name": "Fluent Design",
-        "Description": "Lightweight layers, clear accents, and quiet depth"
+        "Description": "Soft light and fluid motion"
       },
       "Fresh": {
         "Name": "Fresh",
-        "Description": "Airy mint tones and a calm, light workspace"
+        "Description": "Airy mint greens"
       },
       "MacaronSweetheart": {
         "Name": "Macaron Sweetheart",
-        "Description": "Pastel colors, gentle shapes, and playful details"
+        "Description": "Berry pink and soft edges"
       },
       "InkLandscape": {
         "Name": "Ink Landscape",
-        "Description": "Quiet ink tones with an editorial sense of space"
+        "Description": "Celadon and misty mountains"
       },
       "ZenInk": {
         "Name": "Zen Sumi-e",
-        "Description": "Minimal ink contrast and considered white space"
+        "Description": "Ink and a vermilion seal"
       },
       "ComicBurst": {
         "Name": "Comic Burst",
-        "Description": "Bold ink outlines and vivid print-inspired accents"
+        "Description": "Bold lines, offset shadow"
       },
       "Grove": {
         "Name": "Grove",
-        "Description": "Warm stone, forest green, and editorial typography"
+        "Description": "Forest green, warm stone"
       }
     }
   },

@@ -104,7 +104,7 @@
         @if (SelectedCategory is { } selected)
         {
             <NavigationCategoryHeader Group="@selected" />
-            <nav class="sidebar-tree" aria-label="@selected.DisplayName">
+            <nav class="sidebar-tree mo-sidebar-art" aria-label="@selected.DisplayName">
                 <NavigationTree @key="selected.Id" Group="@selected" ActiveItem="@ActiveItem" />
             </nav>
         }

@@ -17,7 +17,7 @@ dialog.mo-side-sheet {
     box-shadow: var(--mo-shadow-24);
     overscroll-behavior: contain;
 }
-.mo-side-sheet[open] { display: flex; flex-direction: column; animation: mo-side-sheet-enter .18s ease-out; }
+.mo-side-sheet[open] { display: flex; flex-direction: column; animation: mo-side-sheet-enter var(--mo-duration-enter) var(--mo-ease); }
 .mo-side-sheet::backdrop {
     background: var(--mo-color-overlay);
 }
@@ -71,6 +71,9 @@ dialog.mo-side-sheet {
 .mo-side-sheet--inset-header:has(.mo-side-sheet-header:not(:empty)) .mo-side-sheet-tabs > .mo-tabs-header { padding-block-start: 14px; }
 .mo-side-sheet--wrap-tabs .mo-side-sheet-tabs > .mo-tabs-header > .mo-tab-list { flex-wrap: wrap; }
 .mo-side-sheet--tonal-tabs .mo-side-sheet-tabs > .mo-tabs-header { padding-block-end: 10px; }
+:is(.mo-side-sheet--tonal-tabs, .mo-side-sheet--tab-accessory) .mo-side-sheet-tabs > .mo-tabs-header > .mo-tab-list {
+    --mo-tab-marker: 0px;
+}
 .mo-side-sheet--tonal-tabs .mo-side-sheet-tabs > .mo-tabs-header .mo-tab,
 .mo-side-sheet--tab-accessory .mo-side-sheet-tabs > .mo-tabs-header .mo-tab {
     min-height: 30px;

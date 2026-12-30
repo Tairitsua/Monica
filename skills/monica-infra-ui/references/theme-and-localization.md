@@ -28,8 +28,8 @@ builder.AddMonica(monica =>
 
 - Defaults are `MonicaThemeKind.Default` (Precision), `DefaultDarkMode = false`, `ShellNavigationLayout.Sidebar` and `ShowLanguageSwitcher = true`.
 - Appearance stages theme, mode and layout until Apply. Saved preferences take precedence over host defaults. Use `IThemeState.SetTheme(MonicaThemeKind.Grove, null)` to follow the system. Pass `true` or `false` for explicit dark or light mode. The effective mode is `IThemeState.IsDarkMode`. Layout and collapse persist separately in `mo:shell:preferences`.
-- Built-in identities are `Default`, `Classic`, `HermesTeal`, `VibeUsageMatrix`, `MaterialDesign3`, `FluentDesign`, `Fresh`, `MacaronSweetheart`, `InkLandscape`, `ZenInk`, `ComicBurst` and `Grove`. Classic retains the original Material palette at numeric identity 1. All support light and dark modes.
-- **Bundled fonts:** Monica ships only OFL fonts, each with its license text under `wwwroot/fonts/licenses/` and its pinned source in `font-provenance.json`. `HermesTeal` sets body text in a renamed Mona Sans derivative (`MoHermesBody`) and headings, badges, and table headers in Oswald (`MoHermesDisplay`).
+- Built-in identities are `Default`, `Classic`, `HermesTeal`, `VibeUsageMatrix`, `MaterialDesign3`, `FluentDesign`, `Fresh`, `MacaronSweetheart`, `InkLandscape`, `ZenInk`, `ComicBurst` and `Grove`. Classic keeps its Material indigo and pink identity at number 1. All support light and dark modes.
+- **Bundled fonts:** Monica ships only OFL fonts, each with its license text under `wwwroot/fonts/licenses/` and its pinned source in `font-provenance.json`. `HermesTeal` sets body text in a renamed Mona Sans derivative (`MoHermesBody`) and display headings in Oswald (`MoHermesDisplay`).
 - The Console head renders `ThemeStartup` before stylesheets to choose the initial appearance from `mo:theme:data`. The interactive root owns one `ThemeProviderHost`. Missing or unreadable storage uses host defaults. Use `ThemePreference.StorageKey` with `IBrowserStorage` for programmatic access.
 
 ## Localization setup
