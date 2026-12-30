@@ -1215,6 +1215,10 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                     archive_paths.index("skills/monica-application/SKILL.md"),
                 )
                 self.assertEqual(catalog_bytes, archive.read(".monica/agent-skill-catalog.json"))
+                for name in ("LICENSE.txt", "TEMPLATE-OUTPUT-LICENSE.md"):
+                    content = (REPOSITORY_ROOT / name).read_bytes()
+                    self.assertEqual(content, archive.read(name))
+                    self.assertEqual(release.sha256_bytes(content), manifest["files"][name])
                 self.assertEqual(
                     (staging / "agent-skill-index.json").read_bytes(),
                     archive.read(".monica/agent-skill-index.json"),

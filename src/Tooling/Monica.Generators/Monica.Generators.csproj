@@ -28,6 +28,7 @@
 	<ItemGroup>
 		<None Include="$(OutputPath)\$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
 		<None Update="build\Monica.ApplicationCatalog.targets" Pack="true" PackagePath="build\Monica.Generators.targets" />
+		<None Include="../../../LICENSE.txt;../../../TEMPLATE-OUTPUT-LICENSE.md" Pack="true" PackagePath="/" />
 	</ItemGroup>
 
 	<!-- Roslyn release tracking inputs are analyzer-development metadata, not consumer AdditionalFiles. -->

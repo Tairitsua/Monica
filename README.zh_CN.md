@@ -105,4 +105,4 @@ dotnet test tests/Test.Monica.Reference.Api --filter FullyQualifiedName~Internal
 
 [文档](https://monica.dpdns.org/zh-CN) · [只读 API](https://api.monica.dpdns.org/) · [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [问题反馈](https://github.com/Tairitsua/Monica/issues) · [讨论](https://github.com/Tairitsua/Monica/discussions) · [安全](SECURITY.md)
 
-Monica 使用 [MIT 许可证](LICENSE.txt)。项目历史与第三方组件说明见[第三方声明](THIRD-PARTY-NOTICES.md)。
+Monica 使用 [MIT 许可证](LICENSE.txt)。根据[模板生成物额外授权](TEMPLATE-OUTPUT-LICENSE.md)，你可以在商业或闭源应用中分发授权范围内的模板代码和生成代码，无需为这部分代码附上 Monica 的版权和许可声明。项目历史与第三方组件说明见[第三方声明](THIRD-PARTY-NOTICES.md)。

@@ -17,6 +17,8 @@ In a second terminal, follow the generated `README.md` to create an order with `
 
 The template restores matching Stable-tier packages on creation. To use a different build on a configured feed, pass `--framework-version <VERSION>` to `dotnet new monica-orders`. Use `--no-restore` to defer restore.
 
+The package includes [additional permission for template output](https://github.com/Tairitsua/Monica/blob/dev/TEMPLATE-OUTPUT-LICENSE.md). See `TEMPLATE-OUTPUT-LICENSE.md` in the package root for the terms that apply to this version.
+
 ## Test a local package
 
 From the Monica repository root, pack the template and install the resulting file.

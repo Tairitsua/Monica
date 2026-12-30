@@ -105,4 +105,4 @@ The public workbenches are read-only. You can [create and approve an order](http
 
 [Documentation](https://monica.dpdns.org/) · [Read-only API](https://api.monica.dpdns.org/) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/Tairitsua/Monica/issues) · [Discussions](https://github.com/Tairitsua/Monica/discussions) · [Security](SECURITY.md)
 
-Monica is [MIT licensed](LICENSE.txt). See [third-party notices](THIRD-PARTY-NOTICES.md) for project acknowledgments and component information.
+Monica is [MIT licensed](LICENSE.txt). The [additional permission for template output](TEMPLATE-OUTPUT-LICENSE.md) lets you ship covered template and generated code in commercial or closed-source applications without including Monica's license notices for that code. See [third-party notices](THIRD-PARTY-NOTICES.md) for project acknowledgments and component information.

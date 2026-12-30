@@ -322,6 +322,8 @@ def command_build(args: argparse.Namespace) -> None:
         shutil.rmtree(staging)
     bundle = staging / "bundle"
     bundle.mkdir(parents=True)
+    for name in ("LICENSE.txt", "TEMPLATE-OUTPUT-LICENSE.md"):
+        shutil.copy2(REPOSITORY_ROOT / name, bundle)
     for skill_name in sorted(catalog["skills"]):
         shutil.copytree(
             REPOSITORY_ROOT / "skills" / skill_name,

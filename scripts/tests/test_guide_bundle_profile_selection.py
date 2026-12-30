@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,6 +17,22 @@ SPEC.loader.exec_module(BUNDLE)
 
 
 class GuideBundleProfileSelectionTests(unittest.TestCase):
+    def test_bundle_manifest_covers_both_license_files_outside_the_skill_tree(self) -> None:
+        work = ROOT / ".tmp"
+        work.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=work) as output:
+            self.assertEqual(0, BUNDLE.main([
+                "build", "--tag", "v9.9.9-rc.1", "--rid", "linux-x64",
+                "--output-dir", output, "--dotnet-sdk", "10.0.100", "--allow-dirty",
+            ]))
+            with ZipFile(next(Path(output).glob("*.zip"))) as archive:
+                manifest = json.loads(archive.read("release-manifest.json"))
+                hashes = {entry["relativePath"]: entry["sha256"] for entry in manifest["files"]}
+                for name in ("LICENSE.txt", "TEMPLATE-OUTPUT-LICENSE.md"):
+                    content = (ROOT / name).read_bytes()
+                    self.assertEqual(content, archive.read(name))
+                    self.assertEqual(BUNDLE.sha256_bytes(content), hashes[name])
+
     def test_release_notes_include_only_the_exact_tag_and_explicit_breaking_changes(self) -> None:
         with tempfile.TemporaryDirectory() as directory, patch.object(BUNDLE, "REPOSITORY_ROOT", Path(directory)):
             (Path(directory) / "CHANGELOG.md").write_text(

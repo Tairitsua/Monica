@@ -444,6 +444,8 @@ def build_payload(staging: Path, args: argparse.Namespace, published_at: datetim
         shutil.copy2(source, destination)
     shutil.copytree(SCHEMAS_ROOT, payload_root / ".monica" / "schemas")
     shutil.copy2(CATALOG_PATH, payload_root / ".monica" / "agent-skill-catalog.json")
+    for name in ("LICENSE.txt", "TEMPLATE-OUTPUT-LICENSE.md"):
+        shutil.copy2(REPOSITORY_ROOT / name, payload_root)
 
     payload_files = [path for path in payload_root.rglob("*") if path.is_file()]
     file_hashes = {
