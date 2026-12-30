@@ -56,9 +56,13 @@ public sealed record ConfigurationNodeDefinition
     public bool IsNullable { get; init; }
 
     /// <summary>
-    /// Gets whether the value should be redacted outside final binding.
+    /// Gets whether this node explicitly marks its entire subtree as sensitive.
     /// </summary>
     public bool IsSensitive { get; init; }
+
+    // Local reads withhold the aggregate JSON but still allow individual reads of unmarked children.
+    internal bool HasSensitiveDescendants { get; init; }
+    internal bool ContainsSensitiveValue => IsSensitive || HasSensitiveDescendants;
 
     /// <summary>
     /// Gets specialized text semantics for scalar string values.

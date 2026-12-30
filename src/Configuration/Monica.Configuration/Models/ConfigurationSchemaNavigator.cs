@@ -7,13 +7,20 @@ internal static class ConfigurationSchemaNavigator
 {
     public static ConfigurationNodeDefinition? ResolveNode(
         ConfigurationNodeDefinition root,
-        LogicalPath logicalPath)
+        LogicalPath logicalPath) => ResolveNode(root, logicalPath, out _);
+
+    public static ConfigurationNodeDefinition? ResolveNode(
+        ConfigurationNodeDefinition root,
+        LogicalPath logicalPath,
+        out bool sensitive)
     {
         var current = root;
+        sensitive = root.IsSensitive;
         foreach (var segment in logicalPath.Segments)
         {
             current = ResolveChild(current, segment);
             if (current is null) return null;
+            sensitive |= current.IsSensitive;
         }
         return current;
     }
@@ -45,18 +52,7 @@ internal static class ConfigurationSchemaNavigator
 
     public static bool IsSensitivePath(
         ConfigurationNodeDefinition root,
-        LogicalPath logicalPath)
-    {
-        var current = root;
-        var sensitive = root.IsSensitive;
-        foreach (var segment in logicalPath.Segments)
-        {
-            current = ResolveChild(current, segment);
-            if (current is null) return false;
-            sensitive |= current.IsSensitive;
-        }
-        return sensitive;
-    }
+        LogicalPath logicalPath) => ResolveNode(root, logicalPath, out var sensitive) is not null && sensitive;
 
     private static ConfigurationNodeDefinition? ResolveChild(
         ConfigurationNodeDefinition parent,

@@ -360,17 +360,17 @@
       "SourceCode": "Host code",
       "SourceDefault": "Default (disabled)"
     },
-    "Subtitle": "View the current Microsoft configuration debug output.",
+    "Subtitle": "Only values marked as sensitive are masked. Check unmarked values before sharing this output.",
     "SearchPlaceholder": "Search debug view",
     "Empty": "The debug view is empty.",
-    "SensitiveNotice": "{0} credential-like value(s) are masked by default. Reveal a value only when the screen cannot be observed or recorded by others.",
+    "SensitiveNotice": "{0} sensitive values are hidden by default. Reveal them only when your screen is private.",
     "RevealSensitive": "Reveal sensitive value",
     "HideSensitive": "Hide sensitive value",
     "RevealSensitiveAria": "Reveal sensitive configuration value for {0}",
     "HideSensitiveAria": "Hide sensitive configuration value for {0}",
     "Workbench": {
-      "SearchLabel": "Search safe debug text",
-      "SearchHelp": "Hidden credential values are excluded from search. Revealing a line does not change that search boundary.",
+      "SearchLabel": "Search debug output",
+      "SearchHelp": "Search and copy exclude sensitive values even after you reveal them.",
       "NoMatches": "No debug lines match this search."
     }
   },
@@ -699,12 +699,12 @@
       "PolicyInvalid": "Candidate invalid or unavailable · running value unchanged",
       "ProviderStripTitle": "Distribution by provider (click to filter debug stream)",
       "FilterAllProviders": "All providers",
-      "FilterSensitiveOnly": "Credential-like only",
-      "CopySafe": "Copy safe output",
+      "FilterSensitiveOnly": "Sensitive only",
+      "CopyMasked": "Copy masked output",
       "Reveal": "Reveal",
       "Hide": "Hide",
       "FindingProviders": "{0} providers",
-      "CredentialLines": "{0} credential-like lines"
+      "SensitiveLines": "{0} sensitive lines"
     },
     "History": {
       "AllDefinitions": "All definitions",

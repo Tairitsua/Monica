@@ -162,8 +162,7 @@ internal sealed class ConfigurationStartupOptionsReader
         ConfigurationSourceChain candidateChain)
     {
         var actual = GetRequired(definition);
-        var node = ConfigurationSchemaNavigator.ResolveNode(definition.Root, path);
-        var sensitive = ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, path);
+        var node = ConfigurationSchemaNavigator.ResolveNode(definition.Root, path, out var sensitive);
         var editor = new ConfigurationEffectiveValueDocumentEditor(new ConfigurationEffectiveValuePatchEngine(), new ConfigurationStoredValueCodec());
         var actualValue = actual.Json is null ? null : editor.ReadValue(definition, actual.Json, path);
         ConfigurationStoredValue? candidateValue;

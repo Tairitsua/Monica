@@ -197,7 +197,7 @@ internal sealed class ConfigurationSourceInspector(
             var suppliedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var (configurationPath, _) in EnumerateProviderValues(provider, definition.SectionPath))
             {
-                if (!suppliedPaths.Add(configurationPath) || ResolveNodeFromConfigurationPath(definition, configurationPath) is null)
+                if (!suppliedPaths.Add(configurationPath) || definition.ResolveConfigurationPath(configurationPath, out _) is null)
                 {
                     continue;
                 }
@@ -270,8 +270,9 @@ internal sealed class ConfigurationSourceInspector(
             {
                 foreach (var (configurationPath, value) in EnumerateProviderValues(provider, definition.SectionPath))
                 {
-                    var node = ResolveNodeFromConfigurationPath(definition, configurationPath);
-                    var isSensitive = definition.IsSensitiveConfigurationPath(configurationPath);
+                    var node = definition.ResolveConfigurationPath(configurationPath, out var isSensitive);
+                    if (node is null) continue;
+                    isSensitive |= node.HasSensitiveDescendants;
                     if (!suppliedPaths.Add(configurationPath))
                     {
                         PreserveMostRestrictiveSensitivity(
@@ -291,7 +292,7 @@ internal sealed class ConfigurationSourceInspector(
                             DefinitionDisplayName = definition.DisplayName,
                             ConfigurationPath = configurationPath,
                             RelativeConfigurationPath = RelativeConfigurationPath(definition.SectionPath, configurationPath),
-                            NodeLabel = node?.DisplayName ?? node?.Name,
+                            NodeLabel = node.DisplayName ?? node.Name,
                             DisplayValue = value,
                             IsSensitive = isSensitive
                         }));
@@ -457,8 +458,7 @@ internal sealed class ConfigurationSourceInspector(
         IReadOnlyList<IConfigurationProvider> providers,
         IConfigurationRoot activeRoot)
     {
-        var targetNode = ConfigurationSchemaNavigator.ResolveNode(definition.Root, logicalPath);
-        var isSensitive = ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, logicalPath);
+        var targetNode = ConfigurationSchemaNavigator.ResolveNode(definition.Root, logicalPath, out var isSensitive);
         var hits = new List<ConfigurationSourceValue>();
         foreach (var source in sources)
         {
@@ -961,59 +961,6 @@ internal sealed class ConfigurationSourceInspector(
         return configurationPath.Length <= sectionPath.Length
             ? string.Empty
             : configurationPath[(sectionPath.Length + 1)..];
-    }
-
-    private static ConfigurationNodeDefinition? ResolveNodeFromConfigurationPath(
-        ConfigurationDefinition definition,
-        string configurationPath)
-    {
-        var sectionSegments = SplitConfigurationPath(definition.SectionPath);
-        var pathSegments = SplitConfigurationPath(configurationPath);
-        if (pathSegments.Length < sectionSegments.Length || !HasPrefix(pathSegments, sectionSegments))
-        {
-            return null;
-        }
-
-        var current = definition.Root;
-        for (var index = sectionSegments.Length; index < pathSegments.Length; index++)
-        {
-            var segment = pathSegments[index];
-            current = current.NodeKind switch
-            {
-                ConfigurationNodeKind.Object => current.Children.FirstOrDefault(child =>
-                    string.Equals(child.Name, segment, StringComparison.OrdinalIgnoreCase)),
-                ConfigurationNodeKind.Dictionary => current.DictionaryTemplate?.ValueTemplate,
-                ConfigurationNodeKind.List => current.ListTemplate?.ItemTemplate,
-                _ => null
-            };
-
-            if (current is null)
-            {
-                return null;
-            }
-        }
-
-        return current;
-    }
-
-    private static string[] SplitConfigurationPath(string path)
-    {
-        return string.IsNullOrWhiteSpace(path)
-            ? []
-            : path.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    }
-
-    private static bool HasPrefix(IReadOnlyList<string> pathSegments, IReadOnlyList<string> prefixSegments)
-    {
-        for (var index = 0; index < prefixSegments.Count; index++)
-        {
-            if (!string.Equals(pathSegments[index], prefixSegments[index], StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     internal static string Hash(string value)

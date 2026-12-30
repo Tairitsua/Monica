@@ -40,7 +40,9 @@ public sealed class OptionSettingAttribute : Attribute
     public string? Description { get; set; }
 
     /// <summary>
-    /// Gets or sets whether the value is sensitive and must be redacted outside the final options binding path.
+    /// Marks this property and its descendants as sensitive. Defaults to <see langword="false"/>.
+    /// Management reads require Configuration.ViewSensitive to disclose marked values. Runtime binding is unaffected.
+    /// Mark every secret explicitly. Names and contents never imply sensitivity.
     /// </summary>
     public bool IsSensitive { get; set; }
 

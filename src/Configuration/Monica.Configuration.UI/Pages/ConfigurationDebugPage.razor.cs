@@ -9,10 +9,10 @@ using Monica.Core.Results;
 
 namespace Monica.Configuration.UI.Pages;
 
-/// <summary>Displays the current raw Microsoft configuration debug view with deliberate credential reveal.</summary>
+/// <summary>Displays host configuration with explicit reveal for schema-marked sensitive values.</summary>
 /// <remarks>
-/// Credential-like masking is heuristic, not complete schema redaction. Each page owns its read lifetime;
-/// custom owners must await DisposeAsync. Retirement drains actual tokenless reads without disposing the facade.
+/// Each page owns its read lifetime. Custom owners must await DisposeAsync.
+/// Retirement drains actual tokenless reads without disposing the facade.
 /// </remarks>
 public partial class ConfigurationDebugPage
 {
@@ -31,7 +31,8 @@ public partial class ConfigurationDebugPage
     };
     private sealed record ProviderCount(ConfigurationSourceDescriptor Source, int Count);
     private IReadOnlyList<ProviderCount> ProviderGroups { get; set; } = [];
-    private string SafeOutput => string.Join(Environment.NewLine, FilteredLines.Select(line => line.GetDisplayText(revealed: false) + (line.Source is null ? string.Empty : $" ({line.Source.DisplayName})")));
+    private string MaskedOutput => string.Join(Environment.NewLine, FilteredLines.Select(line =>
+        line.MaskedText + (line.Source is null ? string.Empty : $" ({line.Source.DisplayName})")));
     private ApplicationDebugModeState? _debugModeState;
     private string? _debugModeError;
 
@@ -47,7 +48,7 @@ public partial class ConfigurationDebugPage
 
     protected override async Task OnInitializedAsync()
     {
-        _state = new(Diagnostics, L["Common:Errors:LoadFailed"], _operations);
+        _state = new(() => Diagnostics.GetDebugEntriesAsync(), L["Common:Errors:LoadFailed"], _operations);
         await LoadAsync();
     }
 

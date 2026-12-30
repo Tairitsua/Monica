@@ -41,6 +41,8 @@ Section paths must be unique per host. Managed definitions own disjoint subtrees
 
 Partial reload replaces all values and shapes under the declared path, even for missing or empty documents.
 
+Mark every secret with `[OptionSetting(IsSensitive = true)]`, as shown on `AccessKey`. Unmarked properties are visible to `Configuration.View` callers regardless of their name or content. Mark an object or collection to protect its whole subtree. A marked child also prevents disclosure of the containing JSON while leaving unmarked siblings readable individually. Keep secrets out of dictionary keys and list identifiers because they appear in paths.
+
 `[OptionSetting]` supplies editor labels, description, sensitivity, text semantics, editor hints, reload behavior, and collection semantics. Use `IsListItemKey` on a stable, public scalar property for individually addressable list items. The definition scanner and binder share one scalar rule covering CLR primitives, enums, `string`, `decimal`, `DateTime`, `DateTimeOffset`, `TimeSpan`, `Uri` and `Guid` after unwrapping nullable values. Scalar lists disallow duplicates by default; set `AllowDuplicateListItems` on the collection when repetitions are valid.
 
 ## Validate a specific instance

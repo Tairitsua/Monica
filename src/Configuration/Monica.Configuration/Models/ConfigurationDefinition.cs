@@ -68,15 +68,19 @@ public sealed record ConfigurationDefinition
     /// including sensitivity inherited from a declared ancestor. Path segments are matched case-insensitively.
     /// </summary>
     public bool IsSensitiveConfigurationPath(string configurationPath)
+        => ResolveConfigurationPath(configurationPath, out var sensitive) is not null && sensitive;
+
+    internal ConfigurationNodeDefinition? ResolveConfigurationPath(string configurationPath, out bool sensitive)
     {
+        sensitive = false;
         var sectionSegments = SectionPath.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var pathSegments = configurationPath.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (pathSegments.Length < sectionSegments.Length
             || !pathSegments.Take(sectionSegments.Length).SequenceEqual(sectionSegments, StringComparer.OrdinalIgnoreCase))
-            return false;
+            return null;
 
         var current = Root;
-        var sensitive = current.IsSensitive;
+        sensitive = current.IsSensitive;
         for (var index = sectionSegments.Length; index < pathSegments.Length; index++)
         {
             current = current.NodeKind switch
@@ -87,10 +91,10 @@ public sealed record ConfigurationDefinition
                 ConfigurationNodeKind.List => current.ListTemplate?.ItemTemplate,
                 _ => null
             };
-            if (current is null) return false;
+            if (current is null) return null;
             sensitive |= current.IsSensitive;
         }
 
-        return sensitive;
+        return current;
     }
 }

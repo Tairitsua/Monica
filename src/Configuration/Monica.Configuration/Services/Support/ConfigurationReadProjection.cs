@@ -2,7 +2,6 @@ using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using Monica.Configuration.Abstractions;
 using Monica.Configuration.Models;
-using static Monica.Configuration.Models.ConfigurationSensitivity;
 
 namespace Monica.Configuration.Services.Support;
 
@@ -12,23 +11,22 @@ internal static class ConfigurationReadProjection
     // Only the editor's detached candidate is redacted. Never mutate an IOptionsMonitor instance.
     internal static void RedactOptions(ConfigurationDefinition local, object value)
     {
-        if (IsSensitiveKey(local.SectionPath) || MustHide(local.Binding, value))
+        if (MustHide(local.Binding, value))
             throw new UnauthorizedAccessException("Sensitive configuration read access is required.");
 
         bool MustHide(ConfigurationObjectNodeDescriptor node, object? current)
         {
-            if (current is null) return false;
-            if (node.Schema.IsSensitive || IsSensitiveKey(node.Schema.Name)) return true;
-            if (node.Schema.NodeKind == ConfigurationNodeKind.Scalar)
-                return IsSensitiveValue(current.ToString() ?? "");
+            if (current is null || !node.Schema.ContainsSensitiveValue) return false;
+            if (node.Schema.IsSensitive) return true;
             if (node.DictionaryValue is { } entry)
                 return ConfigurationObjectMaterializer.ReadDictionaryEntries(local, current, node.Schema.RelativePath, "editor")
-                    .Any(pair => IsSensitiveKey(pair.Key) || MustHide(entry, pair.Value));
+                    .Any(pair => MustHide(entry, pair.Value));
             if (node.ListItem is { } item)
                 return ((IEnumerable)current).Cast<object?>().Any(element => MustHide(item, element));
 
             foreach (var child in node.Properties)
             {
+                if (!child.Node.Schema.ContainsSensitiveValue) continue;
                 var property = child.Property;
                 if (!MustHide(child.Node, property.GetValue(current))) continue;
                 if (property.SetMethod is not { IsPublic: true }) return true;
@@ -46,11 +44,10 @@ internal static class ConfigurationReadProjection
     internal static ConfigurationDefinitionState State(ConfigurationDefinitionState state)
     {
         var root = state.Definition.Root;
-        var restricted = ContainsSensitive(root) || IsSensitiveKey(state.Definition.SectionPath);
         return state with
         {
             TargetJson = null,
-            StartupCandidate = Candidate(state.StartupCandidate, restricted),
+            StartupCandidate = Candidate(state.StartupCandidate, root.ContainsSensitiveValue),
             EffectiveValues = state.EffectiveValues.Select(value => Project(value, root)).ToArray()
         };
     }
@@ -60,8 +57,7 @@ internal static class ConfigurationReadProjection
 
     private static ConfigurationEffectiveValue Project(ConfigurationEffectiveValue value, ConfigurationNodeDefinition? root)
     {
-        var sensitive = value.IsSensitive || Restricted(root, value.LogicalPath, value.ConfigurationPath)
-            || IsSensitiveValue(value.DisplayValue ?? "");
+        var sensitive = value.IsSensitive || Restricted(root, value.LogicalPath);
         return value with
         {
             IsSensitive = sensitive,
@@ -76,25 +72,19 @@ internal static class ConfigurationReadProjection
         => candidate is null ? null : candidate with
         {
             EffectiveSource = Descriptor(candidate.EffectiveSource),
-            DisplayValue = sensitive || IsSensitiveValue(candidate.DisplayValue ?? "") ? null : candidate.DisplayValue,
+            DisplayValue = sensitive ? null : candidate.DisplayValue,
             ValidationReport = Report(candidate.ValidationReport)
         };
 
-    private static bool Restricted(ConfigurationNodeDefinition? root, LogicalPath path, string? key)
-        => root is null || IsSensitiveKey(key ?? "") || ConfigurationSchemaNavigator.IsSensitivePath(root, path)
-            || ConfigurationSchemaNavigator.ResolveNode(root, path) is not { } node || ContainsSensitive(node);
-
-    private static bool ContainsSensitive(ConfigurationNodeDefinition node)
-        => node.IsSensitive || IsSensitiveKey(node.Name) || node.Children.Any(ContainsSensitive)
-            || node.ListTemplate is { } list && ContainsSensitive(list.ItemTemplate)
-            || node.DictionaryTemplate is { } dictionary && ContainsSensitive(dictionary.ValueTemplate);
+    private static bool Restricted(ConfigurationNodeDefinition? root, LogicalPath path)
+        => root is null || ConfigurationSchemaNavigator.ResolveNode(root, path, out var sensitive) is not { } node
+            || sensitive || node.HasSensitiveDescendants;
 
     internal static ConfigurationValueHistory History(ConfigurationValueHistory row, IConfigurationDefinitionRegistry registry)
     {
         // Retired definitions and unknown historical paths have no trustworthy current schema.
         if (registry.TryGet(row.DefinitionKey, out var definition)
-            && !Restricted(definition!.Root, row.LogicalPath, row.ConfigurationPath)
-            && !IsSensitiveValue(row.NewValue.Json) && !IsSensitiveValue(row.OldValue?.Json ?? "")) return row;
+            && !Restricted(definition!.Root, row.LogicalPath)) return row;
         return row with { OldValue = null, NewValue = ConfigurationStoredValue.Null };
     }
 
@@ -107,8 +97,7 @@ internal static class ConfigurationReadProjection
 
     private static ConfigurationSourceInventoryItem InventoryItem(ConfigurationSourceInventoryItem item)
     {
-        var sensitive = item.IsSensitive || !item.IsManagedByMonica
-            || IsSensitiveKey(item.ConfigurationPath) || IsSensitiveValue(item.DisplayValue ?? "");
+        var sensitive = item.IsSensitive || !item.IsManagedByMonica;
         return item with
         {
             OverridingSource = Descriptor(item.OverridingSource),
@@ -120,10 +109,10 @@ internal static class ConfigurationReadProjection
     internal static ConfigurationSourceChain Chain(ConfigurationSourceChain chain, IConfigurationDefinitionRegistry registry)
     {
         var root = registry.TryGet(chain.DefinitionKey, out var definition) ? definition!.Root : null;
-        var restricted = Restricted(root, chain.LogicalPath, chain.ConfigurationPath);
+        var restricted = Restricted(root, chain.LogicalPath);
         ConfigurationSourceValue Source(ConfigurationSourceValue source)
         {
-            var sensitive = restricted || source.IsSensitive || IsSensitiveValue(source.DisplayValue ?? "");
+            var sensitive = restricted || source.IsSensitive;
             return source with
             {
                 Source = Descriptor(source.Source),

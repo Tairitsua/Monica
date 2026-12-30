@@ -31,9 +31,9 @@
             <span class="cfg-debug-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Terminal" Size="16px" /></span>
             <div class="cfg-debug-heading">
                 <h2>@L["Console:Debug:Stream"]</h2>
-                <p><span>@L["Console:Debug:LoadedLines"] @_lines.Count</span><span>@L["Console:Debug:CredentialLines", SensitiveLineCount]</span><span>@L["Console:Debug:FindingProviders", ProviderGroups.Count]</span></p>
+                <p><span>@L["Console:Debug:LoadedLines"] @_lines.Count</span><span>@L["Console:Debug:SensitiveLines", SensitiveLineCount]</span><span>@L["Console:Debug:FindingProviders", ProviderGroups.Count]</span></p>
             </div>
-            <MoCopyButton Value="@SafeOutput" Label="@L["Console:Debug:CopySafe"]">@L["Console:Debug:CopySafe"]</MoCopyButton>
+            <MoCopyButton Value="@MaskedOutput" Label="@L["Console:Debug:CopyMasked"]">@L["Console:Debug:CopyMasked"]</MoCopyButton>
         </header>
         @if (_loading) { <progress class="mo-progress" data-tone="info"></progress> }
         @if (!string.IsNullOrWhiteSpace(_loadError)) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_loadError</div></div> }

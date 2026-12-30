@@ -360,17 +360,17 @@
       "SourceCode": "宿主代码",
       "SourceDefault": "默认值（关闭）"
     },
-    "Subtitle": "查看当前 Microsoft configuration debug 输出。",
+    "Subtitle": "仅隐藏明确标记为敏感的值。分享调试输出前，请检查未标记的内容。",
     "SearchPlaceholder": "搜索调试视图",
     "Empty": "调试视图为空。",
-    "SensitiveNotice": "默认已隐藏 {0} 个疑似凭据值。仅在屏幕不会被他人观察或录制时显示具体内容。",
+    "SensitiveNotice": "默认已隐藏 {0} 个敏感值。请仅在他人无法看到屏幕时显示具体内容。",
     "RevealSensitive": "显示敏感值",
     "HideSensitive": "隐藏敏感值",
     "RevealSensitiveAria": "显示 {0} 的敏感配置值",
     "HideSensitiveAria": "隐藏 {0} 的敏感配置值",
     "Workbench": {
-      "SearchLabel": "搜索安全调试文本",
-      "SearchHelp": "隐藏的凭据值不参与搜索。显示某行不会改变搜索范围。",
+      "SearchLabel": "搜索调试输出",
+      "SearchHelp": "即使已显示敏感值，搜索和复制也会排除这些值。",
       "NoMatches": "没有调试行匹配此搜索。"
     }
   },
@@ -699,12 +699,12 @@
       "PolicyInvalid": "候选值无效或不可用 · 当前运行值不变",
       "ProviderStripTitle": "按提供程序分布（点击筛选调试流）",
       "FilterAllProviders": "全部提供程序",
-      "FilterSensitiveOnly": "仅疑似凭据",
-      "CopySafe": "复制当前安全输出",
+      "FilterSensitiveOnly": "仅敏感项",
+      "CopyMasked": "复制脱敏输出",
       "Reveal": "显示",
       "Hide": "隐藏",
       "FindingProviders": "{0} 个提供程序",
-      "CredentialLines": "{0} 行疑似凭据"
+      "SensitiveLines": "{0} 行敏感配置"
     },
     "History": {
       "AllDefinitions": "全部定义",

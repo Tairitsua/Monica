@@ -64,7 +64,7 @@ public sealed class ConfigurationStartupSourceTests
             }
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["StartupSources:Name"] = "candidate",
+                ["StartupSources:Name"] = "Bearer",
                 ["StartupSources:Credentials:main:Token"] = "changed-dictionary-secret"
             });
 
@@ -77,7 +77,7 @@ public sealed class ConfigurationStartupSourceTests
 
             name.Kind.Should().Be(ConfigurationKind.Startup);
             name.StartupActualValue!.DisplayValue.Should().Be("original");
-            name.StartupActualValue.StartupCandidate!.DisplayValue.Should().Be("candidate");
+            name.StartupActualValue.StartupCandidate!.DisplayValue.Should().Be("Bearer");
             name.StartupActualValue.StartupCandidate.RequiresRestart.Should().BeTrue();
             var actualSource = name.StartupValues.Single(value => value.IsEffective).Source;
             actualSource.Kind.Should().Be(ConfigurationSourceKind.JsonFile);
@@ -90,6 +90,16 @@ public sealed class ConfigurationStartupSourceTests
             chains[2].StartupActualValue!.DisplayValue.Should().Be("list-secret");
             disclosed.StartupActualValue!.DisplayValue.Should().Be("dictionary-secret");
             disclosed.StartupActualValue.StartupCandidate!.DisplayValue.Should().Be("changed-dictionary-secret");
+            var projected = ConfigurationReadProjection.Chain(name, registry);
+            projected.StartupActualValue!.StartupCandidate!.DisplayValue.Should().Be("Bearer");
+            projected.Values.Single(value => value.IsEffective).DisplayValue.Should().Be("Bearer");
+            foreach (var chain in chains)
+            {
+                var hidden = ConfigurationReadProjection.Chain(chain, registry);
+                hidden.StartupActualValue!.SnapshotValue.Should().BeNull();
+                hidden.StartupActualValue.StartupCandidate!.DisplayValue.Should().BeNull();
+                hidden.StartupValues.Concat(hidden.Values).Should().OnlyContain(value => value.DisplayValue == null);
+            }
             reader.Get<StartupSourceOptions>().Name.Should().Be("original");
         }
         finally { Directory.Delete(directory, recursive: true); }

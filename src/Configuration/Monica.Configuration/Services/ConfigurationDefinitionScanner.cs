@@ -92,6 +92,7 @@ internal sealed class ConfigurationDefinitionScanner(
                 ? BuildDictionaryTemplate(type, path, configurationPath, behavior, traversal) : null;
             var list = nodeKind == ConfigurationNodeKind.List
                 ? BuildListTemplate(type, path, configurationPath, behavior, option, traversal) : null;
+            var template = dictionary?.ValueTemplate ?? list?.ItemTemplate;
             var label = property is null ? type.FullName ?? type.Name
                 : $"{property.DeclaringType?.FullName ?? property.DeclaringType?.Name}.{property.Name}";
             var textSemantic = ResolveTextSemantic(option, nodeKind, valueKind, label);
@@ -110,10 +111,11 @@ internal sealed class ConfigurationDefinitionScanner(
                 ValueKind = valueKind,
                 IsNullable = path.Depth > 0 && IsNullable(type),
                 IsSensitive = option?.IsSensitive is true,
+                HasSensitiveDescendants = template?.ContainsSensitiveValue == true || children.Any(child => child.ContainsSensitiveValue),
                 TextSemantic = textSemantic,
                 EditorHint = editorHint,
                 ReloadBehavior = behavior,
-                Impact = SubtreeImpact(behavior, children, dictionary?.ValueTemplate ?? list?.ItemTemplate),
+                Impact = SubtreeImpact(behavior, children, template),
                 DictionaryTemplate = dictionary,
                 ListTemplate = list,
                 Children = children,

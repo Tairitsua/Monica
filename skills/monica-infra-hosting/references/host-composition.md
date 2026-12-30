@@ -48,7 +48,7 @@ Callbacks configure the same application builder once at startup. Each boundary 
 
 ## Select startup inputs
 
-Supply configuration sources before `AddMonica`. Monica takes a snapshot before invoking the callback. For provider selection and connections, import `Monica.Configuration.Bootstrap` and read `monica.GetStartupOptions<T>()` for a `[Configuration("Section", Kind = ConfigurationKind.Startup)]` type. It validates immediately and stays fixed until restart. See [configuration ownership](../../monica-infra-configuration/references/bootstrap-and-stores.md) and [options validation](../../monica-infra-configuration/references/options-and-validation.md).
+Supply configuration sources before `AddMonica`. Monica takes a snapshot before invoking the callback. For provider selection and connections, import `Monica.Configuration.Bootstrap` and read `monica.GetStartupOptions<T>()` for a `[Configuration("Section", Kind = ConfigurationKind.Startup)]` type. It validates immediately and stays fixed until restart. [Mark credentials explicitly](../../monica-infra-configuration/references/options-and-validation.md#declare-options-and-rules) on startup options, including connection strings. See [configuration ownership](../../monica-infra-configuration/references/bootstrap-and-stores.md).
 
 - Set `Application:AppId`, `Deployment:Scope` and `Application:AutonomousWork` in configuration. `ConfigureApplication` can supply missing values. Conflicts fail composition. Standalone hosts can use their code identity and `ProjectName` fallback.
 - Use `Deployment:Applications` for role placement and deployment names. Identity, discovery, placement and source selection freeze before domain and role callbacks. Those callbacks may register modules and services.

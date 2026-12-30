@@ -21,7 +21,7 @@ The workbench has three entry points. State handles local definitions, History i
 | `/configuration/storage` | Inspect Store audit and capability evidence, runtime validation, reload status, and broadcast actions. |
 | `/configuration/history` | Browse audited values and groups, view differences, and restore selected paths. |
 | `/configuration/history?view=snapshots` | When enabled, save a snapshot, compare the newest 200 retained snapshots, preview a restore or delete a snapshot. |
-| `/configuration/debug` | Inspect Microsoft configuration debug entries and the raw debug view with credential display masking. |
+| `/configuration/debug` | Inspect host configuration entries and their winning providers. |
 
 Use `q` in a state, source, debug, or snapshot URL to share a search. Keep confidential terms out of URLs. In the state catalog, press `/` outside editable fields to focus search, use the arrow keys to highlight a result, and press Enter to inspect it. Enter waits for results matching the typed query. Clearing or replacing the query before results arrive cancels the pending selection. After a result opens, further searches keep the selected editor target. Escape clears the search.
 
@@ -33,10 +33,10 @@ State search matches definition and field metadata. The Values switch includes e
 - Managed rows show the effective value, winning provider and stored value. A draft retains the original document version. The header shows the [impact of writing the whole document](runtime-changes.md#review-write-impact). A field edit can have a lower impact. Review each submitted path and the highest impact of the group before saving. “Needs review” means that an affected setting has no declared reload behavior. Check the consuming service before relying on the new value.
 - Numeric drafts use invariant decimal notation. A blank numeric field requests JSON null, while **Remove** removes the property. An incomplete number or ambiguous separator preserves the draft and blocks saving until corrected or undone.
 - JSON export/import operates on target JSON and stages changes for normal review. Export defaults the editable author field to the current caller's name, or leaves it empty for an unnamed caller. Treat this field as package metadata, never as proof of identity. Shareable packages skip sensitive fields; explicitly including sensitive data requires deliberate selection.
-- In Sources, trace contested keys to see the winner and any ancestor barrier. Open a field to compare effective and stored values with its history.
+- In Sources, trace contested keys to see the winner and any ancestor barrier. Keys without a matching schema node are unmanaged even inside a registered section. Their values require `Configuration.ViewSensitive`.
 - Snapshot support in Storage requires host opt-in through `UseSnapshots` for activation.
 - Before purging a locally unregistered document, confirm permanent retirement on every host. Enter the exact key. Recheck the version after a conflict. Never reuse purged keys.
-- Debug search and safe copy retain heuristic masking after reveal. Review output before sharing.
+- Debug search and copy exclude [explicitly marked values](options-and-validation.md#declare-options-and-rules) even after reveal. Unmarked values, including entries outside registered definitions, can contain credentials. Review the output before sharing.
 - Runtime validation and reload status are independent observations. Refresh after a missed notification. The host application can estimate which services use a definition from its deployment topology.
 - The [snapshot policy](runtime-changes.md#capture-and-restore-snapshots) controls the Snapshots tab and whether the newest snapshot can be deleted. Compare saved snapshots to each other. Restore preview compares a snapshot with current raw targets, distinguishes absent documents from explicit JSON null and lists skipped definitions.
 

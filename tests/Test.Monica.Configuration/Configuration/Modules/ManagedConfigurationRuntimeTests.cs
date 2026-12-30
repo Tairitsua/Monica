@@ -16,6 +16,7 @@ using Monica.Configuration.Models;
 using Monica.Configuration.Services;
 using Monica.Configuration.Services.Support;
 using Monica.Configuration.Stores.File;
+using Monica.Core.Configuration;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Modules;
@@ -98,11 +99,98 @@ public sealed partial class ManagedConfigurationRuntimeTests : IDisposable
         (await facade.GetDefinitionStateAsync(RUNTIME_KEY, cancellationToken: TestContext.Current.CancellationToken)).Status.Should().Be(ResultStatus.Forbidden);
     }
 
+    [Fact]
+    public async Task Read_WhenNamesAndValuesResembleCredentials_ShouldUseOnlyDeclaredSensitivity()
+    {
+        HashSet<string> grants = [ConfigurationPermissions.View];
+        var factory = CreateFactory([typeof(RestrictedOptions)],
+            hostSetup: configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Protected:Password"] = "example",
+                ["Protected:Visible"] = "Bearer",
+                ["Protected:Labels:Token"] = "ordinary",
+                ["Protected:Group:Note"] = "private",
+                ["Protected:Unregistered"] = "outside-schema"
+            }),
+            servicesSetup: services => services.AddScoped(_ => TestPermissions.Create(grants.Contains)));
+        await using var app = await factory.CreateAsync(cancellationToken: Token);
+        await using var scope = app.CreateScope(Token);
+        var facade = scope.Resolve<ConfigurationFacade>();
+        var diagnostics = scope.Resolve<ConfigurationDiagnosticsFacade>();
+        var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY, Token));
+        ConfigurationEffectiveValue Value(params string[] path) =>
+            state.EffectiveValues.Single(value => value.LogicalPath == LogicalPath.FromProperties(path));
+
+        Value("Password").DisplayValue.Should().Be("example");
+        Value("Visible").DisplayValue.Should().Be("Bearer");
+        Value("Group", "Note").SnapshotValue.Should().BeNull();
+        Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, LogicalPath.Root, Token)).DisplayValue.Should().BeNull();
+        var edited = (await scope.Resolve<IOptionsEditor<RestrictedOptions>>().ReadAsync(Token)).Value;
+        edited.Password.Should().Be("example");
+        edited.Visible.Should().Be("Bearer");
+        edited.Labels["Token"].Should().Be("ordinary");
+        edited.Group.Should().BeNull();
+
+        var chain = Require(await diagnostics.GetSourceChainAsync(RUNTIME_KEY, LogicalPath.FromProperties("Password"), Token));
+        chain.Values.Single(value => value.IsEffective).DisplayValue.Should().Be("example");
+        var items = Require(await diagnostics.GetConfigurationSourceInventoriesAsync(Token)).SelectMany(source => source.Items);
+        ConfigurationSourceInventoryItem Item(string path) =>
+            items.Single(item => item.ConfigurationPath == $"Protected:{path}" && item.IsEffective);
+        Item("Password").DisplayValue.Should().Be("example");
+        Item("Visible").DisplayValue.Should().Be("Bearer");
+        Item("Group:Note").DisplayValue.Should().BeNull();
+        Item("Unregistered").IsManagedByMonica.Should().BeFalse();
+        Item("Unregistered").DisplayValue.Should().BeNull();
+        (await diagnostics.GetDebugEntriesAsync(Token)).Status.Should().Be(ResultStatus.Forbidden);
+
+        grants.Add(ConfigurationPermissions.ViewSensitive);
+        var entries = Require(await diagnostics.GetDebugEntriesAsync(Token));
+        entries.Single(entry => entry.Path == "Protected:Password").IsSensitive.Should().BeFalse();
+        entries.Single(entry => entry.Path == "Protected:Group:Note").IsSensitive.Should().BeTrue();
+    }
+
+    [Fact]
+    public void History_WhenProjectingChanges_ShouldKeepOnlyKnownUnmarkedValues()
+    {
+        var registry = new ConfigurationDefinitionRegistry();
+        registry.Publish([Scan<RestrictedOptions>()]);
+        var row = new ConfigurationValueHistory
+        {
+            HistoryId = "change", MutationGroupId = "group", DefinitionKey = RUNTIME_KEY,
+            LogicalPath = LogicalPath.FromProperties("Password"), ConfigurationPath = "Protected:Password",
+            OldValue = ConfigurationStoredValue.FromJson("\"Bearer\""),
+            NewValue = ConfigurationStoredValue.FromJson("\"Password=example\"")
+        };
+
+        ConfigurationReadProjection.History(row, registry).Should().Be(row);
+        foreach (var hidden in new[]
+        {
+            row with { LogicalPath = LogicalPath.Root },
+            row with { LogicalPath = LogicalPath.FromProperties("Label") },
+            row with { LogicalPath = LogicalPath.FromProperties("Group", "Note") },
+            row with { LogicalPath = LogicalPath.FromProperties("Removed") },
+            row with { DefinitionKey = "retired" }
+        })
+        {
+            var projected = ConfigurationReadProjection.History(hidden, registry);
+            projected.OldValue.Should().BeNull();
+            projected.NewValue.Should().Be(ConfigurationStoredValue.Null);
+        }
+    }
+
     [Configuration("Protected", DefinitionKey = RUNTIME_KEY)]
     public sealed class RestrictedOptions
     {
         [OptionSetting(IsSensitive = true)] public string Label { get; set; } = "";
         public string Visible { get; set; } = "ordinary";
+        public string? Password { get; set; }
+        public Dictionary<string, string> Labels { get; set; } = [];
+        [OptionSetting(IsSensitive = true)] public RestrictedGroup? Group { get; set; }
+    }
+
+    public sealed class RestrictedGroup
+    {
+        public string? Note { get; set; }
     }
 
     [Fact]
