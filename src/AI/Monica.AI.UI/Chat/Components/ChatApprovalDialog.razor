@@ -23,12 +23,7 @@
         </div>
     </ChildContent>
     <FooterContent>
-        <button type="button" class="mo-button" data-tone="error" data-variant="text" @onclick="Reject" data-ai-reject>
-            @L["Chat:Approval:Reject"]
-        </button>
-        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" @onclick="Approve">
-            @L["Chat:Approval:Approve"]
-        </button>
+        <ChatApprovalActions Request="Request" Decision="@((ChatApprovalChoice choice) => Dialog.Accept(choice))" />
     </FooterContent>
 </MoDialog>
 
@@ -37,7 +32,4 @@
 
     [Parameter, EditorRequired]
     public required ChatApprovalRequestEvent Request { get; set; }
-    private void Approve() => Dialog.Accept(true);
-
-    private void Reject() => Dialog.Accept(false);
 }

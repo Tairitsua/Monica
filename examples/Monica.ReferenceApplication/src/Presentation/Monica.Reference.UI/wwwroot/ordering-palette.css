@@ -12,8 +12,10 @@
     --button-shadow: #092f3217;
 }
 
+/* Keep document overlays in the same color scheme as the active product layout. */
+:root:has(.product-layout[data-dark]) { color-scheme: dark; }
+
 .product-layout[data-dark] {
-    color-scheme: dark;
     --ink: #e6f1ef;
     --muted: #a5bebc;
     --line: #355054;

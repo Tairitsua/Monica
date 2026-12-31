@@ -1,0 +1,9 @@
+.image-attachment { position: relative; width: 104px; flex: 0 0 104px; }
+.image-attachment > .image-preview-button { display: flex; flex-direction: column; gap: 3px; width: 100%; height: auto; min-width: 0; padding: 4px; border: 1px solid var(--mo-color-border); border-radius: 8px; }
+
+.image-preview { display: flex; align-items: center; justify-content: center; width: 100%; height: 64px; border-radius: 6px; overflow: hidden; background: var(--mo-color-background); }
+.image-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.image-name { display: block; width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .7rem; text-transform: none; line-height: 1.5; }
+.image-remove { position: absolute; top: -6px; right: -6px; border: 1px solid var(--mo-color-border); border-radius: 50%; background: var(--mo-color-surface); }
+.image-remove > .mo-icon-button { padding: 2px; }
+.image-remove ::deep .mo-icon { width: 16px; height: 16px; }

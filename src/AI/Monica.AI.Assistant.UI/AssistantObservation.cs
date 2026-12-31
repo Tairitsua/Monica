@@ -11,6 +11,7 @@ public sealed record AssistantObservation(string Destination, string Tool, Func<
     private static readonly AssistantObservation[] DEFAULTS =
     [
         new("jobs.executions", "jobs_get_execution", (result, args) => Equal(Data(result), args, "instanceId")),
+        new("jobs.executions", "jobs_run_recurring_now", (result, args) => Equal(Data(result), args, "instanceId")),
         new("jobs.executions", "jobs_query_executions", (result, args) =>
             Rows(Property(Data(result), "items")).Any(row => Equal(row, args, "instanceId"))),
         new("discovery.replicas", "discovery_read", (result, args) =>

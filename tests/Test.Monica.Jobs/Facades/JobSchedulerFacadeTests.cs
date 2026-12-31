@@ -1,3 +1,5 @@
+using System.Reflection;
+using Monica.Core.Skills.Annotations;
 using Monica.Testing.Authorization;
 using Monica.Core.Authorization;
 using NSubstitute;
@@ -23,6 +25,20 @@ namespace Test.Monica.JobScheduler.Facades;
 public sealed class JobSchedulerFacadeTests
 {
     private static readonly DateTimeOffset NOW = new(2026, 8, 20, 12, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData(nameof(JobSchedulerFacade.GetExecutionAsync))]
+    [InlineData(nameof(JobSchedulerFacade.QueryExecutionsAsync))]
+    [InlineData(nameof(JobSchedulerFacade.TriggerAsync))]
+    [InlineData(nameof(JobSchedulerFacade.RunRecurringNowAsync))]
+    public void ExecutionTool_DescribesTheActualStateAndOriginCodes(string method)
+    {
+        var description = typeof(JobSchedulerFacade).GetMethod(method)!.GetCustomAttribute<SkillToolAttribute>()!.Description;
+        foreach (var state in Enum.GetValues<JobExecutionState>())
+            Assert.Contains($"{(int)state}={state}", description);
+        foreach (var origin in Enum.GetValues<JobExecutionOrigin>())
+            Assert.Contains($"{(int)origin}={origin}", description);
+    }
 
     [Fact]
     public async Task TriggerAsync_ShouldAdmitPresentDefinitionAndCaptureTemplate()

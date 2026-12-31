@@ -10,6 +10,7 @@ namespace Monica.AI.Services.Support;
 internal sealed class ChatRunContext(ChatSession session, ChatTurn? turn, ChatSessionSettings settings, long configurationRevision)
 {
     internal ChatToolMenu Menu { get; } = new();
+    internal ChatTurnAccess Access { get; } = new(session);
     internal ChatSession Session { get; } = session;
     internal ChatTurn? Turn { get; } = turn;
     internal ChatSessionSettings Settings { get; } = settings;

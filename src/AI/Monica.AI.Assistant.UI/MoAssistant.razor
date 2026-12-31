@@ -1,4 +1,4 @@
-@implements IDisposable
+@implements IAsyncDisposable
 @inject IStringLocalizer<AssistantResource> L
 @inject ChatSessionWorkspace Workspace
 @inject ChatConversationRunner Runner
@@ -9,136 +9,92 @@
 @inject Microsoft.Extensions.Options.IOptions<ModuleAIAssistantOption> Options
 @inject Monica.Core.Authorization.IPermissionAuthorizer Permissions
 
+@inject ChatSurfaceState State
+@inject UICompanionHost Host
+
 @if (_enabled && !InWorkbench)
 {
-    <aside class="ma" data-wide="@_wide.ToString().ToLowerInvariant()" aria-label="@L["Assistant:Title"]" @onkeydown="KeyDown">
+    @if (Host.HasDock)
+    {
+        @* The outgoing toolbar can still own its section while the focus layout mounts. *@
+        <SectionContent SectionId="@UICompanionHost.LauncherSection" ChildContent="@Launcher" />
+        <SectionContent SectionId="@UICompanionHost.CompactLauncherSection" ChildContent="@Launcher" />
         @if (_expanded)
         {
-            <section class="ma-panel">
-                <header>
-                    @Mark
-                    <strong>@L["Assistant:Title"]</strong>
-                    <button type="button" title="@L["Assistant:New"]" aria-label="@L["Assistant:New"]" disabled="@Busy" @onclick="NewAsync">＋</button>
-                    <button type="button" title="@L["Assistant:Resize"]" aria-label="@L["Assistant:Resize"]" @onclick="() => _wide = !_wide">↔</button>
-                    <button type="button" title="@L["Assistant:Hide"]" aria-label="@L["Assistant:Hide"]" @onclick="Collapse">−</button>
-                </header>
-                @if (Bridge.Current is { } context)
-                {
-                    <div class="ma-context">
-                        <span>@L[Bridge.Pinned is null ? "Assistant:Current" : "Assistant:Pinned"]</span>
-                        <strong title="@context.Title">@context.Title</strong>
-                        <button type="button" @onclick="TogglePin">@L[Bridge.Pinned is null ? "Assistant:Pin" : "Assistant:Unpin"]</button>
-                        <button type="button" title="@L["Assistant:Remove"]" aria-label="@L["Assistant:Remove"]" @onclick="IgnorePage">×</button>
-                    </div>
-                }
-                else if (!Bridge.FollowPage)
-                {
-                    <button class="ma-follow" type="button" @onclick="() => Bridge.FollowPage = true">@L["Assistant:Follow"]</button>
-                }
-                <div class="ma-log" role="log" aria-label="@L["Assistant:Conversation"]" tabindex="0">
-                    <div>
-                        @if (_loading)
-                        {
-                            <p role="status">@L["Assistant:Loading"]</p>
-                        }
-                        else if (Session is not { Turns.Count: > 0 })
-                        {
-                            <div class="ma-welcome">
-                                <h2>@L["Assistant:Welcome"]</h2>
-                                <p>@L["Assistant:Hint"]</p>
-                                @if (Bridge.Current is not null)
-                                {
-                                    <button type="button" @onclick='() => Prefill("Assistant:Explain")'>@L["Assistant:Explain"] <span>↗</span></button>
-                                }
-                                <button type="button" @onclick='() => Prefill("Assistant:Find")'>@L["Assistant:Find"] <span>↗</span></button>
-                            </div>
-                        }
-                        @if (Session is { } session)
-                        {
-                            @foreach (var turn in session.Turns)
-                            {
-                                <article @key="turn.Id">
-                                    <div class="ma-question">@turn.UserMessage.Content</div>
-                                    @if (turn.AssistantMessage is { Content.Length: > 0 } reply)
-                                    {
-                                        <div class="ma-answer"><MoMarkdown Value="@reply.Content" /></div>
-                                    }
-                                    <AssistantLinks Session="@session" Turn="@turn" />
-                                    @foreach (var error in turn.ErrorMessages)
-                                    {
-                                        <p class="ma-error" role="alert">@error.Content</p>
-                                    }
-                                </article>
-                            }
-                        }
-                        @if (Runner.PendingApproval is { } approval)
-                        {
-                            <section class="ma-confirm" @key="approval.ApprovalId">
-                                <strong>@L["Assistant:Approval"]</strong>
-                                <p>@approval.ToolName</p>
-                                @if (approval.SkillScript is { } script)
-                                {
-                                    <p>@L["Assistant:ScriptApproval", script.SkillName ?? "—", script.ScriptName ?? "—"]</p>
-                                }
-                                <pre>@approval.Arguments</pre>
-                                <button type="button" class="ma-primary" @onclick="() => Runner.Decide(approval, true)">@L["Assistant:Approve"]</button>
-                                <button type="button" @onclick="() => Runner.Decide(approval, false)">@L["Assistant:Reject"]</button>
-                            </section>
-                        }
-                        else if (Runner.IsRunning)
-                        {
-                            <div class="ma-progress" role="status"><i></i>@Progress</div>
-                        }
-                        @if (Error is { Length: > 0 } errorText)
-                        {
-                            <p class="ma-error" role="alert">@errorText</p>
-                        }
-                    </div>
-                </div>
-                <form @onsubmit="SendAsync" @onsubmit:preventDefault>
-                    <textarea @ref="_input" rows="2" @bind="_draft" @bind:event="oninput" aria-label="@L["Assistant:Prompt"]"
-                              disabled="@_loading" placeholder="@L["Assistant:Prompt"]"></textarea>
-                    <div class="ma-actions">
-                        @if (_hasWorkbench && Session is not null)
-                        {
-                            <button type="button" disabled="@(Runner.IsRunning && Destinations.Surface == Monica.UI.Hosting.UISurface.Product)" @onclick="FullChat">@L["Assistant:Full"] ↗</button>
-                        }
-                        @if (Session is { Turns.Count: > 0 })
-                        {
-                            <button type="button" @onclick="CopyAsync">@L[_copied ? "Assistant:Copied" : "Assistant:Copy"]</button>
-                        }
-                        @if (Runner.IsRunning)
-                        {
-                            <button type="button" class="ma-primary" @onclick="Runner.CancelAsync">@L["Assistant:Stop"]</button>
-                        }
-                        else
-                        {
-                            <button class="ma-primary" type="submit" disabled="@(Busy || string.IsNullOrWhiteSpace(_draft))">@L["Assistant:Send"] ↑</button>
-                        }
-                    </div>
-                </form>
-            </section>
+            <SectionContent SectionId="@UICompanionHost.PanelSection">
+                @Panel
+            </SectionContent>
         }
-        else
-        {
-            <div class="ma-pill">
-                <button type="button" title="@L["Assistant:Title"]" aria-label="@L["Assistant:Title"]" @onclick="OpenAsync">
-                    @Mark
-                    @if (Runner.IsRunning)
-                    {
-                        <span>@(Runner.PendingApproval is null ? Progress : L["Assistant:Approval"].Value)</span>
-                    }
-                </button>
-                @if (Runner.IsRunning)
-                {
-                    <button type="button" @onclick="Runner.CancelAsync">@L["Assistant:Stop"]</button>
-                }
-            </div>
-        }
-    </aside>
+    }
+    else
+    {
+        <aside class="ma-floating" data-wide="@_wide.ToString().ToLowerInvariant()" aria-label="@L["Assistant:Title"]">
+            @if (_expanded) { @Panel }
+            else { @Launcher }
+        </aside>
+    }
 }
 
 @code {
+    private RenderFragment Launcher => @<button type="button" class="ma-launcher" @ref="_launcher" data-mo-companion
+        aria-label="@LaunchLabel" aria-expanded="@(_expanded ? "true" : "false")"
+        data-state="@(Runner.PendingApproval is not null ? "approval" : Runner.IsRunning ? "working" : "idle")"
+        aria-keyshortcuts="Alt+Shift+A" disabled="@State.IsUploading" title="@LaunchLabel" @onclick="ToggleAsync">
+        @Mark
+        <span>@(Runner.PendingApproval is not null ? L["Assistant:Pending"].Value : Runner.IsRunning ? L["Assistant:Working"] : L["Assistant:ShortTitle"])</span>
+        @if (Runner.IsRunning) { <i aria-hidden="true"></i> }
+    </button>;
+
+    private RenderFragment Panel => @<section class="ma-panel" aria-label="@L["Assistant:Title"]">
+        <header>
+            @Mark
+            <div class="ma-heading">
+                <strong>@L["Assistant:Title"]</strong>
+                @if (Runner.IsRunning)
+                {
+                    <small role="status">@(Runner.PendingApproval is not null ? L["Assistant:Pending"].Value : Progress)</small>
+                }
+            </div>
+            <button type="button" title="@L["Assistant:New"]" aria-label="@L["Assistant:New"]" disabled="@Busy" @onclick="NewAsync"><ChatIcon Icon="@ChatIcons.Add" /></button>
+            @if (Session is { Turns.Count: > 0 })
+            {
+                <button type="button" title="@L["Assistant:Copy"]" aria-label="@L["Assistant:Copy"]" @onclick="CopyAsync"><ChatIcon Icon="@(_copied ? ChatIcons.Check : ChatIcons.Copy)" /></button>
+            }
+            @if (!Host.HasDock)
+            {
+                <button type="button" title="@L["Assistant:Resize"]" aria-label="@L["Assistant:Resize"]" @onclick="() => _wide = !_wide"><ChatIcon Icon="@ChatIcons.Panel" /></button>
+            }
+            @if (_hasWorkbench && Destinations.Surface == UISurface.Product)
+            {
+                <a class="ma-workbench" href="@WorkbenchUrl" target="_blank" rel="noopener"
+                   title="@L["Assistant:OpenSaved"]" aria-label="@L["Assistant:OpenSaved"]"><ChatIcon Icon="@ChatIcons.ArrowUpRight" /></a>
+            }
+            else if (_hasWorkbench)
+            {
+                <button type="button" title="@L["Assistant:Full"]" aria-label="@L["Assistant:Full"]" disabled="@(State.IsUploading || _loading)" @onclick="FullChat"><ChatIcon Icon="@ChatIcons.Expand" /></button>
+            }
+            <button type="button" data-mo-companion-hide title="@L["Assistant:Hide"]" aria-label="@L["Assistant:Hide"]" disabled="@State.IsUploading" @onclick="Collapse"><ChatIcon Icon="@ChatIcons.Close" /></button>
+        </header>
+        @if (_loading)
+        {
+            <p class="ma-status" role="status">@L["Assistant:Loading"]</p>
+        }
+        else
+        {
+            @if (Error is { } error)
+            {
+                <div class="ma-status" role="alert">
+                    @error
+                    @if (!Workspace.IsConflicted && !Workspace.HasLoadFailure)
+                    {
+                        <button type="button" aria-label="@L["Assistant:Close"]" @onclick="Dismiss"><ChatIcon Icon="@ChatIcons.Close" /></button>
+                    }
+                </div>
+            }
+            <ChatSurface FocusRequest="@_focus" Starters="@Starters" />
+        }
+    </section>;
+
     private RenderFragment Mark => @<svg class="ma-mark" width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M3 17V7a2 2 0 0 1 3.6-1.2L12 13l5.4-7.2A2 2 0 0 1 21 7v10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
         <path d="m12 15 1.3 2.7L16 19l-2.7 1.3L12 23l-1.3-2.7L8 19l2.7-1.3z" fill="currentColor" />

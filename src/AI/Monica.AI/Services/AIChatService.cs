@@ -33,7 +33,7 @@ internal sealed class AIChatService(
         var provider = providerId is null ? providerFactory.GetDefaultProviderInfo() : providerFactory.GetProviderInfo(providerId);
         if (provider is null) throw new InvalidOperationException("No configured chat provider is available.");
         var session = new ChatSession(new ChatSessionSettings(provider.ProviderId, modelName, systemPrompt, reasoningLevel),
-            title ?? "New Chat", runtimeContext ?? AIChatRuntimeContext.Empty);
+            title ?? "New Chat", runtimeContext ?? AIChatRuntimeContext.Empty, options.Value.MaximumChatAccess);
         RefreshContextUsage(session);
         return Task.FromResult(session);
     }
@@ -52,7 +52,7 @@ internal sealed class AIChatService(
         string? expectedSessionId = null)
     {
         ChatSessionSnapshotValidator.Validate(snapshot, expectedSessionId);
-        var session = new ChatSession(snapshot, runtimeContext ?? AIChatRuntimeContext.Empty);
+        var session = new ChatSession(snapshot, runtimeContext ?? AIChatRuntimeContext.Empty, options.Value.MaximumChatAccess);
         RefreshContextUsage(session);
         return session;
     }
@@ -72,17 +72,18 @@ internal sealed class AIChatService(
     internal IAsyncEnumerable<ChatStreamEvent> SendMessageStreamingAsync(ChatSession session, string message, CancellationToken ct = default)
         => SendMessageStreamingAsync(session, ChatUserInput.FromText(message), ct);
 
-    internal IAsyncEnumerable<ChatStreamEvent> SendMessageStreamingAsync(ChatSession session, ChatUserInput input, CancellationToken ct = default)
-        => RunAsync(session, input, null, ct);
+    internal IAsyncEnumerable<ChatStreamEvent> SendMessageStreamingAsync(ChatSession session, ChatUserInput input, CancellationToken ct = default,
+        Action? onAccepted = null) => RunAsync(session, input, null, ct, onAccepted);
 
     internal IAsyncEnumerable<ChatStreamEvent> ContinueApprovalsStreamingAsync(ChatSession session,
         IReadOnlyCollection<ChatApprovalDecision> decisions, CancellationToken ct = default) => RunAsync(session, null, decisions, ct);
 
     private async IAsyncEnumerable<ChatStreamEvent> RunAsync(ChatSession session, ChatUserInput? input,
-        IReadOnlyCollection<ChatApprovalDecision>? decisions, [EnumeratorCancellation] CancellationToken ct)
+        IReadOnlyCollection<ChatApprovalDecision>? decisions, [EnumeratorCancellation] CancellationToken ct, Action? onAccepted = null)
     {
         using var operation = session.BeginOperation();
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct, session.LifetimeCancellation, session.OperationCancellation);
+        lifetime.Token.ThrowIfCancellationRequested();
         if (input is not null) ValidateInput(input);
         if (input is not null && session.ActiveTurn is not null)
             throw new InvalidOperationException("Resolve the pending tool approval before starting another turn.");
@@ -103,6 +104,8 @@ internal sealed class AIChatService(
             {
                 if (input is not null)
                 {
+                    // The user turn now owns its input, even if provider initialization fails.
+                    onAccepted?.Invoke();
                     (sdkInput, channel) = await PrepareTurnAsync(session, turn, input, lifetime.Token);
                 }
                 else
@@ -186,7 +189,7 @@ internal sealed class AIChatService(
             var runtime = await agentFactory.CreateAsync(new RecordingChatClient(client, run), new AIChatAgentCreateContext
             {
                 Instructions = settings.SystemPrompt, CapabilityState = capabilityState,
-                RuntimeContext = session.RuntimeContext, Menu = run.Menu
+                RuntimeContext = session.RuntimeContext, Menu = run.Menu, Access = run.Access
             }, ct);
             try
             {

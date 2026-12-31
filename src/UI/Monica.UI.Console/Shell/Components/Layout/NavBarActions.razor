@@ -1,3 +1,5 @@
+@using Microsoft.AspNetCore.Components.Sections
+@using Monica.UI.Hosting
 @using Monica.UI.Authorization
 @inject IStringLocalizer<PermissionResource> PermissionsText
 @using Monica.UI.Primitives
@@ -37,7 +39,7 @@
         <CultureSelector />
     }
 
-
+    <SectionOutlet SectionId="@UICompanionHost.LauncherSection" />
     <span class="user-divider" aria-hidden="true"></span>
     <mo-shell-menu @attributes="Menu.Root" class="mo-menu user-menu-host">
         <button @attributes="Menu.Trigger" type="button" class="user-button" aria-label="@UserLabel">

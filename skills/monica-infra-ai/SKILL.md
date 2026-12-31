@@ -13,6 +13,7 @@ Choose conversational runs, file access and agent tool exposure separately.
 | Embed Assistant in Product or Console, provide page context, link evidence and review actions | [Embedded Assistant](references/assistant.md) |
 | Expose full chat and administration pages or configure their authorization | [AI workbench](references/ai-workbench.md) |
 | Search documents and read selected lines from approved folders | [Read-only file access](references/runtime-skills.md#register-class-skills-file-skills-and-read-only-roots) |
+| Control read-only and full access, require approval, or delegate a tool for one conversation | [Chat tool access](references/tool-publication.md#control-chat-tool-access) |
 | Make class or file skills available inside an agent | [Runtime skills](references/runtime-skills.md) |
 | Publish Command, Query and Resource operations, framework tools or class skills, inspect a manifest or compare releases | [Tool publication](references/tool-publication.md) |
 | Host MCP servers or connect external HTTP MCP clients | [MCP](references/mcp.md) |

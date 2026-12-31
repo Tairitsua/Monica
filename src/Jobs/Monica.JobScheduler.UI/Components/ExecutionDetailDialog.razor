@@ -70,6 +70,12 @@
                         </div>
                     }
                     <div class="execution-detail__destinations">
+                        @if (_companion is { Available: true })
+                        {
+                            <button type="button" class="mo-button" data-variant="outlined" @onclick="InvestigateAsync">
+                                <MoIcon Icon="@MoIcons.Sparkle" />@L["ExecutionDetail:Actions:Investigate"]
+                            </button>
+                        }
                         @if (!execution.IsTerminal || _retainCancellationOpener)
                         {
                             <SchedulerAction Permission="@JobSchedulerPermissions.Cancel" Resource="@execution.Resource()">

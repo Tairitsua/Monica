@@ -8,6 +8,7 @@ using Monica.AI.Skills.AgentCapabilities.Abstractions;
 using Monica.AI.Skills.AgentCapabilities.Services;
 using Monica.AI.Abstractions;
 using Monica.AI.Chat.Abstractions;
+using Monica.AI.Chat.Models;
 using Monica.AI.Chat.Facades;
 using Monica.AI.Chat.Providers;
 using Monica.AI.Storage.Providers;
@@ -346,6 +347,13 @@ public class ModuleAIOption : ModuleOptions<ModuleAI>
     /// edits always validate strictly regardless of this mode.
     /// </summary>
     public AIConfigurationValidationMode ConfigurationValidationMode { get; set; } = AIConfigurationValidationMode.Disable;
+
+    /// <summary>
+    /// Highest chat access the user can select. Default allows an explicit Full Access selection for
+    /// delegable tools. Default as a ceiling disables both delegation and Full Access. ReadOnly enforces reads.
+    /// New and restored sessions start in Default unless the host requires ReadOnly.
+    /// </summary>
+    public ChatAccessMode MaximumChatAccess { get; set; } = ChatAccessMode.FullAccess;
 
     /// <summary>Maximum unencoded size of one chat attachment. Defaults to 20 MiB.</summary>
     public long MaxChatAttachmentBytes { get; set; } = 20 * 1024 * 1024;

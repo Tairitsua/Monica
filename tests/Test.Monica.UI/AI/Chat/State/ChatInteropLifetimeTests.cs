@@ -1,3 +1,4 @@
+using Monica.AI.Assistant.UI.Conversation;
 using Xunit;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;

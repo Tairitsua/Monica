@@ -2,13 +2,13 @@
 @using Monica.JobScheduler.UI.Localization
 @using Monica.UI.Hosting
 
-<MoPageContext Value='@UIPageContext.For("jobs.executions", L["Executions:PageTitle"], new
+<MoPageContext TrySelect="TrySelectExecution" Value='@UIPageContext.For("jobs.executions", L["Executions:PageTitle"], new
     { owner = InitialOwner, job = InitialJob, states = InitialStates?.Split(","), from = InitialFrom, to = InitialTo, search = InitialSearch })' />
 <MoPageModule Asset="@ExecutionBuckets.Script" />
 <PageTitle>@L["Executions:PageTitle"]</PageTitle>
 <SchedulerWorkspace Title="@L["Workspace:Pages:Executions:Title"]"
                     RuntimeOwnersChanged="@(owners => _runtimeOwners = owners)">
-    <ExecutionLedgerContent RuntimeOwners="@_runtimeOwners"
+    <ExecutionLedgerContent @ref="_ledger" RuntimeOwners="@_runtimeOwners"
                             InitialStates="@InitialStates" InitialInstanceId="@InitialInstanceId" InitialOwner="@InitialOwner" InitialJob="@InitialJob" InitialFrom="@InitialFrom" InitialTo="@InitialTo" InitialSearch="@InitialSearch" InitialRange="@InitialRange" InitialTime="@InitialTime"
                             FirstDay="@FirstDay" LastDay="@LastDay" Sort="@Sort" Direction="@Direction" Page="@Page" Size="@Size" />
 </SchedulerWorkspace>

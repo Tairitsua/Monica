@@ -2,7 +2,7 @@
 
 `monica.AddAIUI()` adds full chat and administration pages to the Console document with skill, MCP and localization services. Add `monica.AddUIShell()` only when the host needs shared navigation. Complete a Web host with `app.UseMonica()` and `app.MapMonica()`, and configure at least one provider via [chat and providers](chat-and-providers.md).
 
-For an application-wide launcher, register [Embedded Assistant](assistant.md) separately. Both views share conversation history, execution and pending decisions in the same interactive document.
+For an application-wide launcher, register [Embedded Assistant](assistant.md) separately. `AddAIUI()` alone adds no launcher. See [Continue a conversation](assistant.md#continue-a-conversation) for draft, page and approval behavior.
 
 ## Routes and authorization
 
@@ -37,8 +37,8 @@ Model discovery also preserves selections across filters. Updating the model lis
 
 The system record inspector compares prompts that the user can already view. When the comparison exceeds the text or work limit, the inspector reports the prompt change without inline detail and still compares the tool schemas.
 
-- Chat replies and execution text display raw HTML as text. Catalog previews and chunk views allow HTML for host-authored Markdown. Register only trusted sources in the catalog.
+- Chat replies and progress messages display raw HTML as text. Application routes in Markdown appear as labels. Use registered destinations for local navigation. External HTTP(S) links open in a new tab. Catalog previews and chunk views allow HTML for host-authored Markdown. Register only trusted sources in the catalog.
 - `AIConfigurationFacade.TestProviderAsync` lists metadata. Confirm a live `TestModelAsync` inference probe only when its usage charges are acceptable.
-- The picker and clipboard share upload limits and validation. Drafts stay with the loaded conversation until the circuit ends. Match models in chat or at `/ai/models` with `AI.Chat`. Estimates exclude staged attachments.
-- **External script approval:** when a file skill requires authorization at runtime, the transcript shows its script and arguments. Approve or reject there, or open the review for source details. Closing the review leaves the request pending. Use Stop to cancel the whole turn.
+- The picker and clipboard share upload limits and validation. Match models in chat or at `/ai/models` with `AI.Chat`. Estimates exclude staged attachments.
+- **Tool approval** shows the tool, redacted arguments and optional skill and script names. Use the same [conversation access controls](assistant.md#choose-access-for-a-conversation) on the card and in the detailed review. The execution details record how an approval was obtained. Closing the review leaves the request pending. Use Stop to cancel the whole turn.
 - If the history catalog fails to load, reload it explicitly. The UI blocks automatic writes until the read succeeds.

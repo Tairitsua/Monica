@@ -12,24 +12,29 @@
     "Follow": "使用当前页面",
     "Conversation": "对话",
     "Loading": "正在加载对话…",
-    "Welcome": "想了解什么？",
-    "Hint": "可以询问当前选中的记录、排查问题，或者让我带你找到某个页面。",
     "Explain": "这个页面有哪些功能？",
     "Find": "我可以从这里打开哪些页面？",
-    "Approval": "请确认这项操作",
-    "ScriptApproval": "技能「{0}」请求运行外部脚本「{1}」。",
-    "Approve": "确认执行",
-    "Reject": "拒绝",
-    "Prompt": "向 Monica 提问…",
-    "Full": "完整对话",
+    "Full": "展开到完整对话",
     "Copy": "复制排查摘要",
-    "Copied": "已复制",
-    "Stop": "停止",
-    "Send": "发送",
     "Thinking": "正在处理…",
     "Conflict": "请重新加载对话后再继续。",
     "CopyError": "无法复制排查摘要。",
-    "Evidence": "证据 · 第 {0} 步 · {1}"
+    "Evidence": "证据 · 第 {0} 步 · {1}",
+    "UploadInterrupted": "上传已中断。已上传的文件仍在草稿中，请重新选择其余文件。",
+    "Close": "关闭",
+    "ShortTitle": "助手",
+    "Pending": "待确认",
+    "KeepDraft": "已有草稿，如何处理新问题？",
+    "Keep": "保留原稿",
+    "Append": "追加",
+    "Replace": "替换文字",
+    "ModelUnavailable": "当前模型不可用，请新建对话或检查模型配置。",
+    "Working": "排查中",
+    "Origin": "回到来源",
+    "Switch": "切换到当前页",
+    "Link": "打开页面",
+    "Citation": "执行证据",
+    "OpenSaved": "在新标签页打开已保存的对话，草稿留在此页"
   },
   "Outcome": {
     "Navigated": "已打开页面",
@@ -40,5 +45,149 @@
     "Cancelled": "已取消跳转",
     "CrossDocument": "请在本轮回答结束后打开",
     "Unconfirmed": "尚未确认定位结果"
+  },
+  "Activity": {
+    "All": "显示全部",
+    "Calls": "{0} 次工具调用",
+    "Current": "本轮执行记录",
+    "Elapsed": "用时 {0}",
+    "Expand": "展开或收起本轮过程",
+    "Failed": "{0} 次失败",
+    "Find": "搜索工具或调用 ID",
+    "Fold": "收起中间进度",
+    "List": "查看本轮全部调用",
+    "Minutes": "{0} 分 {1} 秒",
+    "More": "展开中间 {0} 段进度",
+    "Next": "下一页",
+    "NoHits": "没有匹配的调用",
+    "OneCall": "1 次工具调用",
+    "OneRequest": "1 项工具请求",
+    "Parallel": "并行检查了 {0} 项",
+    "Pending": "{0} 项待审批",
+    "Previous": "上一页",
+    "Repeat": "{0} · 第 {1}–{2} 次",
+    "Requests": "{0} 项工具请求",
+    "Seconds": "{0:0.##} 秒",
+    "Usage": "用量"
+  },
+  "Administration": {
+    "Mcp": "MCP"
+  },
+  "Chat": {
+    "Actions": {
+      "Copy": "复制",
+      "Edit": "编辑",
+      "Retry": "重试"
+    },
+    "Approval": {
+      "Approve": "允许本次",
+      "Arguments": "参数",
+      "PendingDescription": "技能「{0}」请求运行外部子进程脚本 {1}。请核验参数后再决定是否放行。",
+      "PendingTitle": "等待操作员审批外部脚本",
+      "Reject": "拒绝",
+      "Review": "审查并决定",
+      "ToolDescription": "请核对操作目标和参数。",
+      "ToolTitle": "操作等待确认",
+      "Remember": "本会话始终允许此工具",
+      "Scope": "本次成功后，后续轮次可用不同参数调用 {0}，可在访问模式中撤销。"
+    },
+    "CapabilityPicker": {
+      "NoMatches": "未找到匹配的 Skill 或 MCP"
+    },
+    "Clipboard": {
+      "Copied": "已复制到剪贴板",
+      "CopyFailed": "复制失败"
+    },
+    "Error": {
+      "Title": "生成失败"
+    },
+    "Input": {
+      "Placeholder": "向 Monica 提问… 输入 / 或 $ 引用能力",
+      "Send": "发送消息",
+      "Stop": "停止生成",
+      "Plain": "向 Monica 提问…"
+    },
+    "Validation": {
+      "MessageRequired": "消息不能为空"
+    }
+  },
+  "Common": {
+    "Actions": {
+      "Cancel": "取消"
+    }
+  },
+  "Error": {
+    "Generic": "错误"
+  },
+  "Workbench": {
+    "Attach": "添加附件",
+    "Bytes": "字节",
+    "Cache": "缓存",
+    "CacheHelp": "缓存输入 token 数占输入 token 总数的比例。破折号表示提供方未报告。",
+    "Compaction": "上下文压缩",
+    "CompactionSummary": "上下文已压缩：约 {0:N0} → {1:N0} tokens",
+    "ComposerHint": "Enter 发送 · Shift+Enter 换行 · / 或 $ 引用能力",
+    "DocumentDelivery": "文本文档将在发送前提取文字。无法提取文字的文档需要模型明确支持原生文档输入。",
+    "DocumentUnsupported": "此文档无法提取文字，且当前模型尚未确认支持原生文档输入。",
+    "EditAndResend": "编辑并重发",
+    "FirstToken": "首 token 用时",
+    "FirstTokenShort": "TTFT",
+    "ImageUnsupported": "当前模型尚未确认支持图片。请选择兼容的模型或移除图片。",
+    "InputTokens": "输入 tokens",
+    "Metrics": "运行指标",
+    "ModelRequest": "模型请求",
+    "OutputTokens": "输出 tokens",
+    "PreviewImage": "预览图片 {0}",
+    "ReasoningTokens": "推理 tokens",
+    "RemoveAttachment": "移除 {0}",
+    "SpeedHelp": "提供方输出 token 数除以实际生成时间，不包含工具执行和首 token 等待。",
+    "Status": {
+      "AwaitingApproval": "等待批准",
+      "Cancelled": "已取消",
+      "Completed": "已完成",
+      "Failed": "失败",
+      "Interrupted": "已中断",
+      "Running": "运行中"
+    },
+    "TokensPerSecond": "tok/s",
+    "Tool": "工具",
+    "Waiting": "等待中",
+    "WelcomeDescription": "可以直接提问，也可以选一个建议问题，编辑后再发送。",
+    "WelcomeTitle": "有什么可以帮你？",
+    "Working": "正在处理请求",
+    "EnterHint": "Enter 发送 · Shift+Enter 换行"
+  },
+  "Workspace": {
+    "CachePrefixTag": "缓存重算",
+    "ComposerCapabilities": "引用能力",
+    "ComposerInspect": "查看引用",
+    "ComposerRemove": "移除引用",
+    "ComposerSkillTag": "技能",
+    "MetricInput": "in",
+    "MetricOutput": "out",
+    "MetricReasoning": "推理",
+    "ModelEvidence": "模型元数据",
+    "Send": "发送",
+    "SystemUpdate": "系统更新"
+  },
+  "Access": {
+    "Title": "会话访问模式",
+    "Current": "访问模式，当前为{0}",
+    "ReadOnly": "只读",
+    "Default": "默认",
+    "Full": "完全访问",
+    "ReadOnlyHint": "只使用已确认的读取工具和证据链接，暂停本会话的许可。",
+    "DefaultHint": "遵循应用的审批规则和你为本会话授予的许可。",
+    "FullHint": "本会话中可委托的操作将免确认执行。仍受原有权限和强制审批限制，刷新后恢复默认。",
+    "Limited": "应用已限制可选模式。",
+    "Grants": "本会话已允许",
+    "Revoke": "撤销",
+    "RevokeNamed": "撤销 {0}",
+    "Clear": "全部清除",
+    "Lifetime": "许可在刷新后失效。完全访问模式下仍按应用允许的范围自动执行。",
+    "Once": "本次允许",
+    "Granted": "本次授权并记住",
+    "Session": "会话许可",
+    "Source": "批准来源"
   }
 }

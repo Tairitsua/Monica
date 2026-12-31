@@ -8,6 +8,7 @@
 @implements IAsyncDisposable
 @inject IStringLocalizer<AIResource> L
 @inject IJSRuntime JSRuntime
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @inject IBrowserStorage BrowserStorage
 @if (!RendererInfo.IsInteractive)
 {
@@ -56,33 +57,25 @@
     }
     else
     {
-        <ChatMessageList @key="State.CurrentSessionId" Session="@State.CurrentSession" EnableMarkdown="@State.EnableMarkdown"
-                         EnableAutoScroll="@State.EnableAutoScroll" IsSending="@State.IsSending" CanSend="@(ReadySelection && !State.IsInputBlocked)" Starters="@ConversationStarters" OnStarter="UseStarterAsync"
-                         OnEditMessage="@State.EditMessageAsync" OnRetryMessage="@State.RetryMessageAsync" OnInspect="@OnInspect" OnInspectSystem="@OnInspectSystem" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel">
-            <PendingApproval>
-                @if (State.PendingApproval is { } pending)
-                {
-                    <ChatApprovalCard @key="pending.ApprovalId" Request="@pending"
-                                      Decision="@(approved => State.DecideApproval(pending, approved))"
-                                      Review="@(() => State.ReviewApprovalAsync(pending))" />
-                }
-            </PendingApproval>
-        </ChatMessageList>
+        <ChatSurface Starters="@ConversationStarters" Disabled="@State.IsInputBlocked" TimeoutMs="@State.TimeoutMs"
+                     EnableMarkdown="@State.EnableMarkdown" EnableAutoScroll="@State.EnableAutoScroll" FormatTime="@(time => UiTime.FormatTime(time))"
+                     OnInspect="@OnInspect" OnInspectSystem="@OnInspectSystem" OnInspectReference="@OnInspectReference"
+                     OnInspectModel="@OnInspectModel" OnReview="@State.ReviewApprovalAsync">
+            <Accessories Context="draftText">
+                <ChatContextIndicator Usage="@State.CurrentSession?.ContextUsage" AutomaticCompaction="@(State.CurrentSession?.Settings.AutomaticCompaction ?? true)"
+                                      AutomaticCompactionChanged="@State.SetAutomaticCompactionAsync" Disabled="@(State.IsHistoryBusy || State.IsInputBlocked || State.CurrentSession is null)"
+                                      OnCompact="@State.CompactAsync" CompactionThreshold="@(State.CurrentSession?.Settings.CompactionThreshold ?? .8)"
+                                      RetainedTurns="@(State.CurrentSession?.Settings.RetainedTurns ?? 4)" OutputBudget="@State.CurrentSession?.Settings.MaxOutputTokens"
+                                      CompactionPreferencesChanged="@State.SetCompactionPreferencesAsync" />
+                <ChatModelSelector DraftText="@draftText" Attachments="@State.Attachments" Usage="@State.CurrentSession?.ContextUsage"
+                                   OutputBudget="@State.CurrentSession?.Settings.MaxOutputTokens" ContextOverride="@State.CurrentSession?.Settings.ContextWindow"
+                                   Providers="@State.Providers" ProviderId="@State.CurrentProviderId" ModelName="@State.CurrentModelName"
+                                   CurrentModel="@State.CurrentModel" ReasoningLevel="@State.CurrentSession?.Settings.ReasoningLevel"
+                                   AllowProviderSelection="@State.ShowProviderSelector" Disabled="@(State.IsHistoryBusy || State.IsInputBlocked)"
+                                   OnModelChanged="@State.SelectModelAsync" ReasoningLevelChanged="@State.ChangeReasoningAsync" />
+            </Accessories>
+        </ChatSurface>
     }
-    <div class="chat-composer-host" hidden="@ShowTrajectory">
-    <ChatInputArea @ref="_composer" Draft="@State.Draft" ContextOverride="@State.CurrentSession?.Settings.ContextWindow" CanSend="@ReadySelection" Disabled="@State.IsInputBlocked" IsSending="@State.IsSending" IsUploading="@State.IsUploading"
-                   ModelName="@State.CurrentModelName"
-                   Providers="@State.Providers" ProviderId="@State.CurrentProviderId" ShowProviderInfo="@State.ShowProviderSelector"
-                   CurrentModel="@State.CurrentModel" ReasoningLevel="@State.CurrentSession?.Settings.ReasoningLevel"
-                   ReasoningLevelChanged="@State.ChangeReasoningAsync"
-                   ContextUsage="@State.CurrentSession?.ContextUsage" AutomaticCompaction="@(State.CurrentSession?.Settings.AutomaticCompaction ?? true)"
-                   AutomaticCompactionChanged="@State.SetAutomaticCompactionAsync" OnCompact="@State.CompactAsync"
-                   CompactionThreshold="@(State.CurrentSession?.Settings.CompactionThreshold ?? .8)" RetainedTurns="@(State.CurrentSession?.Settings.RetainedTurns ?? 4)"
-                   OutputBudget="@State.CurrentSession?.Settings.MaxOutputTokens" CompactionPreferencesChanged="@State.SetCompactionPreferencesAsync"
-                   SessionId="@State.CurrentSessionId" Attachments="@State.Attachments" OnUpload="@State.UploadAttachmentsAsync" OnRemoveAttachment="@State.RemoveAttachmentAsync"
-                   CapabilityCandidates="@State.CapabilityCandidates"
-                   OnInspectReference="OnInspectReference" OnSend="@State.SendMessageAsync" OnCancel="@State.CancelAsync" OnModelChanged="@State.SelectModelAsync" />
-    </div>
 </div>
 @code {
     [Parameter, EditorRequired] public required ChatPageState State { get; set; }
@@ -105,7 +98,6 @@
     private bool HasReadyModel => State.Providers.Count > 0;
     private bool ReadySelection => State.CurrentModel is not null;
     private ElementReference _root;
-    private ChatInputArea? _composer;
 
     private IReadOnlyList<string> ConversationStarters =>
     [
@@ -120,7 +112,6 @@
         return capability is null ? L[fallback].Value : L[key, "[$" + tokenKind + ":" + capability.Name + "]"].Value;
     }
 
-    private Task UseStarterAsync(string text) => _composer?.UseStarterAsync(text) ?? Task.CompletedTask;
 
     private RenderFragment ReadingGuide(string side) => @<div class="reading-resize-handle @(side)-handle"
         data-reading-resize="@side" role="separator" tabindex="0" aria-orientation="vertical"

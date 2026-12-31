@@ -1,3 +1,4 @@
+using Monica.AI.Assistant.UI.Conversation;
 using Monica.AI.Chat.Services;
 using Microsoft.AspNetCore.Components;
 using Monica.AI.Chat.Models;
@@ -38,6 +39,8 @@ public partial class ProviderManagePage
     private string? _matchError;
     private readonly CancellationTokenSource _lifetime = new();
     private ChatModelMatch _match;
+    [Inject] private ChatSurfaceState Surface { get; set; } = null!;
+    private ConversationDraft? _matchedDraft;
     private ChatSession? _conversation;
 
     private ProviderAdministrationState State = null!;
@@ -92,20 +95,24 @@ public partial class ProviderManagePage
         try
         {
             await Chats.InitializeAsync(_lifetime.Token);
-            _conversation = Chats.CurrentSession;
-            if (_conversation is { } session)
-                _match = ChatModelMatch.Create(session.ContextUsage, session.Settings.MaxOutputTokens, session.Settings.ContextWindow,
-                    Monica.AI.UI.Chat.Models.ChatComposerDraft.For(Chats.CurrentSession)?.Text ?? string.Empty, Monica.AI.UI.Chat.Models.ChatComposerDraft.For(Chats.CurrentSession)?.Attachments ?? []);
+            CaptureMatch();
             _matching = true;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         finally { _switching = false; }
     }
 
+    private void CaptureMatch()
+    {
+        _conversation = Chats.CurrentSession;
+        _matchedDraft = Surface.ExistingDraft;
+        _match = ChatModelMatch.Create(_conversation?.ContextUsage, _conversation?.Settings.MaxOutputTokens,
+            _conversation?.Settings.ContextWindow, _matchedDraft?.Text ?? string.Empty, _matchedDraft?.Attachments ?? []);
+    }
+
     private async Task ApplyModelAsync(AIProviderSettings provider, AIModelConfiguration model)
     {
-        if (!_matching || _switching || _conversation is null || Chats.CurrentSession != _conversation ||
-            !IsReady(provider) || _match.Issue(model) is not null || IsInvalid(model)) return;
+        if (!_matching || _switching || !IsReady(provider) || _match.Issue(model) is not null || IsInvalid(model)) return;
         _switching = true;
         _matchError = null;
         try
@@ -113,7 +120,15 @@ public partial class ProviderManagePage
             if (!await PageAccess.IsAuthorizedAsync<ChatPage>(_lifetime.Token)) return;
             await using var chat = ChatFactory.Create();
             await chat.InitializeAsync();
-            if (_lifetime.IsCancellationRequested || chat.CurrentSession != _conversation) return;
+            if (_lifetime.IsCancellationRequested) return;
+            // The dock may have changed the selection or its model requirements while the table was open.
+            var displayed = (_conversation, _match);
+            CaptureMatch();
+            if (displayed != (_conversation, _match))
+            {
+                _matchError = L["Match:Changed"];
+                return;
+            }
             await chat.SelectModelAsync((provider.Configuration.ProviderId, model.ModelName));
             if (_lifetime.IsCancellationRequested) return;
             if (chat.CurrentSession != _conversation || !Same(chat.CurrentModelName, model.ModelName) ||

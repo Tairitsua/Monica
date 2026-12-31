@@ -1,0 +1,41 @@
+@inject IStringLocalizer<AssistantResource> L
+
+<div class="approval-controls">
+    @if (Request.Grant is { } grant)
+    {
+        <p id="@_scopeId">@L["Chat:Approval:Scope", grant.Name]</p>
+    }
+    <div class="approval-actions">
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                @onclick="@(() => Decision.InvokeAsync(ChatApprovalChoice.AllowOnce))">
+            <ChatIcon Icon="@ChatIcons.Check" />@L["Chat:Approval:Approve"]
+        </button>
+        <button type="button" class="mo-button approval-reject" data-tone="error" data-variant="text" data-size="small"
+                data-ai-reject @onclick="@(() => Decision.InvokeAsync(ChatApprovalChoice.Reject))">
+            <ChatIcon Icon="@ChatIcons.Close" />@L["Chat:Approval:Reject"]
+        </button>
+        @if (Review.HasDelegate)
+        {
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                    @onclick="Review">@L["Chat:Approval:Review"]</button>
+        }
+        @if (Request.Grant is not null)
+        {
+            <button type="button" class="mo-button approval-remember" data-variant="outlined" data-size="small"
+                    aria-describedby="@_scopeId" @onclick="@(() => Decision.InvokeAsync(ChatApprovalChoice.AllowForSession))">
+                @L["Chat:Approval:Remember"]
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    private readonly string _scopeId = $"scope-{Guid.NewGuid():N}";
+
+    /// <summary>Only an eligible, server-issued grant enables the session choice.</summary>
+    [Parameter, EditorRequired] public required ChatApprovalRequestEvent Request { get; set; }
+    /// <summary>Submits a choice for this request to its existing owner.</summary>
+    [Parameter, EditorRequired] public EventCallback<ChatApprovalChoice> Decision { get; set; }
+    /// <summary>Optionally opens a larger argument inspector without deciding.</summary>
+    [Parameter] public EventCallback Review { get; set; }
+}

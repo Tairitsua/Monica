@@ -994,12 +994,14 @@
     "CopyFailed": "无法复制诊断信息。",
     "Actions": {
       "ViewCatalog": "打开作业详情",
-      "CopySnapshot": "复制快照"
+      "CopySnapshot": "复制快照",
+      "Investigate": "让助手排查"
     },
     "RefreshFailed": "仍显示最近一次成功检查的快照，刷新失败：{0}",
     "EvidenceScope": "领取、重试失败和租约恢复各自保留独立记录。",
     "CapturedPolicyNotice": "这些设置在准入时捕获，后续定义或策略修改不会改变此执行。",
-    "Diagnostics": "诊断工具"
+    "Diagnostics": "诊断工具",
+    "InvestigatePrompt": "请只核对执行 {0} 和同一作业最近几次的状态，引用本次执行证据，简要说明是否需要处理。"
   },
   "ExecutionHistoryKinds": {
     "StateTransition": "状态变更",

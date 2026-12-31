@@ -63,14 +63,14 @@
     </div>
 </header>
 
-<aside class="mo-sidebar" aria-label="@L["NavBar:Navigation"]" data-collapsed="@Shell.SidebarCollapsed.ToString().ToLowerInvariant()">
+<aside class="mo-sidebar" aria-label="@L["NavBar:Navigation"]" data-collapsed="@Shell.EffectiveSidebarCollapsed.ToString().ToLowerInvariant()">
     <div class="category-rail">
         <div class="rail-brand"><NavBarBrand HomeHref="@_homeHref" IconOnly="true" /></div>
         <nav class="rail-categories" @ref="_categoryRailRef" aria-label="@L["NavBar:Navigation"]" @onkeydown="HandleContextDrawerKeyDown">
             @foreach (var category in AllCategories)
             {
                 <div @key="category.Id" class="rail-category @(IsSelectedCategory(category) ? "selected" : null)" data-navigation-category-id="@category.Id.Value">
-                    @if (Shell.SidebarCollapsed)
+                    @if (Shell.EffectiveSidebarCollapsed)
                     {
                         <button type="button" class="mo-icon-button" @ref="_contextNavigationTriggers[category.Id]"
                                 @onclick="@(() => OpenContextNavigation(category))"

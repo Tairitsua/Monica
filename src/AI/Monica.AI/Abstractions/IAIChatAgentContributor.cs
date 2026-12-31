@@ -2,6 +2,7 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Monica.AI.Skills.AgentCapabilities.Models;
 using Monica.AI.Services.Support;
+using Monica.AI.Chat.Models;
 
 namespace Monica.AI.Abstractions;
 
@@ -33,12 +34,14 @@ public sealed class AIChatAgentContributionContext
 
     internal AIChatAgentContributionContext(
         AIChatAgentBuilder builder,
-        AgentCapabilityState capabilityState, AIChatRuntimeContext? runtimeContext = null, ChatToolMenu? menu = null)
+        AgentCapabilityState capabilityState, AIChatRuntimeContext? runtimeContext = null, ChatToolMenu? menu = null,
+        ChatTurnAccess? access = null)
     {
         _builder = builder;
         CapabilityState = capabilityState;
         RuntimeContext = runtimeContext ?? AIChatRuntimeContext.Empty;
         Menu = menu;
+        Access = access ?? new();
     }
 
     /// <summary>
@@ -50,6 +53,13 @@ public sealed class AIChatAgentContributionContext
     public AIChatRuntimeContext RuntimeContext { get; }
 
     internal ChatToolMenu? Menu { get; }
+    internal ChatTurnAccess Access { get; }
+
+    /// <summary>Immutable access selection captured for this turn, including approval continuations.</summary>
+    public ChatAccessMode AccessMode => Access.Mode;
+
+    internal void AddSkillsProvider(AgentSkillsProvider provider, Func<FunctionCallContent, bool> canAutoApproveScript)
+        => _builder.AddSkillsProvider(provider, canAutoApproveScript);
 
     /// <summary>
     /// Adds a context provider and transfers its lifetime to the composed agent runtime.
@@ -57,9 +67,15 @@ public sealed class AIChatAgentContributionContext
     public void AddContextProvider(AIContextProvider provider) => _builder.AddContextProvider(provider);
 
     /// <summary>
-    /// Adds tools that are available for the lifetime of the composed agent.
+    /// Adds unclassified tools to ordinary turns. These tools are unavailable in read-only mode.
     /// </summary>
-    public void AddTools(IEnumerable<AITool> tools) => _builder.AddTools(tools);
+    public void AddTools(IEnumerable<AITool> tools)
+    {
+        if (AccessMode != ChatAccessMode.ReadOnly) _builder.AddTools(tools);
+    }
+
+    /// <summary>Contributes functions known by the host to have no write or execution effects.</summary>
+    public void AddReadOnlyTools(IEnumerable<AITool> tools) => _builder.AddTools(tools);
 
     /// <summary>
     /// Appends additional system instructions separated from existing instructions by a blank line.

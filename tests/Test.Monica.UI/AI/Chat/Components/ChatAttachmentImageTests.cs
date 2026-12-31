@@ -1,3 +1,4 @@
+using Monica.AI.Assistant.UI.Conversation;
 using Monica.Testing.Authorization;
 using Xunit;
 using AwesomeAssertions;
@@ -8,8 +9,7 @@ using Microsoft.JSInterop;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.Chat.Facades;
 using Monica.AI.Chat.Models;
-using Monica.AI.UI.Localization;
-using Monica.AI.UI.Chat.Components;
+using Monica.AI.Assistant.UI.Localization;
 using Monica.Testing.Localization;
 
 namespace Test.Monica.AI.UI.Chat.Components;
@@ -22,13 +22,10 @@ public sealed class ChatAttachmentImageTests : BunitContext
     public ChatAttachmentImageTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        var module = JSInterop.SetupModule("./_content/Monica.AI.UI/Chat/Components/ChatAttachmentImage.razor.js");
+        var module = JSInterop.SetupModule("./_content/Monica.AI.Assistant.UI/Conversation/ChatAttachmentImage.razor.js");
         var thumbnail = module.SetupModule("observeThumbnail", _ => true);
         thumbnail.Setup<string?>("createSource", _ => true).SetResult("blob:thumbnail");
-        Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
-        Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
-        Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
-        Services.AddSingleton<IStringLocalizer<AIResource>, EchoStringLocalizer<AIResource>>();
+        Services.AddSingleton<IStringLocalizer<AssistantResource>, EchoStringLocalizer<AssistantResource>>();
         Services.AddSingleton(new ChatAttachmentFacade(TestPermissions.AllowAll(), _store, new PartitionResolver()));
     }
 

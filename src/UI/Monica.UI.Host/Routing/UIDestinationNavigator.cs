@@ -23,13 +23,13 @@ public sealed class UIDestinationNavigator(
     private Type? _page;
     private UISurface _surface;
     private UIPageContext? _pageContext;
-    private readonly Dictionary<object, (UIPageContext Context, bool Detail)> _contexts = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<object, (UIPageContext Context, NavigationOutcome? Outcome, Func<JsonElement, bool>? TrySelect)> _contexts = new(ReferenceEqualityComparer.Instance);
     private PageAccessStatus? _status;
     private bool _listening;
     private string? _uri;
 
     /// <summary>Latest selection, or the page itself when no component contributes context.</summary>
-    public UIPageContext? Current => _contexts.Values.LastOrDefault(value => value.Detail).Context
+    public UIPageContext? Current => _contexts.Values.LastOrDefault(value => value.Outcome.HasValue).Context
         ?? _contexts.Values.LastOrDefault().Context ?? _pageContext;
     /// <summary>Surface of the current interactive document.</summary>
     public UISurface Surface => _surface;
@@ -82,11 +82,27 @@ public sealed class UIDestinationNavigator(
         if (!uri.StartsWith(navigation.BaseUri, StringComparison.Ordinal)) throw new InvalidOperationException("Invalid local destination.");
         ct.ThrowIfCancellationRequested();
         _pending?.Completion.TrySetResult(NavigationOutcome.Cancelled);
-        var request = _pending = new Request(target, uri, target.SelectionKey(parameters));
+        var key = target.SelectionKey(parameters);
+        var cross = CrossesDocument(target);
+        var samePage = !cross && _page == target.Page && _uri == navigation.Uri && _status == PageAccessStatus.Allowed;
+        var request = _pending = new Request(target, samePage ? navigation.Uri : uri, key);
         try
         {
-            var cross = CrossesDocument(target);
-            navigation.NavigateTo(path);
+            if (samePage && key is not null)
+            {
+                var select = _contexts.Values.LastOrDefault(view => view.Context.Destination == id && view.TrySelect is not null).TrySelect;
+                if (select?.Invoke(parameters) == true)
+                    return await request.Completion.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+            }
+            if (samePage && uri == navigation.Uri)
+            {
+                if (key is null) return NavigationOutcome.Navigated;
+                var shown = _contexts.Values.LastOrDefault(view => view.Outcome is not null &&
+                    view.Context.Destination == id && target.SelectionKey(view.Context.Parameters) == key);
+                if (shown.Outcome is { } confirmed) return confirmed;
+            }
+            request = _pending = new Request(target, uri, key);
+            navigation.NavigateTo(path, replace: uri == navigation.Uri);
             if (cross) return NavigationOutcome.CrossDocument;
             return await request.Completion.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
         }
@@ -134,16 +150,16 @@ public sealed class UIDestinationNavigator(
         Changed?.Invoke();
     }
 
-    internal void Publish(object owner, UIPageContext context, NavigationOutcome? outcome)
+    internal void Publish(object owner, UIPageContext context, NavigationOutcome? outcome, Func<JsonElement, bool>? trySelect = null)
     {
         if (outcome is { } result && _pending is { SelectionKey: not null } request &&
             request.Uri == navigation.Uri && context.Destination == request.Target.Id &&
             request.Target.SelectionKey(context.Parameters) == request.SelectionKey)
             request.Completion.TrySetResult(result);
-        if (_contexts.TryGetValue(owner, out var previous) && previous.Detail == outcome.HasValue &&
+        if (_contexts.TryGetValue(owner, out var previous) && previous.Outcome == outcome && previous.TrySelect == trySelect &&
             previous.Context.Destination == context.Destination && previous.Context.Title == context.Title &&
             JsonElement.DeepEquals(previous.Context.Parameters, context.Parameters)) return;
-        _contexts[owner] = (context, outcome.HasValue);
+        _contexts[owner] = (context, outcome, trySelect);
         Changed?.Invoke();
     }
 

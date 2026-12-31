@@ -8,6 +8,7 @@
     <ProjectReference Include="../../UI/Monica.UI.Host/Monica.UI.Host.csproj" />
     <ProjectReference Include="../../UI/Monica.UI.Content/Monica.UI.Content.csproj" />
     <EmbeddedResource Include="Localization/**/*.json" />
+    <InternalsVisibleTo Include="Monica.AI.UI" />
     <InternalsVisibleTo Include="Test.Monica.UI" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,116 @@
+@inject IStringLocalizer<AssistantResource> L
+
+@if (!Directory && Calls.Count > 0)
+{
+    var first = Calls[0].Step;
+    <div class="call-actions">
+        @if (Calls.Count == 1)
+        {
+            <button type="button" class="step-heading" data-aiw-opener @onclick="() => Inspect.InvokeAsync(first)">
+                <ChatIcon Icon="@ChatIcons.Wrench" Size="14px" /><span>@first.Tool!.Name</span>
+                @if (first.Tool.Approval is { } source) { <small>@ChatExecutionPresentation.Approval(source, L)</small> }
+                @if (first.Status != ChatExecutionStatus.Completed) { @ChatExecutionPresentation.Status(first.Status, L) }
+                <ChatIcon Icon="@ChatIcons.ArrowUpRight" Size="13px" />
+            </button>
+        }
+        else
+        {
+            <button type="button" aria-expanded="@(_open ? "true" : "false")" @onclick="Toggle">
+                <ChatIcon Icon="@ChatIcons.Wrench" Size="14px" /><span>@Label</span>
+                <ChatIcon Icon="@(_open ? ChatIcons.ChevronUp : ChatIcons.ChevronDown)" Size="13px" />
+            </button>
+            @if (Calls.Count > Size && _failures > 0 && _failures < Calls.Count)
+            {
+                <button type="button" class="@(_onlyFailed ? "" : "failed")" @onclick="Filter">
+                    @(_onlyFailed ? L["Activity:All"] : L["Activity:Failed", _failures])
+                </button>
+            }
+        }
+    </div>
+}
+@if (Directory || _open)
+{
+    <div class="call-list">
+        @if (Directory)
+        {
+            <input class="mo-input" type="search" placeholder="@L["Activity:Find"]" aria-label="@L["Activity:Find"]" @bind="_query" @bind:event="oninput" @bind:after="Search" />
+        }
+        @if (Directory && _failures > 0 && _failures < Calls.Count)
+        {
+            <button type="button" class="@(_onlyFailed ? "" : "failed")" @onclick="Filter">
+                @(_onlyFailed ? L["Activity:All"] : L["Activity:Failed", _failures])
+            </button>
+        }
+        @if (_rows.Count > Size)
+        {
+            <div class="pages">
+                <button type="button" aria-label="@L["Activity:Previous"]" disabled="@(_page == 0)" @onclick="() => _page--"><ChatIcon Icon="@ChatIcons.ChevronLeft" Size="14px" /></button>
+                <span aria-live="polite">@(_page + 1) / @((_rows.Count + Size - 1) / Size)</span>
+                <button type="button" aria-label="@L["Activity:Next"]" disabled="@((_page + 1) * Size >= _rows.Count)" @onclick="() => _page++"><ChatIcon Icon="@ChatIcons.ChevronRight" Size="14px" /></button>
+            </div>
+        }
+        @if (_rows.Count == 0) { <p role="status">@L["Activity:NoHits"]</p> }
+        @foreach (var call in _rows.Skip(_page * Size).Take(Size))
+        {
+            var step = call.Step;
+            <button type="button" class="call @(call.Failed ? "failed" : "")" @key="step.Id" data-aiw-opener
+                    title="@step.Tool!.CallId" @onclick="() => Inspect.InvokeAsync(step)">
+                <span class="ordinal">@call.Number</span>
+                <ChatIcon Icon="@(call.Failed ? ChatIcons.Error : step.Status == ChatExecutionStatus.Completed ? ChatIcons.Check : ChatIcons.Clock)" Size="14px" />
+                <span class="action">@step.Tool.Name
+                    @if (step.Tool.Approval is { } source) { <small>@ChatExecutionPresentation.Approval(source, L)</small> }
+                    @if (Directory) { <small>@step.Tool.CallId</small> }
+                </span>
+                @if (step.Status != ChatExecutionStatus.Completed) { <span>@ChatExecutionPresentation.Status(step.Status, L)</span> }
+                @if (step.Duration is { } time) { <time>@ChatExecutionPresentation.Duration(time)</time> }
+                <ChatIcon Icon="@ChatIcons.ChevronRight" Size="12px" />
+            </button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TurnCall> Calls { get; set; } = [];
+    [Parameter] public EventCallback<ChatExecutionStep> Inspect { get; set; }
+    [Parameter] public bool Directory { get; set; }
+    private const int Size = 6;
+    private bool _open, _onlyFailed;
+    private string _query = "";
+    private int _page, _failures;
+    private IReadOnlyList<TurnCall> _rows = [];
+    private string Label => Calls.All(c => c.Step.Tool!.Name == Calls[0].Step.Tool!.Name)
+        ? L["Activity:Repeat", Calls[0].Step.Tool!.Name, Calls[0].Number, Calls[^1].Number]
+        : L[Calls.All(c => c.Step.CompletedAt.HasValue) && Calls.Max(c => c.Step.StartedAt) < Calls.Min(c => c.Step.CompletedAt!.Value)
+            ? "Activity:Parallel" : "Activity:Calls", Calls.Count];
+
+    protected override void OnParametersSet()
+    {
+        _failures = Calls.Count(c => c.Failed);
+        if (_failures == 0) _onlyFailed = false;
+        Apply();
+    }
+
+    private void Toggle()
+    {
+        _open = !_open;
+        _onlyFailed = false;
+        Search();
+    }
+
+    private void Filter()
+    {
+        _open = true;
+        _onlyFailed = !_onlyFailed;
+        Search();
+    }
+
+    private void Search() { _page = 0; Apply(); }
+    private void Apply()
+    {
+        var candidates = _onlyFailed ? Calls.Where(c => c.Failed).ToList() : Calls;
+        _rows = string.IsNullOrWhiteSpace(_query) ? candidates
+            : candidates.Where(c => c.Step.Tool!.Name.Contains(_query, StringComparison.OrdinalIgnoreCase)
+                || c.Step.Tool.CallId.Contains(_query, StringComparison.OrdinalIgnoreCase)).ToList();
+        _page = Math.Min(_page, Math.Max(0, (_rows.Count - 1) / Size));
+    }
+}

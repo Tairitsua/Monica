@@ -64,15 +64,41 @@ monica.AddMcp().Publish("support", SelectSupport);
 monica.AddAISkillSystem().UseTools(SelectSupport);
 ```
 
-`UseTools` adds direct functions to chat. Its selection is independent of the [class and file skill provider](runtime-skills.md), which supplies contextual instructions, resources and scripts. Select a single class with `IncludeSkill<T>()`. Class skills share the endpoint's instructions and expose resources through `resources/list` and `resources/read`. File skills stay in the chat host. [Independent MCP servers](mcp.md) retain their own transport and tool names.
-
-Native chat hides denied permissions and checks availability again at invocation. The default `ChatToolPolicy` allows reads and asks for confirmation for writes and unclassified tools. Configure the policy on `AddAISkillSystem` using `ChatToolDecision.Allow`, `Confirm` or `Deny` from `Monica.AI.Skills.Services`. This policy applies to native chat tools. MCP clients have their own interaction model.
+`UseTools` adds direct functions to chat. Select a class with `IncludeSkill<T>()`. See [skill execution](runtime-skills.md#chat-execution) for script handling. MCP class skills share the endpoint's instructions and expose resources through `resources/list` and `resources/read`. File skills stay in the chat host. [Independent MCP servers](mcp.md) retain their own transport and tool names.
 
 Large catalogs expose `search_tools` and prioritize the domain of the current page. Search activates matching typed functions for subsequent model requests in this turn. The next turn starts with a fresh selection. Search never expands the host publication.
 
 For an existing facade, register its concrete type with DI, put `[SkillSource("jobs")]` on the type and `[SkillTool(Permission = JobSchedulerPermissions.View)]` on each intended method. Use `Monica.Core.Skills.Annotations`. Register the permission in the module and keep the actual authorization check in the method. The annotation describes the existing check for selection and visibility. Only annotated methods participate. Excluding a trait affects declared permissions carrying that trait. It has no effect on unclassified operations.
 
 `Mcp.Invoke` admits the transport. The server filters clearly denied permissions from `tools/list`. A decision that needs a particular resource is deferred to the facade. Each invocation resolves scoped services under the caller identity. Runtime capability switches can disable a published tool, including functions already retained by a client. Changing the host selection requires recomposing the host.
+
+## Control chat tool access
+
+Chat filters disabled capabilities and denied permissions before discovery. The operation or facade authorizes each invocation. [Conversation choices](assistant.md#choose-access-for-a-conversation) never expand publication or caller permissions.
+
+`ModuleAIOption.MaximumChatAccess` defaults to `ChatAccessMode.FullAccess`. Conversations start in `Default`. Set the ceiling to `Default` to disable Full Access and remembered approvals, or to `ReadOnly` to require verified reads throughout. Modes live in `Monica.AI.Chat.Models`.
+
+| Default native policy | Behavior |
+| --- | --- |
+| Read with no risk traits | `Allow` runs without a prompt. |
+| Classified write or execution with no risk traits | `ConfirmUnlessGranted` asks unless the user chose Full Access or remembered this exact tool. |
+| Unknown intent, sensitive, destructive or host-control trait | `Confirm` requires an individual decision even in Full Access. |
+
+Customize `ChatToolPolicy` on `AddAISkillSystem`. Import `Monica.AI.Skills.Services` for `ChatToolDecision` and `Monica.Modules` for `ModuleSkillSystemOption`. Use `Deny` to hide a function from chat. Delegate only operations for which varying arguments are acceptable.
+
+```csharp
+monica.AddAISkillSystem(options =>
+{
+    options.ChatToolPolicy = tool => tool.Name switch
+    {
+        "jobs_run_recurring_now" => ChatToolDecision.Confirm,
+        "jobs_cancel_execution" => ChatToolDecision.Deny,
+        _ => ModuleSkillSystemOption.DefaultChatToolPolicy(tool)
+    };
+}).UseTools(SelectSupport);
+```
+
+Read Only requires `ReadOnly == true` even when the policy returns `Allow`. MCP hints and unknown effects are insufficient. For a custom `IAIChatAgentContributor`, use `AddReadOnlyTools` only for functions whose effects the host verifies. `AddTools` and dynamic context functions remain outside Read Only and keep their own ordinary approval rules. Give every function in a composed agent a distinct name. See [runtime skills](runtime-skills.md#chat-execution) for scripts.
 
 ## Inspect a release
 

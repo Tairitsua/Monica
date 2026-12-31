@@ -199,6 +199,7 @@ else if (_state is { } state)
     private ExecutionDialogSession? _inspectors;
     private SchedulerDialogSession<CancellationRequest>? _confirmations;
     private bool _initialInspectorOpened;
+    private string? _requestedInspector;
     private string? _inspectedInstanceId;
     private bool _routeError;
 
@@ -221,6 +222,7 @@ else if (_state is { } state)
         _route = route;
         _editing = false;
         _initialInspectorOpened = false;
+        _requestedInspector = null;
         _routeError = !TryParseBound(InitialFrom, out var from);
         _routeError |= !TryParseBound(InitialTo, out var to) || to == DateTimeOffset.MinValue || to <= from;
         DateTime? firstDay = null, lastDay = null;
@@ -266,8 +268,23 @@ else if (_state is { } state)
         catch (OperationCanceledException) when (IsRetired) { }
     }
 
+    internal bool TryInspect(string id)
+    {
+        if (IsRetired || _inspectors is null || _inspectedInstanceId is not null || string.IsNullOrWhiteSpace(id)
+            || _state is not { AccessChecked: true, IsAuthorized: true }) return false;
+        _requestedInspector = id;
+        StateHasChanged();
+        return true;
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_requestedInspector is { } requested)
+        {
+            _requestedInspector = null;
+            await InspectIdAsync(requested);
+            return;
+        }
         if (_initialInspectorOpened || IsRetired || _state is not { AccessChecked: true, IsAuthorized: true, IsLoading: false }
             || string.IsNullOrWhiteSpace(InitialInstanceId)) return;
         _initialInspectorOpened = true;

@@ -77,6 +77,7 @@ public sealed class ChatSession : IAsyncDisposable
     private TaskCompletionSource _operationFinished = CompletedOperation();
     private CancellationTokenSource? _operationCancellation;
     private readonly Dictionary<string, ToolApprovalRequestContent> _approvals = new(StringComparer.Ordinal);
+    private readonly HashSet<ChatToolGrant> _grants = [];
     private AIChatAgentRuntime? _runtime;
     private AgentSession? _agentSession;
     private IAIProviderLease? _providerLease;
@@ -84,17 +85,21 @@ public sealed class ChatSession : IAsyncDisposable
     private long _nextSequence;
     private bool _disposed;
 
-    internal ChatSession(ChatSessionSettings settings, string title, AIChatRuntimeContext runtimeContext)
+    internal ChatSession(ChatSessionSettings settings, string title, AIChatRuntimeContext runtimeContext,
+        ChatAccessMode maximumAccess = ChatAccessMode.FullAccess)
     {
         settings.Validate();
         SessionId = Guid.NewGuid().ToString("N");
         Settings = settings;
         Title = title;
         RuntimeContext = runtimeContext;
+        MaximumAccess = maximumAccess;
+        AccessMode = maximumAccess == ChatAccessMode.ReadOnly ? ChatAccessMode.ReadOnly : ChatAccessMode.Default;
         CreatedAt = UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    internal ChatSession(ChatSessionSnapshot snapshot, AIChatRuntimeContext runtimeContext)
+    internal ChatSession(ChatSessionSnapshot snapshot, AIChatRuntimeContext runtimeContext,
+        ChatAccessMode maximumAccess = ChatAccessMode.FullAccess)
     {
         SessionId = snapshot.SessionId;
         Title = snapshot.Title;
@@ -102,6 +107,8 @@ public sealed class ChatSession : IAsyncDisposable
         UpdatedAt = snapshot.UpdatedAt;
         Settings = snapshot.Settings;
         RuntimeContext = runtimeContext;
+        MaximumAccess = maximumAccess;
+        AccessMode = maximumAccess == ChatAccessMode.ReadOnly ? ChatAccessMode.ReadOnly : ChatAccessMode.Default;
         PersistenceRevision = snapshot.Revision;
         ContextMessages = snapshot.ContextMessages;
         ContextUsage = snapshot.ContextUsage;
@@ -118,6 +125,48 @@ public sealed class ChatSession : IAsyncDisposable
 
     /// <summary>Unique conversation identifier.</summary>
     public string SessionId { get; }
+    /// <summary>Access ceiling set by the host. A read-only host also starts in read-only mode.</summary>
+    public ChatAccessMode MaximumAccess { get; }
+    /// <summary>Current user selection. Not part of the settings or history snapshot.</summary>
+    public ChatAccessMode AccessMode { get; private set; }
+    /// <summary>Explicit tool grants for this loaded instance only. A read-only turn ignores them.</summary>
+    public IReadOnlyList<ChatToolGrant> ToolGrants { get { lock (_sync) return _grants.ToArray(); } }
+
+    /// <summary>Changes access for future turns. Throws if the host disallows it or the session is busy.</summary>
+    public void SetAccessMode(ChatAccessMode mode)
+    {
+        lock (_sync)
+        {
+            EnsureAccessEditable();
+            if (!Enum.IsDefined(mode) || mode > MaximumAccess)
+                throw new InvalidOperationException("The host does not allow this access mode.");
+            AccessMode = mode;
+        }
+    }
+
+    /// <summary>Revokes one grant, or all grants when omitted. Stop any active turn before changing access.</summary>
+    public void RevokeToolGrant(ChatToolGrant? grant = null)
+    {
+        lock (_sync)
+        {
+            EnsureAccessEditable();
+            if (grant is null) _grants.Clear();
+            else _grants.Remove(grant);
+        }
+    }
+
+    private void EnsureAccessEditable()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (IsBusy || ActiveTurn is not null)
+            throw new InvalidOperationException("Stop the current turn before changing access.");
+    }
+
+    internal void Remember(ChatToolGrant grant)
+    {
+        lock (_sync) _grants.Add(grant);
+    }
+
     /// <summary>Current display title.</summary>
     public string Title { get; private set; }
     /// <summary>Conversation creation time.</summary>
@@ -340,10 +389,22 @@ public sealed class ChatSession : IAsyncDisposable
         var byId = decisions.ToDictionary(decision => decision.ApprovalId, StringComparer.Ordinal);
         if (byId.Count == 0 || byId.Count != _approvals.Count || !_approvals.Keys.All(byId.ContainsKey))
             throw new InvalidOperationException("Resolve every pending approval in this turn exactly once.");
+        foreach (var (id, request) in _approvals)
+        {
+            var choice = byId[id].Choice;
+            if (choice is ChatApprovalChoice.Reject or ChatApprovalChoice.AllowOnce) continue;
+            if (choice != ChatApprovalChoice.AllowForSession || request.ToolCall is not FunctionCallContent call ||
+                RunContext?.Access.GrantFor(call.Name) is null)
+                throw new InvalidOperationException("This tool requires an individual decision.");
+        }
+
         var responses = _approvals.Select(item =>
         {
             var decision = byId[item.Key];
-            return item.Value.CreateResponse(decision.Approved, decision.Reason);
+            var approved = decision.Choice != ChatApprovalChoice.Reject;
+            if (approved && item.Value.ToolCall is FunctionCallContent call)
+                RunContext?.Access.Approve(call, decision.Choice);
+            return item.Value.CreateResponse(approved, decision.Reason);
         }).ToArray();
         _approvals.Clear();
         return responses;
@@ -365,7 +426,7 @@ public sealed class ChatSession : IAsyncDisposable
     internal void ClearHistory()
     {
         if (IsBusy) throw new InvalidOperationException("Stop generation before clearing the conversation.");
-        _turns.Clear(); _steps.Clear(); _approvals.Clear(); ContextMessages = []; ContextUsage = new(); Touch();
+        _turns.Clear(); _steps.Clear(); _approvals.Clear(); _grants.Clear(); ContextMessages = []; ContextUsage = new(); Touch();
     }
 
     internal void MarkPersisted(long revision) => PersistenceRevision = revision;
@@ -386,6 +447,7 @@ public sealed class ChatSession : IAsyncDisposable
         await pending;
         if (ActiveTurn is { } turn) CompleteTurn(turn, ChatExecutionStatus.Cancelled);
         _approvals.Clear();
+        _grants.Clear();
         await ReleaseRuntimeAsync();
         _lifetime.Dispose();
     }

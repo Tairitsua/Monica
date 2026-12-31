@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Monica.AI.Assistant.UI.Conversation;
 using Monica.AI.Abstractions;
 using Monica.AI.Assistant.UI;
 using Monica.AI.Assistant.UI.Localization;
@@ -43,6 +45,7 @@ public sealed class ModuleAIAssistant : MonicaModule<ModuleAIAssistantOption>, I
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleAIAssistantOption> context)
     {
+        context.Services.TryAddScoped<ChatSurfaceState>();
         context.Services.AddScoped<AssistantContext>();
         context.Services.AddScoped<IChatTurnContextSource>(s => s.GetRequiredService<AssistantContext>());
         context.Services.AddSingleton<IAIChatAgentContributor, AssistantContributor>();

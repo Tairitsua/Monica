@@ -1,21 +1,17 @@
+using Monica.AI.Assistant.UI.Conversation;
 using Monica.AI.Chat.Services;
 using Monica.UI.Hosting;
-using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Monica.AI.Skills.AgentCapabilities.Models;
-using Monica.AI.Chat.Facades;
 using Monica.AI.Chat.Models;
 using Monica.AI.Facades;
 using Monica.AI.Models;
 using Monica.AI.UI.Localization;
-using Monica.AI.UI.Chat.Components;
-using Monica.AI.UI.Chat.Models;
 using Monica.AI.UI.Chat.Support;
 using Monica.AI.UI.Shared.Support;
 using Microsoft.AspNetCore.Components;
 using Monica.Modules;
-using Monica.Core.Results;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Chat.State;
@@ -28,10 +24,8 @@ public sealed partial class ChatPageState(
     ChatFacade chatFacade,
     ChatSessionWorkspace workspace,
     ChatConversationRunner runner,
-    AgentCapabilityFacade capabilityFacade,
-    ChatAttachmentFacade attachmentFacade,
+    ChatSurfaceState surface,
     IOptions<ModuleAIUIOption> options,
-    IOptions<ModuleAIOption> aiOptions,
     MoNotifications notices,
     MoDialogs dialogService,
     IStringLocalizer<AIResource> localizer) : IAsyncDisposable
@@ -39,8 +33,7 @@ public sealed partial class ChatPageState(
     private readonly CancellationTokenSource _lifetime = new();
     private readonly OperationLifetime _operations = new();
     private readonly ModuleAIUIOption _options = options.Value;
-    internal ChatComposerDraft? Draft => ChatComposerDraft.For(CurrentSession);
-    private List<ChatAttachmentReference> _attachments => Draft?.Attachments ?? [];
+    internal int TimeoutMs => _options.RequestTimeoutMs;
     private Task? _initialization;
     private Task? _disposeTask;
     private bool _disposed;
@@ -63,7 +56,7 @@ public sealed partial class ChatPageState(
     /// <summary>Whether a catalog action is currently being persisted.</summary>
     public bool IsHistoryUpdating { get; private set; }
     /// <summary>Whether conversation navigation or organization must wait for the current operation.</summary>
-    public bool IsHistoryBusy => IsHistoryLoading || IsHistoryUpdating || IsSending || IsUploading || IsCommandRunning;
+    public bool IsHistoryBusy => IsHistoryLoading || IsHistoryUpdating || IsSending || surface.Preparing || IsUploading || IsCommandRunning;
     /// <summary>Whether a settings, dialog, or staged-attachment command owns this visit.</summary>
     public bool IsCommandRunning { get; private set; }
     /// <summary>Whether input commands are unavailable independently of generation/upload and their Stop action.</summary>
@@ -75,25 +68,17 @@ public sealed partial class ChatPageState(
     /// <summary>Whether history is still loading.</summary>
     public bool IsHistoryLoading => workspace.IsLoading || _initialization is { IsCompleted: false };
     /// <summary>Current selectable providers.</summary>
-    public IReadOnlyList<AIProviderInfo> Providers { get; private set; } = [];
-    /// <summary>Provider selected before a conversation is created.</summary>
-    public string? DefaultProviderId { get; private set; }
-    /// <summary>Model selected before a conversation is created.</summary>
-    public string? DefaultModelName { get; private set; }
+    public IReadOnlyList<AIProviderInfo> Providers => surface.Providers;
     /// <summary>Effective selected provider.</summary>
-    public string? CurrentProviderId => CurrentSession?.ProviderId ?? DefaultProviderId;
+    public string? CurrentProviderId => surface.ProviderId;
     /// <summary>Effective selected model.</summary>
-    public string? CurrentModelName => CurrentSession?.ModelName ?? DefaultModelName;
-    /// <summary>Display name of the selected provider.</summary>
-    public string CurrentProviderName => CurrentProvider?.DisplayName ?? CurrentProviderId ?? string.Empty;
-    /// <summary>Selectable chat models for the selected provider.</summary>
-    public IReadOnlyList<AIModelInfo> CurrentProviderModels => ChatProviderResolver.GetChatModels(CurrentProvider);
+    public string? CurrentModelName => surface.ModelName;
     /// <summary>Selected model capability metadata; null means unavailable.</summary>
-    public LLMModelInfo? CurrentModel => ChatProviderResolver.ResolveLLMModel(CurrentProviderModels, CurrentModelName);
+    public LLMModelInfo? CurrentModel => surface.Model;
     /// <summary>Whether a request, upload, or compaction is running.</summary>
     public bool IsSending => runner.IsRunning;
     /// <summary>Whether attachment upload is running.</summary>
-    public bool IsUploading { get; private set; }
+    public bool IsUploading => surface.IsUploading;
     /// <summary>Whether local edits conflict with a newer durable conversation revision.</summary>
     public bool HasHistoryConflict => workspace.IsConflicted;
     /// <summary>Whether history must be explicitly reloaded after an unreadable catalog.</summary>
@@ -101,13 +86,12 @@ public sealed partial class ChatPageState(
     /// <summary>Last actionable error for this page visit.</summary>
     public string? ErrorMessage { get => runner.Error; private set => runner.Error = value; }
     /// <summary>Current attachments that have been persisted but not submitted.</summary>
-    public IReadOnlyList<ChatAttachmentReference> Attachments => _attachments;
+    public IReadOnlyList<ChatAttachmentReference> Attachments => surface.Draft.Attachments;
     /// <summary>Skill and MCP reference completion candidates.</summary>
-    public IReadOnlyList<AgentCapabilityReferenceCandidate> CapabilityCandidates { get; private set; } = [];
+    public IReadOnlyList<AgentCapabilityReferenceCandidate> CapabilityCandidates => surface.Candidates;
     internal ChatApprovalRequestEvent? PendingApproval => runner.PendingApproval;
     /// <summary>Step selected for the shared trajectory inspector.</summary>
     public ChatExecutionStep? InspectedStep { get; private set; }
-    private AIProviderInfo? CurrentProvider => ChatProviderResolver.FindProvider(Providers, CurrentProviderId);
 
     /// <summary>Initializes server-owned data without browser interop.</summary>
     public Task InitializeAsync() => _initialization ??= _operations.RunAsync(_ => InitializeCoreAsync());
@@ -137,16 +121,12 @@ public sealed partial class ChatPageState(
     {
         workspace.StateChanged += NotifyStateChanged;
         runner.Changed += NotifyStateChanged;
+        surface.Changed += NotifyStateChanged;
         workspace.WarningRaised += OnWorkspaceWarning;
         _attached = true;
         try
         {
-            await RefreshProvidersAsync();
-            await workspace.InitializeAsync(_lifetime.Token);
-            if (_disposed) return;
-            await LoadCapabilityCandidatesAsync();
-            if (_disposed) return;
-            await EnsureSessionExistsAsync();
+            await surface.InitializeAsync(new(SystemPrompt: _options.DefaultSystemPrompt), followPage: false, _lifetime.Token);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception exception) { SetError(exception.Message); }
@@ -154,12 +134,13 @@ public sealed partial class ChatPageState(
     }
 
     /// <summary>Refreshes selectable provider metadata after operator settings changes.</summary>
-    public async Task RefreshProvidersAsync()
+    public Task RefreshProvidersAsync() => surface.RefreshProvidersAsync();
+
+    internal async Task RefreshCapabilityCandidatesAsync()
     {
-        Providers = ChatProviderResolver.GetChatProviders((await chatFacade.GetProvidersAsync()).Data ?? []);
-        var provider = ChatProviderResolver.GetPreferredChatProvider(Providers, (await chatFacade.GetDefaultProviderAsync()).Data?.ProviderId);
-        DefaultProviderId ??= provider?.ProviderId;
-        DefaultModelName ??= ChatProviderResolver.GetPreferredChatModel(provider, provider?.DefaultModel);
+        if (_disposed) return;
+        await _operations.RunAsync(_ => surface.RefreshCandidatesAsync(_lifetime.Token));
+        NotifyStateChanged();
     }
 
     /// <summary>Opens the execution record in the Trajectory inspector.</summary>
@@ -195,6 +176,7 @@ public sealed partial class ChatPageState(
         {
             workspace.StateChanged -= NotifyStateChanged;
             runner.Changed -= NotifyStateChanged;
+            surface.Changed -= NotifyStateChanged;
             workspace.WarningRaised -= OnWorkspaceWarning;
             _attached = false;
         }

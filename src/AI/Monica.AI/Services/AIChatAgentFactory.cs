@@ -32,13 +32,13 @@ internal sealed class AIChatAgentFactory(
         ct.ThrowIfCancellationRequested();
 
         var builder = new AIChatAgentBuilder(context.Instructions);
-        var contributionContext = new AIChatAgentContributionContext(builder, context.CapabilityState, context.RuntimeContext, context.Menu);
+        var contributionContext = new AIChatAgentContributionContext(builder, context.CapabilityState, context.RuntimeContext, context.Menu, context.Access);
         foreach (var contributor in _contributors)
         {
             await contributor.ContributeAsync(contributionContext, ct);
         }
 
-        var agentOptions = builder.BuildOptions();
+        var agentOptions = builder.BuildOptions(context.Access);
 
         _logger.LogInformation(
             "Creating AI chat agent with {ContributorCount} capability contributors and {DecoratorCount} decorators.",
@@ -60,7 +60,7 @@ internal sealed class AIChatAgentFactory(
 #pragma warning disable AGENTS001
         pipeline.UseToolApproval(new ToolApprovalAgentOptions
         {
-            AutoApprovalRules = builder.GetToolAutoApprovalRules()
+            AutoApprovalRules = builder.GetToolAutoApprovalRules(context.Access)
         });
 #pragma warning restore AGENTS001
 

@@ -117,7 +117,11 @@ public sealed class ChatFacade
 
     /// <summary>Sends ordered text and persisted attachments after verifying current conversation ownership.</summary>
     public IAsyncEnumerable<Result<ChatStreamEvent>> SendMessageStreamingAsync(ChatSession session, ChatUserInput input, CancellationToken ct = default)
-        => ProcessAsync(session, () => _chatService.SendMessageStreamingAsync(session, input, ct), ct);
+        => SendMessageStreamingAsync(session, input, null, ct);
+
+    internal IAsyncEnumerable<Result<ChatStreamEvent>> SendMessageStreamingAsync(ChatSession session, ChatUserInput input,
+        Action? onAccepted, CancellationToken ct)
+        => ProcessAsync(session, () => _chatService.SendMessageStreamingAsync(session, input, ct, onAccepted), ct);
 
     /// <summary>Edits a user turn, discards its following branch, and generates a new response.</summary>
     public IAsyncEnumerable<Result<ChatStreamEvent>> EditMessageAsync(ChatSession session, string messageId, string newContent, CancellationToken ct = default)

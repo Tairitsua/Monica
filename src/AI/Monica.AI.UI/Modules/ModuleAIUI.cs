@@ -4,6 +4,8 @@ using Monica.UI.Hosting;
 using Monica.UI.Shared.Components.Markdown;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.UI.Localization;
+using Monica.AI.Assistant.UI.Conversation;
+using Monica.AI.Assistant.UI.Localization;
 using Monica.AI.UI.Pages;
 using Monica.AI.UI.Chat.State;
 using Monica.AI.UI.Chat.Support;
@@ -47,9 +49,14 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
         module.Require<ModuleSkillSystem>();
         module.Require<ModuleMcp>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
-            static option => option.AddResource<AIResource>());
+            static option =>
+            {
+                option.AddResource<AIResource>();
+                option.AddResource<AssistantResource>();
+            });
         module.Require<ModuleUIHost, ModuleUIHostOption>(static options =>
         {
+            options.AddStyleSheet(UISurface.Console, "_content/Monica.AI.Assistant.UI/Monica.AI.Assistant.UI.bundle.scp.css");
             foreach (var path in MoContentAssets.StyleSheets)
                 options.AddStyleSheet(UISurface.Console, path);
         });
@@ -95,6 +102,7 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
 
     public override void ConfigureServices(ModuleContext<ModuleAIUIOption> context)
     {
+        context.Services.TryAddScoped<ChatSurfaceState>();
         context.Services.AddScoped<Monica.AI.UI.Shared.Support.AIWorkspaceProbeJournal>();
         context.Services.AddScoped<Monica.AI.UI.Shared.Support.AIWorkspacePublications>();
         context.Services.AddScoped<ChatPageStateFactory>();

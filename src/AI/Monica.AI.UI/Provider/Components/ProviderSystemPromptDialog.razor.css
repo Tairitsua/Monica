@@ -1,3 +1,0 @@
-.prompt-dialog-heading p { margin: 6px 0 0; color: color-mix(in srgb, var(--mo-color-text-muted) 75%, var(--mo-color-text)); font-size: .8125rem; line-height: 1.5; overflow-wrap: anywhere; }
-.prompt-form { display: grid; gap: 18px; width: 100%; }
-.prompt-form p.mo-text { font-size: .8125rem; line-height: 1.5; color: color-mix(in srgb, var(--mo-color-text-muted) 75%, var(--mo-color-text)); }

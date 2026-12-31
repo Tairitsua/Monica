@@ -1,0 +1,51 @@
+.mo-companion {
+    position: relative;
+    grid-area: companion;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    margin: 0 8px 8px 0;
+}
+.companion-panel {
+    display: flex;
+    width: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    background: var(--mo-color-surface);
+    border: 1px solid var(--mo-color-divider);
+    border-radius: var(--mo-radius-panel);
+    box-shadow: var(--mo-sheet-shadow, var(--mo-shadow-1));
+}
+.companion-resizer {
+    position: absolute;
+    inset: 0 auto 0 -8px;
+    width: 8px;
+    display: grid;
+    place-items: center;
+    cursor: col-resize;
+    touch-action: none;
+    z-index: 1;
+}
+.companion-resizer::before {
+    content: "";
+    border-radius: 4px;
+    width: 3px;
+    height: 44px;
+    background: color-mix(in srgb, var(--mo-color-text-muted) 25%, transparent);
+}
+.companion-resizer:is(:hover, :focus-visible, [data-dragging])::before { background: var(--mo-color-accent); }
+.mo-companion[data-mode="overlay"] {
+    position: fixed;
+    z-index: var(--mo-z-modal, 1200);
+    margin: 0;
+    inset: 0;
+    background: #111a344f;
+    justify-content: end;
+    grid-area: auto;
+}
+.mo-companion[data-mode="overlay"] .companion-resizer { display: none; }
+.mo-companion[data-mode="overlay"] .companion-panel { width: min(100%, 440px); border-radius: 14px 0 0 14px; box-shadow: var(--mo-shadow-overlay); }
+@media (max-width: 680px) {
+    .mo-companion[data-mode="overlay"] .companion-panel { width: 100%; border: 0; border-radius: 0; padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); }
+}

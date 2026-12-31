@@ -17,7 +17,7 @@
                      IsLoading="@PageState.IsHistoryLoading" OnNewSession="@CreateSessionAsync"
                      Disabled="@(PageState.IsHistoryBusy || PageState.HasHistoryConflict || PageState.HasHistoryLoadFailure)" ArchivedCount="@PageState.ArchivedSessions.Count"
                      OnSelectSession="@SelectSessionAsync" OnPinSession="@PageState.TogglePinAsync"
-                     OnArchiveSession="@PageState.ArchiveSessionAsync" OnOpenArchive="@(() => _archiveOpen = true)"
+                     OnArchiveSession="ArchiveSessionAsync" OnOpenArchive="@(() => _archiveOpen = true)"
                      ShowClose="@_compactHistory" OnClose="CloseSessionDrawer" PendingApprovalSessionId="@(PageState.PendingApproval is not null ? PageState.CurrentSessionId : null)" />
     </div>;
 }
@@ -48,6 +48,14 @@
           <div class="ai-main-surface" @ref="_mainElement">
             <header class="ai-topbar">
                 <div class="topbar-left">
+                    @if (_assistant?.ReturnUrl is { } origin)
+                    {
+                        <button type="button" class="mo-button return-workspace" data-variant="text" data-size="small"
+                                disabled="@PageState.IsUploading" title="@L["Workbench:ReturnWorkspace"]"
+                                aria-label="@L["Workbench:ReturnWorkspace"]" @onclick="() => Navigation.NavigateTo(origin)">
+                            <MoIcon Icon="@MoIcons.ArrowLeft" /><span>@L["Workbench:ReturnWorkspace"]</span>
+                        </button>
+                    }
                     @if (PageState.ShowSessionList)
                     {
                         <button type="button" class="mo-icon-button" data-size="small"
@@ -61,14 +69,14 @@
                     <button type="button" class="mo-button" data-variant="text" data-size="small"
                             @onclick="@(() => UpdateView(false))" aria-pressed="@(!IsTrajectory ? "true" : "false")"><MoIcon Icon="@MoIcons.Messages" />@L["Workbench:Chat"]</button>
                     <button type="button" class="mo-button" data-variant="text" data-size="small"
-                            @onclick="@(() => UpdateView(true))" aria-pressed="@(IsTrajectory ? "true" : "false")"><MoIcon Icon="@MoIcons.History" />@L["Workbench:Trajectory"]</button>
+                            disabled="@PageState.IsUploading" @onclick="@(() => UpdateView(true))" aria-pressed="@(IsTrajectory ? "true" : "false")"><MoIcon Icon="@MoIcons.History" />@L["Workbench:Trajectory"]</button>
                   </div>
                   <div class="settings-trigger">
                     <button type="button" class="mo-icon-button" data-size="small"
                             aria-disabled="@(_settingsPending || PageState.IsInputBlocked ? "true" : null)"
                             @onclick="OpenSettingsAsync" aria-label="@L["Workbench:ConversationSettings"]"
                             title="@L["Workbench:ConversationSettings"]"><MoIcon Icon="@MoIcons.Settings" /></button>
-                    @if (!string.IsNullOrWhiteSpace(PageState.CurrentSession?.Settings.SystemPrompt))
+                    @if (!string.IsNullOrWhiteSpace(PageState.EditableSettings?.SystemPrompt))
                     {
                         <span class="settings-dot" aria-hidden="true"></span>
                     }

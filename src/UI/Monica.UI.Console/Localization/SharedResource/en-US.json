@@ -96,7 +96,8 @@
       "Profile": "Profile",
       "Settings": "Settings",
       "Logout": "Logout"
-    }
+    },
+    "ResizeCompanion": "Resize {0}"
   },
   "NavBar": {
     "More": "More",

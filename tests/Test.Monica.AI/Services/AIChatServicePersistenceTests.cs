@@ -7,6 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.AI.Abstractions;
+using Monica.AI.Skills;
+using Monica.AI.Skills.Services;
 using Monica.AI.Skills.AgentCapabilities.Abstractions;
 using Monica.AI.Skills.AgentCapabilities.Models;
 using Monica.AI.Chat.Abstractions;
@@ -25,8 +27,39 @@ using NSubstitute;
 
 namespace Test.Monica.AI.Services;
 
-public sealed class AIChatServicePersistenceTests
+public sealed partial class AIChatServicePersistenceTests
 {
+    [Fact]
+    public async Task Runner_AttachesEvidenceToTheMatchingCurrentToolAndNeverRewritesAnEarlierTurn()
+    {
+        using var fixture = new RuntimeFixture([AIFunctionFactory.Create(() => new { id = 3 }, "read_order")]);
+        var ct = TestContext.Current.CancellationToken;
+        fixture.Client.Stream = (i, _, _) => i % 2 == 0 ? [Call("read_order", i)] : [new TextContent("record")];
+        var source = Substitute.For<IChatTurnContextSource>();
+        source.CaptureAsync(Arg.Any<ChatSession>(), Arg.Any<AIChatRuntimeContext>(), Arg.Any<CancellationToken>())
+            .Returns(AIChatRuntimeContext.Empty);
+        string? original = null;
+        source.FindEvidenceAsync(Arg.Any<AIChatRuntimeContext>(), Arg.Any<IReadOnlyList<ChatExecutionStep>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                original ??= call.ArgAt<IReadOnlyList<ChatExecutionStep>>(1).Single(step => step.Tool is not null).Id;
+                return ValueTask.FromResult<ChatDestinationLink?>(new("orders", """{"id":3}""", "Order", original));
+            });
+        await using var workspace = fixture.CreateWorkspace();
+        await workspace.InitializeAsync(ct);
+        await using var runner = new ChatConversationRunner(workspace, fixture.CreateFacade(), [source]);
+        await runner.SendAsync("order", new());
+        await runner.SendAsync("different order", new());
+        Assert.Null(runner.Error);
+        var snapshot = await fixture.Service.CreateSnapshotAsync(workspace.CurrentSession!, ct);
+        await using var restored = fixture.Service.RestoreSession(snapshot);
+        var observations = restored.ExecutionSteps.Where(step => step.Tool is not null).ToArray();
+        Assert.Equal(2, observations.Length);
+        Assert.Equal(observations[0].Id, observations[0].Tool!.Link?.SourceStepId);
+        Assert.Null(observations[1].Tool!.Link);
+    }
+
     [Fact]
     public async Task Runner_FirstSendCreatesOneConversation_AndSubsequentViewsKeepItsTitleAndSettings()
     {
@@ -58,6 +91,59 @@ public sealed class AIChatServicePersistenceTests
         session.Turns.Select(turn => turn.UserMessage.Content).Should().Equal(prefix + "🌍 example", "edited");
         session.Title.Should().Be(prefix + "...");
         fixture.Client.Requests.Should().HaveCount(4);
+    }
+
+    [Fact]
+    public async Task Runner_DeniedOrInvalidInput_DoesNotConsumeTheDraft()
+    {
+        using var fixture = new RuntimeFixture();
+        var ct = TestContext.Current.CancellationToken;
+        await using var workspace = fixture.CreateWorkspace();
+        await workspace.InitializeAsync(ct);
+        var allowed = true;
+        var facade = fixture.CreateFacade(() => allowed);
+        await using var runner = new ChatConversationRunner(workspace, facade, []);
+        await runner.SendAsync("first", new());
+        var session = workspace.CurrentSession!;
+        var accepted = 0;
+
+        allowed = false;
+        await runner.SendAsync("keep me", new(), onAccepted: () => accepted++);
+        runner.Error.Should().NotBeNullOrEmpty();
+        allowed = true;
+        var invalid = new ChatUserInput { Parts = [] };
+        var results = new List<Result<ChatStreamEvent>>();
+        await foreach (var result in facade.SendMessageStreamingAsync(session, invalid, () => accepted++, ct))
+            results.Add(result);
+
+        results.Should().ContainSingle().Which.IsFailure().Should().BeTrue();
+        accepted.Should().Be(0);
+        session.Turns.Should().ContainSingle().Which.UserMessage.Content.Should().Be("first");
+        fixture.Client.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Runner_ProviderFailsBeforeFirstToken_AcceptsOnceAfterBeginTurnAndRetainsRetryableHistory()
+    {
+        using var fixture = new RuntimeFixture();
+        await using var workspace = fixture.CreateWorkspace();
+        await workspace.InitializeAsync(TestContext.Current.CancellationToken);
+        await using var runner = new ChatConversationRunner(workspace, fixture.CreateFacade(), []);
+        fixture.Client.StreamStartError = new InvalidOperationException("Provider unavailable");
+        var accepted = new List<string?>();
+
+        await runner.SendAsync("review", new(), onAccepted: () =>
+            accepted.Add(workspace.CurrentSession?.ActiveTurn?.UserMessage.Content));
+
+        accepted.Should().Equal("review");
+        var session = workspace.CurrentSession!;
+        var failed = session.Turns.Should().ContainSingle().Which;
+        failed.Status.Should().Be(ChatExecutionStatus.Failed);
+        fixture.Client.StreamStartError = null;
+        await runner.RetryAsync(failed.AssistantMessage!.Id);
+        session.Turns.Should().ContainSingle().Which.Status.Should().Be(ChatExecutionStatus.Completed);
+        session.Turns.Single().UserMessage.Content.Should().Be("review");
+        accepted.Should().Equal("review");
     }
 
     [Fact]
@@ -111,13 +197,15 @@ public sealed class AIChatServicePersistenceTests
 
         var send = runner.SendAsync("Review both", new());
         var accepted = await first.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
-        runner.Decide(accepted, true);
+        runner.PendingApproval.Should().BeSameAs(accepted);
+        runner.Decide(accepted, ChatApprovalChoice.AllowOnce);
         var remaining = await second.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        runner.PendingApproval.Should().BeSameAs(remaining);
         executed.Should().BeEmpty();
         fixture.Client.Requests.Should().ContainSingle();
-        runner.Decide(accepted, true);
+        runner.Decide(accepted, ChatApprovalChoice.AllowOnce);
         if (cancel) await runner.CancelAsync();
-        else runner.Decide(remaining, false);
+        else runner.Decide(remaining, ChatApprovalChoice.Reject);
         await send.WaitAsync(TimeSpan.FromSeconds(5), ct);
 
         runner.Error.Should().BeNull();
@@ -144,7 +232,7 @@ public sealed class AIChatServicePersistenceTests
         ChatApprovalRequestEvent? pending = null;
         await foreach (var result in facade.SendMessageStreamingAsync(session, "Write", ct))
             if (result.Data is ChatApprovalRequestEvent approval) pending = approval;
-        ChatApprovalDecision[] decisions = [new(pending!.ApprovalId, true)];
+        ChatApprovalDecision[] decisions = [new(pending!.ApprovalId, ChatApprovalChoice.AllowOnce)];
 
         using (session.BeginOperation())
             (await ResumeAsync()).Should().BeFalse();
@@ -817,7 +905,7 @@ public sealed class AIChatServicePersistenceTests
 
     private sealed class RuntimeFixture : IDisposable
     {
-        private readonly ServiceProvider _services = new ServiceCollection().BuildServiceProvider();
+        private readonly ServiceProvider _services = new ServiceCollection().AddSingleton(TestPermissions.AllowAll()).BuildServiceProvider();
         internal ScriptedClient Client { get; } = new();
         internal IChatAttachmentStore Attachments { get; } = Substitute.For<IChatAttachmentStore>();
         internal AIChatService Service { get; }
@@ -829,7 +917,9 @@ public sealed class AIChatServicePersistenceTests
                 ReasoningLevels = [new AIReasoningLevel { Id = "deep", ProviderValue = "high" }] }
         ];
 
-        internal RuntimeFixture(IReadOnlyList<AITool>? tools = null, Func<IChatClient, IChatClient>? decorateClient = null)
+        internal RuntimeFixture(IReadOnlyList<AITool>? tools = null, Func<IChatClient, IChatClient>? decorateClient = null,
+            IReadOnlyList<PublishedTool>? native = null, ModuleSkillSystemOption? policy = null,
+            ChatAccessMode maximum = ChatAccessMode.FullAccess, IAIChatAgentContributor? extra = null)
         {
             var provider = Substitute.For<IAIProvider>();
             provider.Info.Returns(_ => new AIProviderInfo
@@ -845,18 +935,27 @@ public sealed class AIChatServicePersistenceTests
             var capabilityStore = Substitute.For<IAgentCapabilityStateSource>();
             capabilityStore.LoadAsync(Arg.Any<CancellationToken>()).Returns(new AgentCapabilityState());
             var channels = new AgentResponseUpdateChannelContext();
-            var factory = new AIChatAgentFactory(tools is null ? [] : [new Contributor(tools)],
+            var contributors = new List<IAIChatAgentContributor>();
+            if (native is not null)
+            {
+                var publication = new Publication(new("test", native.Select(tool => tool.Entry).ToArray()), native, []);
+                contributors.Add(new AgentToolsContributor([], new AssistantTools(publication,
+                    _services.GetRequiredService<IServiceScopeFactory>(), Options.Create(policy ?? new()))));
+            }
+            if (tools is not null) contributors.Add(new Contributor(tools));
+            if (extra is not null) contributors.Add(extra);
+            var factory = new AIChatAgentFactory(contributors,
                 [new ToolInvocationTrackingAgentDecorator(NullLogger<ToolInvocationTrackingAgentDecorator>.Instance, channels)],
                 NullLoggerFactory.Instance, _services);
-            Service = new AIChatService(providers, Options.Create(new ModuleAIOption()), factory, capabilityStore,
+            Service = new AIChatService(providers, Options.Create(new ModuleAIOption { MaximumChatAccess = maximum }), factory, capabilityStore,
                 new AgentStreamingCoordinator(new AIChatRuntimeContextAccessor(), channels), Attachments);
         }
 
-        internal ChatFacade CreateFacade()
+        internal ChatFacade CreateFacade(Func<bool>? allowed = null)
         {
             var caller = Substitute.For<global::Monica.Core.Identity.ICallerPrincipalResolver>();
             caller.GetPrincipalAsync(Arg.Any<CancellationToken>()).Returns(new System.Security.Claims.ClaimsPrincipal());
-            return new ChatFacade(TestPermissions.AllowAll(), Service, Substitute.For<IAIProviderFactory>(),
+            return new ChatFacade(TestPermissions.Create(_ => allowed?.Invoke() ?? true), Service, Substitute.For<IAIProviderFactory>(),
                 CreateResolver(), caller, new global::Monica.Core.Identity.CallerPrincipalScope());
         }
 

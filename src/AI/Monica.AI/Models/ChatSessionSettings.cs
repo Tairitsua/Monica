@@ -1,3 +1,5 @@
+using Monica.AI.Chat.Models;
+
 namespace Monica.AI.Models;
 
 /// <summary>Initial choices used only when the conversation runner creates a session.</summary>
@@ -9,7 +11,11 @@ public sealed record ChatSessionDefaults(
     string? ProviderId = null,
     string? ModelName = null,
     string? SystemPrompt = null,
-    string? Title = null);
+    string? Title = null)
+{
+    /// <summary>Explicit choice made before first submission. Null uses the host's starting mode.</summary>
+    public ChatAccessMode? AccessMode { get; init; }
+}
 
 /// <summary>Immutable choices applied when the next chat turn begins.</summary>
 /// <param name="ProviderId">Host-wide provider identifier.</param>

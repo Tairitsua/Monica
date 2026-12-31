@@ -24,8 +24,12 @@ internal static class ReferenceAssistant
             {
                 options.ApiKey = configuration["AI:ApiKey"] ?? throw new InvalidOperationException("Specify AI:ApiKey for this development sample.");
                 options.BaseUrl = configuration["AI:BaseUrl"];
-                options.ApiMode = OpenAIProviderApiMode.Chat;
-                options.Models = [new LLMModelInfo { ModelName = model, ContextWindow = 16000 }];
+                options.ApiMode = configuration.GetValue("AI:ApiMode", OpenAIProviderApiMode.Chat);
+                options.Models = [new LLMModelInfo
+                {
+                    ModelName = model, ContextWindow = 16000, SupportsTools = true,
+                    SupportsImage = configuration.GetValue<bool?>("AI:SupportsImage")
+                }];
                 options.DefaultModel = model;
             });
         monica.AddAISkillSystem().UseTools(tools =>

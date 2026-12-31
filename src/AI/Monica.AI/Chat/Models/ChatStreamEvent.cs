@@ -28,7 +28,7 @@ public sealed record ChatToolEvent(
     string? Error) : ChatStreamEvent;
 
 /// <summary>A decision for one pending function call. Supply one decision per request in the batch.</summary>
-public sealed record ChatApprovalDecision(string ApprovalId, bool Approved, string? Reason = null);
+public sealed record ChatApprovalDecision(string ApprovalId, ChatApprovalChoice Choice, string? Reason = null);
 
 /// <summary>Origin of an external skill script. Missing names stay unknown when the call omits them.</summary>
 public sealed record ChatSkillScriptSource(string? SkillName, string? ScriptName);
@@ -44,7 +44,11 @@ public sealed record ChatApprovalRequestEvent(
     string ToolName,
     string CallId,
     string Arguments,
-    ChatSkillScriptSource? SkillScript = null) : ChatStreamEvent;
+    ChatSkillScriptSource? SkillScript = null) : ChatStreamEvent
+{
+    /// <summary>Only a call with an eligible, server-issued identity can be remembered.</summary>
+    public ChatToolGrant? Grant { get; init; }
+}
 
 /// <summary>Signals that the current stream ended successfully or was cancelled normally.</summary>
 public sealed record ChatCompletedEvent(bool WasCancelled, bool AwaitingApproval) : ChatStreamEvent;
