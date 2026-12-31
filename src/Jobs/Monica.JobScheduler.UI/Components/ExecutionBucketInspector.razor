@@ -67,6 +67,12 @@ else
         }
         else
         {
+            <div class="lg-breakdown">
+                @foreach (var state in StatePriority.Where(state => Selected(state) && Bucket.Counts[state] > 0))
+                {
+                    <span class="status" data-state="@state">@L[$"ExecutionStates:{state}"] <b>@Bucket.Counts[state].ToString("N0")</b></span>
+                }
+            </div>
             <button type="button" class="mo-button" data-variant="outlined" disabled="@_loading"
                     @onclick="@(() => ReadAsync(0))">@L["Executions:Trajectory:ReadInterval", _total.ToString("N0")]</button>
         }

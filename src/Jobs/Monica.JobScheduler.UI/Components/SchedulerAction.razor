@@ -3,8 +3,9 @@
 <MoAuthorize Permission="@Permission" Resource="@Resource">
     <Authorized>@ChildContent</Authorized>
     <NotAuthorized>
-        <span role="img" aria-label="@L["Access:ActionDenied"]" title="@L["Access:ActionDenied"]">
+        <span role="img" aria-label="@DeniedDescription" title="@DeniedDescription" class="scheduler-action-denied">
             <MoIcon Icon="@MoIcons.Lock" Size="1rem" />
+            @DeniedLabel
         </span>
     </NotAuthorized>
 </MoAuthorize>
@@ -14,6 +15,11 @@
     [Parameter, EditorRequired] public string Permission { get; set; } = null!;
     /// <summary>Gets the job or owner selected by the current interaction.</summary>
     [Parameter, EditorRequired] public JobAuthorizationResource Resource { get; set; } = null!;
+    /// <summary>Names the unavailable operation when several permission decisions appear together.</summary>
+    [Parameter] public string? DeniedLabel { get; set; }
+
+    private string DeniedDescription => DeniedLabel is null ? L["Access:ActionDenied"] : $"{DeniedLabel} · {L["Access:ActionDenied"]}";
+
     /// <summary>Gets the controls to render only for an allowed decision.</summary>
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
 }

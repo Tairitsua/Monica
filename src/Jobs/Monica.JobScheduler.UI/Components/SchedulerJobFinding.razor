@@ -36,6 +36,6 @@
     private string Tone => Summary.Definition.IsDisabled || !Summary.Definition.IsPresent ? "neutral" : Streak > 0 ? "error" : Summary.ActiveExecutionCount > 0 ? "info" : IsPartial || Recent.Items.Count == 0 ? "neutral" : "success";
     private RenderFragment CountMark(int value, MoVisualRole role) =>
         @<MoValueMark Role="@(value == 0 ? MoVisualRole.Neutral : role)">@value.ToString("N0")</MoValueMark>;
-    private RenderFragment NextMark => @<MoValueMark Role="MoVisualRole.Neutral">@(Summary.NextOccurrenceUtc is { } next ? TimePresentation.FormatScheduleTimestamp(next) : L["JobDetail:Schedule:NoNextOccurrence"].Value)</MoValueMark>;
+    private RenderFragment NextMark => @<MoValueMark Role="MoVisualRole.Neutral">@(Summary.NextOccurrenceUtc is { } next ? TimePresentation.FormatTimestamp(next) : L["JobDetail:Schedule:NoNextOccurrence"].Value)</MoValueMark>;
     private int Value => Streak > 0 ? Streak : Summary.ActiveExecutionCount > 0 ? Summary.ActiveExecutionCount : Recent.TotalCount;
 }

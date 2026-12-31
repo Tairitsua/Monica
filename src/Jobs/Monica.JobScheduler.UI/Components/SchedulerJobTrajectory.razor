@@ -10,7 +10,7 @@
         {
             <div class="job-trajectory__switch" role="group" aria-label="@L["JobDetail:Trajectory:Scale"]">
                 <button type="button" aria-pressed="@(scale.Clock ? "true" : "false")" @onclick="@(() => SetScale(true))">@L["JobDetail:Trajectory:Clock"]</button>
-                <button type="button" aria-pressed="@(scale.Clock ? "false" : "true")" disabled="@(!scale.Comparable)" @onclick="@(() => SetScale(false))">@L["Executions:Columns:Duration"]</button>
+                <button type="button" aria-pressed="@(scale.Clock ? "false" : "true")" disabled="@(!scale.Comparable)" @onclick="@(() => SetScale(false))">@L["Workspace:CompareDuration"]</button>
             </div>
         }
         <a href="@Navigation.GetUriWithQueryParameter("view", "schedule")">
@@ -28,11 +28,20 @@
         var shortList = _records.Length <= LENGTH;
         <div class="job-trajectory__core">
             <aside data-state="@StateName(selected)" aria-live="polite">
-                <span class="job-trajectory__state"><i></i>@L[$"ExecutionStates:{selected.State}"]</span>
-                <code title="@selected.InstanceId">@selected.InstanceId</code>
+                <div class="job-trajectory__identity">
+                    <span class="job-trajectory__state"><i></i>@L[$"ExecutionStates:{selected.State}"]</span>
+                    <code title="@selected.InstanceId" aria-label="@selected.InstanceId">#@JobSchedulerUiPresentation.ShortIdentity(selected.InstanceId, 8)</code>
+                </div>
                 <span>@L[queued ? "JobDetail:Trajectory:QueueAge" : elapsed is null ? "JobDetail:Trajectory:Anchor" : "Executions:Columns:Duration"]</span>
                 <strong title="@(elapsed is null ? TimePresentation.FormatExecutionTimestamp(Anchor(selected)) : TimePresentation.FormatPreciseDuration(elapsed))">
-                    @(elapsed is null ? TimePresentation.FormatClock(Anchor(selected)) : TimePresentation.FormatDuration(elapsed))
+                    @if (elapsed is null) { @TimePresentation.FormatClock(Anchor(selected)) }
+                    else
+                    {
+                        @foreach (var part in TimePresentation.PreciseDurationParts(elapsed))
+                        {
+                            <span>@part.Value<small>@part.Unit</small></span>
+                        }
+                    }
                 </strong>
                 <span>@L[$"ExecutionOrigins:{selected.Origin}"]</span>
                 @if (overlaps > 0)
@@ -50,11 +59,19 @@
             <div class="job-trajectory__lanes">
                 <div class="job-trajectory__row job-trajectory__ruler">
                     <span>@L["JobDetail:Trajectory:Anchor"]</span>
-                    <span>
+                    <span class="job-trajectory__ticks @(window.Clock && window.Peak.TotalSeconds is >= 10 and < 86400 ? "is-clock" : null)">
                         <time>@(window.Clock ? Axis(window.From, window) : "0")</time>
+                        @if (window.Peak.TotalMilliseconds >= 4)
+                        {
+                            @for (var i = 1; i < 4; i++)
+                            {
+                                var offset = window.Peak * (i / 4d);
+                                <time style="@($"left:{i * 25}%")">@(window.Clock ? Axis(window.From + offset, window) : TimePresentation.FormatDuration(offset))</time>
+                            }
+                        }
                         <time>@(window.Clock ? Axis(window.To, window) : TimePresentation.FormatDuration(window.Peak))</time>
                     </span>
-                    <span>@L["Executions:Columns:Duration"]</span>
+                    <span class="job-trajectory__result"><span>@L["Executions:Columns:State"]</span><span>@L["Executions:Columns:Duration"]</span></span>
                 </div>
                 @foreach (var record in window.Rows)
                 {
@@ -75,6 +92,10 @@
                                 }
                                 @if (window.HasCapture)
                                 {
+                                    @if (window.HasCursor)
+                                    {
+                                        <i class="future" style="@Band(window.X(ObservedAtUtc), 100)"></i>
+                                    }
                                     <i class="capture" style="@($"left:{Percent(window.X(ObservedAtUtc))}")"></i>
                                 }
                                 @if (duration is not null && start - point > .5)
@@ -214,9 +235,7 @@
     private static string StateName(JobExecutionSummary record) => record.State.ToString().ToLowerInvariant();
     private string Label(JobExecutionSummary record) => $"{L[$"ExecutionStates:{record.State}"]} · {TimePresentation.FormatExecutionTimestamp(Anchor(record))} · {TimePresentation.FormatPreciseExecutionDuration(record, ObservedAtUtc)} · {record.InstanceId}";
     private string Axis(DateTimeOffset at, JobTrajectoryWindow window) =>
-        window.To - window.From < TimeSpan.FromSeconds(10) ? TimePresentation.FormatExecutionClock(at)
-        : window.To - window.From > TimeSpan.FromDays(1) ? TimePresentation.FormatChartTimestamp(at)
-        : TimePresentation.FormatClock(at);
+        TimePresentation.FormatPlotTime(at, window.To - window.From);
 
     private Task InspectAsync(JobExecutionSummary record)
     {

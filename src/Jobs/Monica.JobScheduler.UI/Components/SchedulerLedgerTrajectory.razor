@@ -63,9 +63,10 @@ else if (_distribution is { } capture)
                 <header class="lg-toolrow">
                     <button type="button" class="lg-reset" aria-pressed="@(Filtered ? "false" : "true")"
                             @onclick="@(() => AllStatesSelected.InvokeAsync())">
-                        @L["Executions:Filters:AnyState"] @capture.StateTotals.Values.Sum().ToString("N0")
+                        @L["Executions:Filters:AnyState"]
+                        @if (Filtered) { <b>@capture.StateTotals.Values.Sum().ToString("N0")</b> }
                     </button>
-                    <span class="lg-instruction">@L["Workspace:IndependentPeaks"]</span>
+                    <span class="lg-instruction">@L["Workspace:ChooseStates"]</span>
                     @if (MatchingCount > 0)
                     {
                         <span class="lg-per">@L["Executions:Trajectory:Step", TimePresentation.FormatDuration(capture.Buckets[0].EndTimeUtc - capture.StartTimeUtc)]</span>
@@ -73,7 +74,7 @@ else if (_distribution is { } capture)
                     @if (_failures.Length > 0)
                     {
                         <div class="lg-jump">
-                            <span>@L["Workspace:RankFailures"]</span>
+                            <span>@L["Workspace:JumpFailures"]</span>
                             @Arrows(_failures.Any(i => i < _selected), _failures.Any(i => i > _selected),
                                 () => Pin(_failures.Last(i => i < _selected)), () => Pin(_failures.First(i => i > _selected)),
                                 L["Executions:Trajectory:PreviousFailure"], L["Executions:Trajectory:NextFailure"])
@@ -91,54 +92,57 @@ else if (_distribution is { } capture)
                 }
                 @if (MatchingCount > 0)
                 {
-                    <div class="lg-plot-grid" style="@($"--lane-sizes:{string.Join(' ', _visible.Select(lane => $"{lane.Height}px"))}")">
-                        <div class="lg-labels" role="group" aria-label="@L["Executions:Filters:States"]">
-                            @foreach (var lane in _visible)
-                            {
-                                @Toggle(lane, true)
-                            }
-                        </div>
-                        <ExecutionBuckets Count="@capture.Buckets.Count" RangeSelected="Zoom" @key="@capture">
-                            <div class="lg-plot">
+                    <ExecutionBuckets Count="@capture.Buckets.Count" RangeSelected="Zoom" @key="@capture">
+                        <div class="lg-plot-grid" style="@($"--lane-sizes:{string.Join(' ', _visible.Select(lane => $"{lane.Height}px"))}")">
+                            <div class="lg-labels" role="group" aria-label="@L["Executions:Filters:States"]">
                                 @foreach (var lane in _visible)
                                 {
-                                    <div class="lg-bars" data-state="@lane.State" aria-hidden="true">
+                                    @Toggle(lane, true)
+                                }
+                            </div>
+                            <div class="lg-plot">
+                                <div class="lg-axis @_tickClass" aria-hidden="true">
+                                    @foreach (var tick in _ticks)
+                                    {
+                                        <span style="@($"--at:{tick.Position}")"><time>@tick.Label</time></span>
+                                    }
+                                </div>
+                                @foreach (var lane in _visible)
+                                {
+                                    <div class="lg-bars @(IsMarker(lane.State) ? "is-marker" : null)" data-state="@lane.State" aria-hidden="true">
                                         @foreach (var bucket in capture.Buckets)
                                         {
                                             var count = bucket.Counts[lane.State];
                                             <span>
                                                 @if (count > 0)
                                                 {
-                                                    <i style="@FormattableString.Invariant($"height:{count * 100d / lane.Peak:0.###}%")"></i>
+                                                    @if (IsMarker(lane.State)) { <i class="sw"></i> }
+                                                    else { <i style="@FormattableString.Invariant($"height:{count * 100d / lane.Peak:0.###}%")"></i> }
                                                 }
                                             </span>
                                         }
                                     </div>
                                 }
-                                <div class="lg-hit" role="group" aria-label="@L["Workspace:TrajectoryTitle"]"
-                                     @onmouseleave="@(() => _preview = null)">
+                                <div class="lg-hit" role="group" aria-label="@L["Workspace:TrajectoryTitle"]">
                                     @for (var i = 0; i < capture.Buckets.Count; i++)
                                     {
                                         var index = i;
                                         <button type="button" data-bucket="@index" data-initial="@(index == _initial ? "true" : null)"
-                                                data-current="@(index == _selected ? "true" : null)"
+                                                data-count="@_totals[index]" data-start="@_edges[index]" data-end="@_edges[index + 1]"
+                                                aria-current="@(index == _selected ? "true" : null)"
                                                 data-failure="@(_failures.Contains(index) ? "true" : null)"
                                                 tabindex="@(index == _selected ? 0 : -1)" aria-label="@_labels[index]"
-                                                @onmouseenter="@(() => _preview = index)" @onclick="@(() => Activate(index))"></button>
+                                                @onclick="@(() => Activate(index))"></button>
                                     }
                                 </div>
                             </div>
-                        </ExecutionBuckets>
-                        <div class="lg-axis">
-                            <time>@Axis(capture.StartTimeUtc)</time>
-                            <time>@Axis(capture.StartTimeUtc + (capture.EndTimeUtc - capture.StartTimeUtc) / 2)</time>
-                            <time>@Axis(capture.EndTimeUtc)</time>
                         </div>
-                    </div>
-                    <div class="lg-reading @(_preview is not null ? "is-preview" : null)" aria-live="polite">
-                        <MoIcon Icon="@MoIcons.Crosshair" Size="14px" />
-                        <span>@_labels[_preview ?? _selected]</span>
-                    </div>
+                        <div class="lg-reading">
+                            <MoIcon Icon="@MoIcons.Crosshair" Size="14px" />
+                            <span aria-live="polite">@_labels[_selected]</span>
+                            <span data-preview="@L["Workspace:DistributionBucket"].Value" aria-hidden="true"></span>
+                        </div>
+                    </ExecutionBuckets>
                 }
             </div>
             @if (MatchingCount > 0)
@@ -162,6 +166,7 @@ else if (_distribution is { } capture)
         </div>
         <div class="lg-notes">
             <span>@L["Workspace:ZoomHint"]</span>
+            @if (!Filtered && MatchingCount > 0) { <span>@L["Workspace:MarkerHint"]</span> }
         </div>
         <details class="lg-btoggle">
             <summary>@L["Workspace:BucketData"]</summary>
@@ -219,7 +224,7 @@ else
             <span>@L[$"ExecutionStates:{lane.State}"]</span>
             <b>@(Unavailable(lane.State) ? "—" : lane.Total.ToString("N0"))</b>
         </span>
-        @if (plot && !Unavailable(lane.State))
+        @if (plot && !IsMarker(lane.State) && !Unavailable(lane.State))
         {
             <small>@L["Workspace:Peak", lane.Peak.ToString("N0")]</small>
         }

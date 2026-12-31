@@ -5,6 +5,7 @@
 <section class="execution-ledger @(HasLoadedSnapshot ? null : "execution-ledger--unavailable")" aria-labelledby="execution-ledger-title">
     <header class="execution-ledger__heading">
         <h2 id="execution-ledger-title">@L["Executions:Title"] @if (HasLoadedSnapshot) { <small>@TotalCount.ToString("N0")</small> }</h2>
+        @FilterContent
         <div class="execution-ledger__ordering">
             <div role="group" aria-label="@L["Executions:Sort:Field"]">
                 @foreach (var field in Enum.GetValues<JobExecutionSortField>())
@@ -20,7 +21,6 @@
             </button>
         </div>
     </header>
-    @if(FilterContent is not null) { <div class="execution-ledger__filters">@FilterContent</div> }
 
     <div class="execution-ledger__data">
         <div class="mo-table-scroll">

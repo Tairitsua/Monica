@@ -85,6 +85,16 @@ internal sealed class SchedulerTimePresentation(
     /// <summary>Formats a compact chart boundary in the host display timezone, without milliseconds.</summary>
     internal string FormatChartTimestamp(DateTimeOffset value) => timeFormatter.Format(value, "MM-dd HH:mm");
 
+    /// <summary>Labels plot instants in the display zone, keeping dates on multi-day axes and fractions on short windows.</summary>
+    internal string FormatPlotTime(DateTimeOffset value, TimeSpan span) => span.TotalSeconds switch
+    {
+        < 1 => timeFormatter.Format(value, "HH:mm:ss.fffffff"),
+        < 10 => FormatExecutionClock(value),
+        >= 86400 => FormatChartTimestamp(value),
+        _ when value.Second == 0 && span.TotalMinutes >= 10 => timeFormatter.Format(value, "HH:mm"),
+        _ => FormatClock(value)
+    };
+
     /// <summary>Preserves the complete date and time in operational lists, including records from today.</summary>
     internal string FormatListTimestamp(DateTimeOffset value, DateTimeOffset observedAtUtc) =>
         timeFormatter.Format(value, "yyyy-MM-dd HH:mm:ss");
@@ -117,6 +127,10 @@ internal sealed class SchedulerTimePresentation(
     /// <summary>Formats the recorded duration of the selected execution at the accepted observation instant.</summary>
     internal string FormatPreciseExecutionDuration(JobExecutionSummary execution, DateTimeOffset observedAtUtc) =>
         FormatPreciseDuration(GetExecutionDuration(execution, observedAtUtc));
+
+    /// <summary>Checks whether a clock-only range can be read without a day boundary.</summary>
+    internal bool SameDisplayDay(DateTimeOffset start, DateTimeOffset end) =>
+        timeFormatter.ToDisplayTime(start).Date == timeFormatter.ToDisplayTime(end).Date;
 
     /// <summary>Formats an interval without repeating its date when both endpoints share a display-calendar day.</summary>
     internal string FormatRange(DateTimeOffset start, DateTimeOffset end) => timeFormatter.FormatRange(start, end);

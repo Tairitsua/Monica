@@ -49,7 +49,17 @@ else if (_state is { } state)
                                        MaximumPageDuration="@state.MaximumPageDuration" SelectedInstanceId="@_inspectedInstanceId"
                                        Request="@_request" RequestChanged="ChangeTable" PageSizeOptions="@state.PageSizeOptions"
                                        IsLoading="@state.IsLoading" ShowCompletedTime="@(InitialTime == "completed")"
-                                       InspectRequested="InspectAsync" RequestCancellation="RequestCancellationAsync" />
+                                       InspectRequested="InspectAsync" RequestCancellation="RequestCancellationAsync">
+                <FilterContent>
+                    @if (state.LoadedQuery?.States is { Count: > 0 } states)
+                    {
+                        <button type="button" class="lg-chip" @onclick="ClearStates" title="@L["Workspace:ClearStateFilter"]">
+                            @string.Join(" · ", states.Select(s => L[$"ExecutionStates:{s}"].Value))
+                            <MoIcon Icon="@MoIcons.Close" Size="13px" />
+                        </button>
+                    }
+                </FilterContent>
+            </ExecutionOperationalTable>
         </SchedulerAccessBoundary>
     </div>
 }
@@ -97,7 +107,7 @@ else if (_state is { } state)
     [Parameter] public string? Size { get; set; }
 
     private static readonly string[] Presets = ["1h", "24h", "7d", "30d", "all"];
-    private string? _route;
+    private string?[] _route = [];
     private ExecutionPageRequest _request;
     private int _defaultSize;
     private bool _editing;
@@ -204,8 +214,10 @@ else if (_state is { } state)
     protected override async Task OnParametersSetAsync()
     {
         if (_state is not { } state || IsRetired) return;
-        var route = Navigation.Uri;
-        if (_route == route) return;
+        // An owner refresh can render with the previous parameters after Navigation.Uri has changed.
+        string?[] route = [InitialStates, InitialInstanceId, InitialOwner, InitialJob, InitialFrom, InitialTo,
+            InitialSearch, InitialRange, InitialTime, FirstDay, LastDay, Sort, Direction, Page, Size];
+        if (_route.AsSpan().SequenceEqual(route)) return;
         _route = route;
         _editing = false;
         _initialInspectorOpened = false;

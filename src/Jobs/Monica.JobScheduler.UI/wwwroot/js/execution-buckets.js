@@ -3,10 +3,18 @@ customElements.define("mo-execution-buckets", class extends HTMLElement {
     constructor() {
         super();
         this.addEventListener("keydown", event => this.move(event));
+        this.addEventListener("pointerover", event => {
+            const cell = event.target.closest("[data-count]");
+            if (cell && !this.row && event.pointerType !== "touch") this.read(cell.getAttribute("aria-label"));
+        });
+        this.addEventListener("pointerout", event => {
+            if (!this.row && event.target.closest("[data-count]")) this.read("");
+        });
         this.addEventListener("pointerdown", event => this.begin(event));
         this.addEventListener("pointermove", event => this.preview(event));
         this.addEventListener("pointerup", event => this.end(event));
         this.addEventListener("pointercancel", () => this.clearDrag());
+        this.addEventListener("lostpointercapture", () => this.clearDrag());
         this.addEventListener("click", event => {
             if (!this.suppressClick || event.detail === 0) return;
             this.suppressClick = false;
@@ -55,7 +63,10 @@ customElements.define("mo-execution-buckets", class extends HTMLElement {
         if (!next?.hasAttribute("data-bucket") || next === cell) return;
         next.focus({ preventScroll: true });
         next.scrollIntoView({ block: "nearest", inline: "nearest" });
-        if (strip && !next.hasAttribute("data-current")) next.click();
+        if (strip) {
+            this.read("");
+            if (!next.hasAttribute("aria-current")) next.click();
+        }
     }
 
     begin(event) {
@@ -73,6 +84,12 @@ customElements.define("mo-execution-buckets", class extends HTMLElement {
         return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
     }
 
+    // Pointer previews are local. Only a pin or a completed range changes the Blazor selection.
+    read(text) {
+        const output = this.querySelector("[data-preview]");
+        if (output) output.textContent = text;
+    }
+
     preview(event) {
         if (!this.row || !event.isPrimary) return;
         const current = this.position(event);
@@ -81,14 +98,26 @@ customElements.define("mo-execution-buckets", class extends HTMLElement {
         const first = bucket(Math.min(this.anchor, current));
         const last = bucket(Math.max(this.anchor, current));
         const active = Math.abs(current - this.anchor) * this.row.clientWidth > 5 && first !== last;
+        if (active && this.selection?.[0] === first && this.selection[1] === last) return;
         this.selection = active ? [first, last] : null;
+        const output = this.querySelector("[data-preview]");
+        if (active && output) {
+            const cells = this.row.children;
+            const interval = cells[first].dataset.start + " → " + cells[last].dataset.end;
+            let total = 0;
+            for (let i = first; i <= last; ++i) total += Number(cells[i].dataset.count);
+            output.textContent = output.dataset.preview.replace("{0}", interval)
+                .replace("{1}", total.toLocaleString(document.documentElement.lang));
+        } else this.read("");
         this.row.style.setProperty("--brush-left", first * 100 / count + "%");
         this.row.style.setProperty("--brush-width", active ? (last - first + 1) * 100 / count + "%" : "0");
     }
 
     clearDrag() {
-        this.row?.style.removeProperty("--brush-left");
-        this.row?.style.removeProperty("--brush-width");
+        if (!this.row) return;
+        this.read("");
+        this.row.style.removeProperty("--brush-left");
+        this.row.style.removeProperty("--brush-width");
         this.selection = this.row = null;
     }
 
