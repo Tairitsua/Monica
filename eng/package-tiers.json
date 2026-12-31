@@ -82,9 +82,9 @@
       "promise": "Deliberately fast-moving capabilities that may change before promotion.",
       "packages": [
         "Monica.AI",
+        "Monica.AI.Assistant.UI",
         "Monica.AI.Mcp",
         "Monica.AI.Skills",
-        "Monica.AI.Assistant.UI",
         "Monica.AI.UI",
         "Monica.DataChannel.Kafka",
         "Monica.DataChannel.UI",
