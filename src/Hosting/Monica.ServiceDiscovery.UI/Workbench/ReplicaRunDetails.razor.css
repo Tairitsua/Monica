@@ -4,3 +4,11 @@
 h3 { margin: 6px 0 0; font-size: 14px; }
 small { font-size: 12px; color: var(--mo-color-text-muted); }
 dl { margin: 0; }
+.rr-run { padding: 16px 18px; display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; min-width: 0; font-size: 13px; }
+.rr-run .rr-detail { gap: 10px; padding: 12px; border: 1px solid var(--mo-color-divider); border-radius: 9px; }
+.rr-detail .rr-item { justify-content: start; }
+.rr-compare { display: inline-flex; align-items: center; gap: 4px; color: var(--mo-color-accent); font-weight: 550; font-size: 12px; padding: 3px; margin-inline-start: auto; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rr-stats { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.rr-ex { color: color-mix(in srgb, var(--mo-color-error) 70%, var(--mo-color-text)); font-weight: 600; }
+summary { cursor: pointer; color: var(--mo-color-text-muted); font-size: 12px; }
+details code { display: block; white-space: normal; margin-block: 6px; }

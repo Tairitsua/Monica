@@ -1,0 +1,216 @@
+@using Monica.Core.ObservableInstance.Models
+@inherits DiscoveryComponent
+
+<div class="rc-board">
+    <div class="rc-legend">
+        @if (_directional)
+        {
+            @Legend("in", "InDone")
+            @Legend("out", "OutDone")
+            @Legend("recv", "ReceiptMark")
+        }
+        @if (_single) { @Legend("in", "ProgressMark") }
+        @Legend("ex", "LastException")
+        @Legend("beat", "ResourceBeat")
+        @Legend("gap", "Gap")
+        @Legend("missing", "Unavailable")
+        <span>← @R("Before")</span>
+    </div>
+    <div class="rc-axis rc-grid" aria-hidden="true">
+        <div class="rc-scale">
+            @for (var i = 0; i <= 4; i++)
+            {
+                <span>@UiTime.FormatTime(From.AddMinutes(i * Span / 4d))</span>
+            }
+        </div>
+    </div>
+    <div class="rc-list" role="listbox" aria-label="@Selected" data-sv-keygrid>
+        @foreach (var lane in _lanes)
+        {
+            var row = lane.Row;
+            var active = lane == _active;
+            var name = lane.Resource is { } sample ? Health(sample) : R(lane.Missing);
+            <button type="button" @key="lane.Id" role="option" data-sv-keyrow data-sv-keymark
+                    class="rc-lane rc-grid role-@lane.Tone @(row.Registration is null ? "is-history" : null)"
+                    aria-selected="@DiscoveryWorkbench.Bool(active)" tabindex="@(active ? 0 : -1)"
+                    @onfocus="() => Select(lane)" @onclick="() => Select(lane)" @onkeydown="key => OpenOnKey(key, lane)">
+                <span class="rc-identity">
+                    <MoIcon Icon="@lane.Icon" Size="16px" />
+                    <span class="rc-id-body">
+                        <span class="rc-line">
+                            <b class="mono">@row.InstanceId</b>
+                            @if (row.RunId is { } id) { <code>@Short(id)</code> }
+                            @if (row.Local) { <DiscoveryBadge Role="info">@T("thisHostTag")</DiscoveryBadge> }
+                            @if (row.Registration?.State.IsLeader == true) { <DiscoveryBadge Role="primary" Diamond>@T("leaderStatuses:Leader")</DiscoveryBadge> }
+                            @if (row.Registration is null) { <span class="rc-past">@R("Past")</span> }
+                        </span>
+                        <small>
+                            @name
+                            @if (lane.Resource is { } state) { <span> · @state.State</span> }
+                            @if (row.Summary is not null && row.Status != "Available") { <span class="rc-caution"> · @R(row.Status)</span> }
+                            @if (row.Summary?.Truncated == true) { <span> · @R("Truncated")</span> }
+                        </small>
+                    </span>
+                </span>
+                <span class="rc-tracks" aria-hidden="true">
+                    @if (lane.Resource is not { } resource)
+                    {
+                        <span class="rc-no-track @(row.Summary is null ? "hatch" : "")">@name</span>
+                    }
+                    else if (lane.Directional)
+                    {
+                        @Direction("In", resource.Inbound, resource.LastExceptionAt, null)
+                        @Direction("Out", resource.Outbound, null, resource.LastHeartbeatAt)
+                    }
+                    else
+                    {
+                        <span class="rc-track">
+                            @Gap(resource.LastProgressAt, resource.LastHeartbeatAt)
+                            @Marker("in", resource.LastProgressAt, "ProgressMark")
+                            @Marker("ex", resource.LastExceptionAt, "LastException")
+                            @Marker("beat", resource.LastHeartbeatAt, "ResourceBeat")
+                            @if (resource.LastProgressAt is null) { <span class="rc-empty">@R("NoProgress")</span> }
+                        </span>
+                    }
+                </span>
+                <span class="rc-meta">
+                    @if (lane.Resource is { } item)
+                    {
+                        @if (lane.Directional)
+                        {
+                            <b>@R("In") @Elapsed(item.Inbound?.LastCompletedAt) · @R("Out") @Elapsed(item.Outbound?.LastCompletedAt)</b>
+                        }
+                        else { <b>@Elapsed(item.LastProgressAt)</b> }
+                        <small>
+                            @if (item.Inbound?.Failed > 0 || item.Outbound?.Failed > 0)
+                            {
+                                <span class="rc-caution">@R("Failures", Num(item.Inbound?.Failed), Num(item.Outbound?.Failed)) · </span>
+                            }
+                            @R("ShortExceptions", Num(item.RetainedExceptions), Num(item.ExceptionCount))
+                        </small>
+                    }
+                    else { <span>—</span> }
+                </span>
+            </button>
+        }
+    </div>
+    @if (_active is { } selected)
+    {
+        var row = selected.Row;
+        <div class="rc-readout role-@selected.Tone">
+            <div class="rc-line" role="status" aria-live="polite" aria-atomic="true">
+                <MoIcon Icon="@selected.Icon" Size="16px" />
+                <strong>@(selected.Resource is { } res ? Health(res) : R(selected.Missing))</strong>
+                <b class="mono">@row.InstanceId</b>
+                @if (row.RunId is { } id) { <code>@Short(id)</code> }
+                @if (row.Status != "Available" && row.Summary is not null) { <span>@R(row.Status)</span> }
+                @if (row.Summary is { } summary) { <small>@R("LastSample", UiTime.Format(summary.CapturedAt))</small> }
+            </div>
+            @if (selected.Resource is { } detail)
+            {
+                @if (detail.Inbound?.LastReceivedAt - detail.Inbound?.LastCompletedAt >= ResourceComparison.GapThreshold)
+                {
+                    <span class="rc-lag">@R("ReceivedAfter", R("In"), Elapsed(detail.Inbound?.LastCompletedAt), Elapsed(detail.Inbound?.LastReceivedAt))</span>
+                }
+                @if (detail.Outbound?.LastReceivedAt - detail.Outbound?.LastCompletedAt >= ResourceComparison.GapThreshold)
+                {
+                    <span class="rc-lag">@R("ReceivedAfter", R("Out"), Elapsed(detail.Outbound?.LastCompletedAt), Elapsed(detail.Outbound?.LastReceivedAt))</span>
+                }
+                <ReplicaProgress Resource="@detail" />
+            }
+            <div class="rc-foot">
+                <small>@R("Keyboard")</small>
+                @if (row.RunId is { } run)
+                {
+                    <a class="mo-button" data-variant="filled" data-tone="primary" href="@RunLink(run)">@R("OpenRun") <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private ReplicaEvidence Board { get; set; } = default!;
+    [Parameter, EditorRequired] public string Selected { get; set; } = "";
+    [Parameter, EditorRequired] public int Span { get; set; }
+    [Parameter] public bool Overlay { get; set; }
+    private string Elapsed(DateTime? time) => ReplicaAge(time, Workbench.Evidence!.At);
+    [Parameter, EditorRequired] public Func<Guid, string> RunLink { get; set; } = default!;
+    private string R(string key, params object[] values) => T("replica:" + key, values);
+    private DateTime From => Workbench.Evidence!.At.AddMinutes(-Span);
+    private static string Short(Guid id) => id.ToString("N")[^4..];
+    private string Health(ReplicaResource r) => T("roleHealthStatuses:" +
+        (r.Health == RuntimeResourceHealth.Unknown ? "Unobserved" : r.Health.ToString()));
+
+    private sealed record Lane(ReplicaRow Row, ReplicaResource? Resource, string Missing)
+    {
+        internal (string, Guid?) Id => (Row.InstanceId, Row.RunId);
+        internal bool Directional => Resource?.Inbound is not null || Resource?.Outbound is not null;
+        internal string Tone => Resource is null ? "neutral" : ReplicaWorkbench.Tone(Resource.Health);
+        internal string Icon => Resource is null ? Row.Summary is null ? MoIcons.CloudOff : MoIcons.Minus :
+            Tone switch { "error" => MoIcons.Error, "warning" => MoIcons.Warning, "success" => MoIcons.Success, _ => MoIcons.Info };
+    }
+
+    private Lane[] _lanes = [];
+    private Lane? _active;
+    private bool _directional, _single;
+
+    protected override void OnParametersSet()
+    {
+        _lanes = Board.Current.Concat(Overlay ? Board.History : []).Select(row =>
+        {
+            var matches = row.Resources.Where(resource => resource.Key == Selected).Take(2).ToArray();
+            return new Lane(row, matches.Length == 1 ? matches[0] : null,
+                matches.Length > 1 ? "Ambiguous" : row.Summary is null ? row.Status : "NotReported");
+        }).OrderBy(lane => lane.Row.Registration is null)
+          .ThenByDescending(lane => lane.Resource?.Health).ThenByDescending(lane => lane.Resource is { } resource && ResourceComparison.HasDeliveryGap(resource)).ToArray();
+        _active = _lanes.FirstOrDefault(lane => lane.Id == _active?.Id) ?? _lanes.FirstOrDefault();
+        _directional = _lanes.Any(lane => lane.Directional);
+        _single = _lanes.Any(lane => !lane.Directional && lane.Resource is not null);
+    }
+
+    private void Select(Lane lane) => _active = lane;
+    private void OpenOnKey(KeyboardEventArgs key, Lane lane)
+    {
+        if (key.Key is "Enter" or " " && lane.Row.RunId is { } run)
+            Workbench.SetQuery(false, ("run", run.ToString("N")), ("tab", null));
+    }
+
+    private RenderFragment Legend(string kind, string label) => @<span><i class="rc-symbol rc-@kind"></i>@R(label)</span>;
+
+    private RenderFragment Direction(string label, RuntimeDeliveryProgress? flow, DateTime? exception, DateTime? beat) => @<span class="rc-direction">
+        <span class="rc-tag">@R(label)</span>
+        <span class="rc-track">
+            @if (flow is { } channel)
+            {
+                @Gap(channel.LastCompletedAt, channel.LastReceivedAt)
+                @if (channel.LastCompletedAt is null || channel.LastReceivedAt is { } receipt &&
+                    ((receipt - channel.LastCompletedAt.Value).Duration().TotalSeconds >= 10 || receipt < From && channel.LastCompletedAt >= From))
+                {
+                    @Marker("recv", channel.LastReceivedAt, "LastReceipt")
+                }
+                @Marker(label == "In" ? "in" : "out", channel.LastCompletedAt, label == "In" ? "InDone" : "OutDone")
+                @if (channel.LastCompletedAt is null) { <span class="rc-empty">@R("NoCompletion")</span> }
+            }
+            else { <span class="rc-empty">@R("NoDirection")</span> }
+            @Marker("ex", exception, "LastException")
+            @Marker("beat", beat, "ResourceBeat")
+        </span>
+    </span>;
+
+    private RenderFragment Marker(string kind, DateTime? value, string label) => @<text>
+        @if (value is { } at)
+        {
+            var earlier = at < From;
+            <span class="rc-symbol rc-@kind @(earlier ? "is-before" : null)" style="--x:@Pct((at - From).TotalMinutes, Span)"
+                  title="@($"{R(label)} · {UiTime.Format(at)}{(earlier ? " · " + R("Before") : "")}")">@(earlier ? "←" : "")</span>
+        }
+    </text>;
+
+    private RenderFragment Gap(DateTime? done, DateTime? recent) => @<text>
+        @if (done is { } start && recent is { } end && end > From && end - start >= ResourceComparison.GapThreshold)
+        {
+            <span class="rc-gap" style="left:@Pct((start - From).TotalMinutes, Span);right:@Pct((From.AddMinutes(Span) - end).TotalMinutes, Span)"></span>
+        }
+    </text>;
+}

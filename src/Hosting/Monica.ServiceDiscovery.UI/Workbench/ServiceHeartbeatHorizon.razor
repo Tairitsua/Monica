@@ -97,7 +97,9 @@
             .Append(RegistrationTtl).Max();
         if (_activeService is { } active && Model.ServiceById.TryGetValue(active.Id, out var updated))
         {
-            Read(updated, updated.Instances.FirstOrDefault(instance => instance.State.InstanceId == _activeInstance?.State.InstanceId));
+            var current = updated.Instances.FirstOrDefault(instance => instance.State.InstanceId == _activeInstance?.State.InstanceId);
+            if (current is not null || updated.Offline) Read(updated, current);
+            else Clear();
         }
         else Clear();
     }

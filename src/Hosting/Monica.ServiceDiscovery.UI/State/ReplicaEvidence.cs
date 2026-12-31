@@ -63,15 +63,16 @@ internal sealed class ReplicaEvidence
             .Concat(Current.SelectMany(row => row.Reports ?? []).Select(role => role.RoleId))
             .Distinct(StringComparer.Ordinal).OrderByDescending(id => Current.Select(row => row.Report(id)?.Status).Max())
             .ThenBy(id => id, StringComparer.Ordinal).ToArray();
-        Resources = Current.SelectMany(row => row.Resources).OrderByDescending(resource => resource.Health)
-            .ThenByDescending(resource => resource.Inbound is not null).Select(resource => resource.Key)
-            .Distinct(StringComparer.Ordinal).ToArray();
+        Resources = Current.SelectMany(row => row.Resources).GroupBy(resource => resource.Key, StringComparer.Ordinal)
+            .Select(group => new ResourceComparison(group.Key, group.ToArray()))
+            .OrderByDescending(group => group.Diverges).ThenByDescending(group => group.Worst)
+            .ThenByDescending(group => group.HasGap).ThenBy(group => group.Key, StringComparer.Ordinal).ToArray();
     }
 
     internal ReplicaRow[] Current { get; }
     internal ReplicaRow[] History { get; }
     internal string[] Roles { get; }
-    internal string[] Resources { get; }
+    internal ResourceComparison[] Resources { get; }
 }
 
 internal sealed record ReplicaRow(string InstanceId, Guid? RunId, InstanceRow? Registration, ReplicaSummary? Summary,
@@ -84,7 +85,8 @@ internal sealed record ReplicaRow(string InstanceId, Guid? RunId, InstanceRow? R
         (response.StatusCode >= 500 || response.Status != Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Healthy);
     internal IReadOnlyList<ReplicaResource> Resources => Summary?.Resources ?? [];
     internal RegisteredRoleHealth? Report(string id) => Reports?.FirstOrDefault(role => role.RoleId == id);
-    internal ReplicaResource? Lead => Resources.MaxBy(resource => (resource.Health, resource.Inbound is not null));
+    internal ReplicaResource? Lead { get; } = Summary?.Resources.MaxBy(resource =>
+        (resource.Health, ResourceComparison.HasDeliveryGap(resource), resource.RetainedExceptions, resource.Inbound is not null));
     internal int Observed => Resources.Count(resource => resource.Health != RuntimeResourceHealth.Unknown);
     internal bool Attention => Registration?.Health is "Offline" or "Unhealthy" ||
         Status is "Stale" or "PublishFailed" || Lead?.Health is RuntimeResourceHealth.Degraded or RuntimeResourceHealth.Unhealthy ||
@@ -94,4 +96,28 @@ internal sealed record ReplicaRow(string InstanceId, Guid? RunId, InstanceRow? R
     internal bool Matches(string? term) => string.IsNullOrWhiteSpace(term) ||
         new[] { InstanceId, RunId?.ToString("N"), Version }.Concat(Resources.Select(item => item.Key))
             .Any(value => value?.Contains(term, StringComparison.OrdinalIgnoreCase) == true);
+}
+
+/// <summary>Compare observations only. A visible time gap never changes a health report or routing decision.</summary>
+internal sealed class ResourceComparison(string key, ReplicaResource[] samples)
+{
+    internal string Key { get; } = key;
+    internal RuntimeResourceHealth Worst { get; } = samples.Max(resource => resource.Health);
+    internal bool HasGap { get; } = samples.Any(HasDeliveryGap);
+    internal bool Diverges => HasGap || Worst is RuntimeResourceHealth.Unhealthy or RuntimeResourceHealth.Degraded ||
+        samples.Any(resource => resource.Health != Worst || resource.RetainedExceptions > 0) || _spread >= GapThreshold;
+
+    private readonly TimeSpan? _spread = Spread(samples);
+    internal static readonly TimeSpan GapThreshold = TimeSpan.FromMinutes(2);
+
+    private static TimeSpan? Spread(ReplicaResource[] resources)
+    {
+        var completions = resources.Select(resource => resource.Inbound?.LastCompletedAt ?? resource.LastProgressAt);
+        return completions.Max() - completions.Min();
+    }
+
+    internal static bool HasDeliveryGap(ReplicaResource resource) =>
+        resource.Inbound?.LastReceivedAt - resource.Inbound?.LastCompletedAt >= GapThreshold ||
+        resource.Outbound?.LastCompletedAt - resource.Inbound?.LastCompletedAt >= GapThreshold ||
+        resource.Outbound?.LastReceivedAt - resource.Outbound?.LastCompletedAt >= GapThreshold;
 }

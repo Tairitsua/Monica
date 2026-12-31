@@ -33,6 +33,14 @@ public abstract class DiscoveryComponent : ComponentBase
 
     private protected static DateTime? KnownTime(DateTime value) => value == default ? null : value;
     private protected static string ShortName(string value) => value[(value.LastIndexOf('.') + 1)..];
+    private protected string ReplicaAge(DateTime? time, DateTime reference)
+    {
+        if (time is null) return "—";
+        var delta = reference - time.Value;
+        if (delta < TimeSpan.Zero || delta.TotalHours >= 1) return UiTime.Format(time);
+        return delta.TotalMinutes < 1 ? T("replica:Ago", delta.Seconds) : T("replica:Elapsed", delta.Minutes, delta.Seconds);
+    }
+
     private protected static string StatusRole(ServiceStatus status) => status switch
     {
         ServiceStatus.Running => "success", ServiceStatus.Error => "error",

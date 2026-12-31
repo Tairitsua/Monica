@@ -1,10 +1,16 @@
 <span class="mo-vl-status mo-vl-status--pill role-@Role @(Live ? "mo-vl-status--live" : null) @Class" title="@Title">
-    <span aria-hidden="true" class="mo-vl-status-dot @(Diamond ? "is-diamond" : null)"></span>
+    @if (StatusIcon)
+    {
+        <MoIcon Icon="@(Role switch { "success" => MoIcons.Success, "warning" => MoIcons.Warning, "error" => MoIcons.Error, _ => MoIcons.Info })" Size="13px" />
+    }
+    else { <span aria-hidden="true" class="mo-vl-status-dot @(Diamond ? "is-diamond" : null)"></span> }
     @ChildContent
 </span>
 
 @code {
     [Parameter] public string Role { get; set; } = "neutral";
+    /// <summary>Show the health or fault symbol instead of the membership mark.</summary>
+    [Parameter] public bool StatusIcon { get; set; }
     [Parameter] public bool Diamond { get; set; }
     [Parameter] public bool Live { get; set; }
     [Parameter] public string? Class { get; set; }

@@ -14,13 +14,18 @@ function onKeyDown(event) {
     const mark = event.target.closest("[data-sv-keymark]");
     const grid = mark?.closest("[data-sv-keygrid]");
     if (!grid || event.altKey || event.ctrlKey || event.metaKey) return;
+    const options = grid.getAttribute("role") === "listbox";
+    if (options && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        return;
+    }
     const lanes = [...grid.querySelectorAll("[data-sv-keyrow]")];
     const row = mark.closest("[data-sv-keyrow]");
     const rowIndex = lanes.indexOf(row);
     if (rowIndex < 0) return;
-    const marks = [...row.querySelectorAll("[data-sv-keymark]:not(:disabled)")];
+    const marks = options ? [mark] : [...row.querySelectorAll("[data-sv-keymark]:not(:disabled)")];
     const column = marks.indexOf(mark);
-    const firstIn = lane => lane?.querySelector("[data-sv-keymark]:not(:disabled)");
+    const firstIn = lane => options ? lane : lane?.querySelector("[data-sv-keymark]:not(:disabled)");
     const matrix = grid.hasAttribute("data-sv-keymatrix");
     const adjacent = lane => matrix ? lane?.querySelectorAll("[data-sv-keymark]")[column] : firstIn(lane);
     let next;

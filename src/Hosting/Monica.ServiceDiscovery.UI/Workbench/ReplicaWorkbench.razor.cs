@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Monica.Core.Results;
+using Monica.Core.ApplicationRoles;
 using Monica.Core.ObservableInstance.Models;
 using Monica.ServiceDiscovery.Models;
 using Monica.ServiceDiscovery.UI.State;
@@ -36,15 +37,18 @@ public partial class ReplicaWorkbench : IDisposable
     private string? Filter => Workbench.Param("state");
     private string R(string key, params object[] values) => T("replica:" + key, values);
     private static string Short(Guid id) => id.ToString("N")[^4..];
+    private string Elapsed(DateTime? time) => ReplicaAge(time, Directory.At);
+
     private string Age(DateTimeOffset at)
     {
         var seconds = Math.Max(0, (Directory.At - at.UtcDateTime).TotalSeconds);
         return seconds < 60 ? R("Ago", Num(Math.Floor(seconds))) :
             seconds < 3600 ? R("MinutesAgo", Num(Math.Floor(seconds / 60))) : UiTime.Format(at);
     }
-    private static string ResourceLabel(string key) => ShortName(key[(key.IndexOf(':') + 1)..]);
-    private string Time(DateTime? at) => at.HasValue ? UiTime.Format(at) : "—";
-    private static string Tone(RuntimeResourceHealth health) => health switch
+    internal static string ResourceLabel(string key) => ShortName(key[(key.IndexOf(':') + 1)..]);
+    private static bool NeedsReview(RegisteredRoleHealth? report) =>
+        report?.Status is RoleHealthStatus.Degraded or RoleHealthStatus.Unhealthy;
+    internal static string Tone(RuntimeResourceHealth health) => health switch
     {
         RuntimeResourceHealth.Healthy => "success", RuntimeResourceHealth.Degraded => "warning",
         RuntimeResourceHealth.Unhealthy => "error", RuntimeResourceHealth.Initializing => "info", _ => "neutral"
@@ -110,12 +114,24 @@ public partial class ReplicaWorkbench : IDisposable
         }
     }
 
+    private int ActiveTab => _frozen?.Summary is null ? 0 : Workbench.Param("tab") switch { "resources" => 1, "evidence" => 2, _ => 0 };
+    private void SelectTab(int index)
+    {
+        if (index != ActiveTab && _frozen?.Summary is not null && index is >= 0 and <= 2)
+            Workbench.Pick("tab", index switch { 1 => "resources", 2 => "evidence", _ => null });
+    }
+    private void CompareFromRun(string key)
+    {
+        var past = _frozen?.Registration is null;
+        Workbench.SetQuery(false, ("lens", "resource"), ("resource", key), ("tab", null), ("run", null),
+            ("overlay", past || Overlay ? "1" : null), ("history", null), ("span", past ? "60" : Workbench.Param("span")));
+    }
     private void SelectLens(string lens) => Workbench.SetQuery(false, ("lens", lens == "replicas" ? null : lens),
         ("run", null), ("overlay", null), ("history", null));
     private void Compare(string lens, string key) => Workbench.SetQuery(false, ("lens", lens), (lens, key), ("run", null));
-    private string Open(Guid run) => Workbench.Here(("run", run.ToString("N")), ("inspect", null), ("instance", null));
+    private string Open(Guid run) => Workbench.Here(("run", run.ToString("N")), ("tab", null), ("inspect", null), ("instance", null));
     private string Registration(string instance) => Workbench.Here(("inspect", _app), ("instance", instance), ("run", null), ("tab", null));
-    private void Close() => Workbench.Pick("run", null);
+    private void Close() => Workbench.SetQuery(false, ("run", null), ("tab", null));
     private void CloseIfNeeded(bool open) { if (!open) Close(); }
 
     private bool Matches(ReplicaRow row, string? filter) => filter switch
