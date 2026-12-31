@@ -22,6 +22,8 @@ public sealed class ModuleWorkbenchRoute
     }
 
     internal ModuleSystemWorkbenchSection Section { get; }
+    internal bool Paths => Get("view") == "paths"
+        || (Get("view") is null && (Get("from") is not null || Get("to") is not null));
     internal string? ModuleId => Get("module");
     internal int TabIndex => Array.IndexOf(Tabs, Get("tab")) is var index && index >= 0 ? index : 0;
     internal static readonly string[] Tabs = ["summary", "timing", "dependencies", "options", "findings"];

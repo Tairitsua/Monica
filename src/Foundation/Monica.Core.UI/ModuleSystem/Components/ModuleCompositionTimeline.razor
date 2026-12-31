@@ -1,0 +1,246 @@
+@implements IAsyncDisposable
+@using System.Globalization
+@using Monica.UI.Hosting
+@using Kind = Monica.Core.Modularity.Diagnostics.Models.ModuleDiagnosticsTraceSpanKind
+@using static Monica.Core.UI.ModuleSystem.Support.ModulePerformanceTrace
+@using static Monica.Core.UI.ModuleSystem.Support.ModuleDiagnosticsDisplay
+@inject IStringLocalizer<ModuleSystemResource> L
+@inject IJSRuntime JS
+@inject UIBrowserLifetime Browser
+
+@{
+    var zoomed = Detail.Width < Full.Width;
+    var scale = (Full.Width / Detail.Width).ToString("0.#", CultureInfo.InvariantCulture);
+}
+<section class="ms-timeline-card" aria-label="@L["Workbench:Timeline:Title"]" @ref="_root">
+    <header class="ms-timeline-head">
+        <div class="ms-timeline-title">
+            <span class="mo-vl-tile @MoVisualRole.Primary.ToCssClass()"><MoIcon Icon="@MoIcons.ChartLine" Size="15px" /></span>
+            <h2>@L["Workbench:Timeline:Title"]</h2>
+            <span class="ms-timeline-hint">@L[Trace.Comparison is null ? "Workbench:Timeline:Hint" : "Workbench:Timeline:GhostHint"]</span>
+        </div>
+        <div class="ms-timeline-controls" role="group" aria-label="@L["Workbench:Timeline:Title"]">
+            <button type="button" class="ms-action ms-ghost" disabled="@(!zoomed)" @onclick='() => Reset("full")'>@L["Workbench:Timeline:Fit"]</button>
+            <div class="ms-zoom-stepper">
+                <button type="button" class="ms-action ms-ghost ms-icon-action" disabled="@(Detail.Start <= 0)" @onclick="() => Pan(-1)"
+                        title="@L["Workbench:Timeline:Earlier"]" aria-label="@L["Workbench:Timeline:Earlier"]"><MoIcon Icon="@MoIcons.ChevronLeft" Size="15px" /></button>
+                <button type="button" class="ms-action ms-ghost ms-icon-action" disabled="@(!zoomed)" @onclick="() => Zoom(2)"
+                        title="@L["Workbench:Timeline:ZoomOut"]" aria-label="@L["Workbench:Timeline:ZoomOut"]"><MoIcon Icon="@MoIcons.ZoomOut" Size="15px" /></button>
+                <b class="ms-zoom-val mo-vl-mono">@(scale)×</b>
+                <button type="button" class="ms-action ms-ghost ms-icon-action" disabled="@(Detail.Width <= ModuleTimelineWindow.MIN_WIDTH + 0.00001)" @onclick="() => Zoom(0.5)"
+                        title="@L["Workbench:Timeline:ZoomIn"]" aria-label="@L["Workbench:Timeline:ZoomIn"]"><MoIcon Icon="@MoIcons.ZoomIn" Size="15px" /></button>
+                <button type="button" class="ms-action ms-ghost ms-icon-action" disabled="@(Detail.End >= Full.End)" @onclick="() => Pan(1)"
+                        title="@L["Workbench:Timeline:Later"]" aria-label="@L["Workbench:Timeline:Later"]"><MoIcon Icon="@MoIcons.ChevronRight" Size="15px" /></button>
+            </div>
+            <button type="button" class="ms-action" disabled="@(Selected is null)" @onclick='() => Reset("selection")'>
+                <MoIcon Icon="@MoIcons.Focus" Size="14px" /> @L["Workbench:Timeline:Focus"]
+            </button>
+        </div>
+    </header>
+
+    <div class="ms-time-frame @(Trace.Comparison is null ? null : "has-baseline")">
+        <div class="ms-time-upper" data-extent="@Full.End.ToString("R", CultureInfo.InvariantCulture)">
+            @Ruler(Full, false)
+            @Tracks(Full, true)
+            @if (zoomed)
+            {
+                <div class="ms-sight" style="@Full.Box(Detail.Start, Detail.End)" aria-hidden="true"></div>
+            }
+            <div class="ms-sight is-drag" hidden aria-hidden="true"></div>
+            <input type="hidden" @onchange="Brush" />
+        </div>
+        @if (zoomed)
+        {
+            var path = FormattableString.Invariant($"M {Full.Position(Detail.Start) * 100:0.####} 0 L 0 33.5 H 100 L {Full.Position(Detail.End) * 100:0.####} 0 Z");
+            <svg class="ms-loupe" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
+                <path d="@path" vector-effect="non-scaling-stroke" />
+            </svg>
+            <div class="ms-time-lower">
+                @Tracks(Detail, false)
+                @Ruler(Detail, true)
+            </div>
+        }
+    </div>
+
+    @if (Selected is { } current)
+    {
+        var span = current.Span;
+        var releaser = Trace.Snapshot.BlockingChain.FirstOrDefault(segment => segment.BarrierSpanId == span.SpanId && segment.IsBarrierReleaser);
+        var owner = span.ModuleKey ?? releaser?.ModuleKey;
+        var caption = releaser is not null && Session.Evidence.Modules.TryGetValue(releaser.ModuleKey, out var module)
+            ? L["Workbench:Timeline:Released", module.TypeName].Value : current.Label.Secondary;
+        <footer class="ms-span-readout @current.Role.ToCssClass()" aria-live="polite">
+            <div class="ms-readout-owner">
+                <span><i class="ms-swatch" aria-hidden="true"></i><strong>@current.Label.Primary</strong></span>
+                <small>@caption · <span class="mo-vl-mono">@span.SpanId</span></small>
+            </div>
+            <div class="ms-readout-timing mo-vl-mono">
+                <strong title="@ExactMilliseconds(span.DurationMs)">@Fmt(span.DurationMs)</strong>
+                <small>@ExactMilliseconds(span.StartedOffsetMs) – @ExactMilliseconds(span.EndedOffsetMs)</small>
+            </div>
+            @if (!span.IsComplete || span.IsFailed)
+            {
+                <span class="ms-cap-pill @((span.IsFailed ? MoVisualRole.Error : MoVisualRole.Info).ToCssClass())">@L[span.IsFailed ? "Workbench:Performance:Failed" : "Workbench:Performance:Running"]</span>
+            }
+            @if (Trace.Comparison is not null)
+            {
+                <span class="ms-cap-pill mo-vl-mono @DeltaRole(current.Delta ?? 0).ToCssClass()" title="@(current.Delta is { } exact ? ExactMilliseconds(exact) : null)">
+                    @(current.Delta is { } delta ? Signed(delta) : L["Workbench:Timeline:Unmatched"].Value)
+                </span>
+            }
+            @if (owner is { } key)
+            {
+                <a class="ms-inline-link" href="@Route.Inspect(key.Id, "timing")">@L["Workbench:InspectModule"] <MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" /></a>
+            }
+            else if (current.IsDiscovery)
+            {
+                <a class="ms-inline-link" href="@Route.To(ModuleSystemWorkbenchSection.Discovery, ("stage", span.SystemStage.ToString()))">@L["Workbench:Timeline:OpenDiscovery"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+            }
+        </footer>
+    }
+    else if (Route.Get("budget") == nameof(ModulePerformanceBudgetKind.ServiceRegistration))
+    {
+        <footer class="ms-span-readout @MoVisualRole.Primary.ToCssClass()">
+            <small>@L["Workbench:Timeline:Registration"]</small>
+            <strong class="mo-vl-mono">@Fmt(Trace.Snapshot.Summary.ServiceRegistrationDurationMs)</strong>
+        </footer>
+    }
+</section>
+
+@code {
+    /// <summary>The initialized session owning the current composition and optional baseline.</summary>
+    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+
+    /// <summary>The current URL, including the selected interval and optional zoom range in milliseconds.</summary>
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+
+    [CascadingParameter] private ModulePerformanceTrace? SharedTrace { get; set; }
+    private ModulePerformanceTrace Trace { get; set; } = default!;
+    private ModulePerformanceSpan? Selected { get; set; }
+    private string? FilterKind { get; set; }
+    private ModuleTimelineWindow Full => Trace.Full;
+    private ModuleTimelineWindow Detail { get; set; }
+    private ElementReference _root;
+    private MoElementModule? _brush;
+
+    protected override void OnParametersSet()
+    {
+        Trace = SharedTrace ?? new ModulePerformanceTrace(Session.Snapshot!, Session.Comparison, L);
+        Selected = Trace.Selection(Route);
+        FilterKind = Trace.Filter(Route);
+        Detail = Trace.Detail(Route, Selected);
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return Task.CompletedTask;
+        _brush = new MoElementModule(JS, $"./{Assets["_content/Monica.Core.UI/js/module-timeline-brush.js"]}", Browser.Closed);
+        return _brush.InvokeVoidAsync("mount", _root);
+    }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _brush?.DisposeAsync() ?? ValueTask.CompletedTask;
+
+    private RenderFragment Ruler(ModuleTimelineWindow window, bool bottom) => @<div class="ms-ruler mo-vl-mono @(bottom ? "is-bottom" : null)" aria-hidden="true">
+        @for (var tick = 0; tick <= 8; tick++)
+        {
+            var offset = window.Start + window.Width * tick / 8;
+            var label = window.Width >= 2500 ? FormattableString.Invariant($"{offset / 1000:0.###} s")
+                : FormattableString.Invariant($"{offset:0.####} ms");
+            <span style="left:@Percent(tick, 8)"><i></i><b>@label</b></span>
+        }
+    </div>;
+
+    private RenderFragment Tracks(ModuleTimelineWindow window, bool overview) => @<div class="ms-trackstack" role="group"
+        aria-label="@L[overview ? "Workbench:Timeline:Overview" : "Workbench:Timeline:Detail"]">
+        @{
+            var lanes = window.Lanes(Trace.Spans, overview && Detail.Width < Full.Width).ToArray();
+            var tabStop = Selected is not null && window.Intersects(Selected.Span.StartedOffsetMs, Selected.Span.EndedOffsetMs)
+                ? Selected : lanes.FirstOrDefault()?.Tracks[0][0];
+        }
+        @foreach (var lane in lanes)
+        {
+            var kind = lane.Compact && Trace.Work.Length == 0 ? Kind.StartupBarrier : lane.Kind;
+            <div class="ms-trace-track @TimingRole(kind).ToCssClass() @(lane.Compact ? "is-compact" : null)" @key="lane.Kind">
+                <button type="button" class="ms-track-label" aria-pressed="@(FilterKind == kind.ToString() ? "true" : "false")"
+                        @onclick='() => Route.Replace(("kind", FilterKind == kind.ToString() ? null : kind.ToString()))'>
+                    <i class="ms-swatch" aria-hidden="true"></i>@LaneLabel(kind, lane.Compact)
+                </button>
+                <div class="ms-track-bands">
+                    @foreach (var track in lane.Tracks)
+                    {
+                        <div class="ms-track-row">
+                            @foreach (var row in track)
+                            {
+                                var span = row.Span;
+                                var active = row == Selected;
+                                var striped = span.Kind == Kind.StartupBarrier || span.IsFailed || !span.IsComplete;
+                                var muted = FilterKind is not null && FilterKind != span.Kind.ToString();
+                                var name = row.IsCommit ? L["Workbench:Timeline:Commit", Fmt(span.DurationMs)].Value
+                                    : span.Kind == Kind.StartupBarrier ? L["Workbench:Performance:JumpBarrier"].Value : row.Label.Primary;
+                                var title = $"{row.Label.Primary} · {row.Label.Secondary} · {ExactMilliseconds(span.StartedOffsetMs)} – {ExactMilliseconds(span.EndedOffsetMs)} · {ExactMilliseconds(span.DurationMs)}";
+                                @if (row.Ghost is { } ghost && window.Intersects(ghost.StartedOffsetMs, ghost.EndedOffsetMs))
+                                {
+                                    <i class="ms-span-ghost" style="@window.Box(ghost.StartedOffsetMs, ghost.EndedOffsetMs)" aria-hidden="true"></i>
+                                }
+                                @if (!overview && row.IsCommit && track.Count == 1 && window.Position(span.StartedOffsetMs) > 0.65)
+                                {
+                                    <span class="ms-commit-callout" style="right:calc(@Percent(window.End - span.StartedOffsetMs, window.Width) + 8px)">
+                                        @name <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" />
+                                    </span>
+                                }
+                                <button type="button" @key="span.SpanId" class="ms-span @row.Role.ToCssClass() @(striped ? "is-striped" : null) @(muted ? "is-muted" : null) @(span.IsFailed ? "is-failed" : null)"
+                                        style="@window.Box(span.StartedOffsetMs, span.EndedOffsetMs)" tabindex="@(row == tabStop ? 0 : -1)"
+                                        title="@title" aria-label="@title" aria-pressed="@(active ? "true" : "false")" data-span-id="@span.SpanId"
+                                        @onclick="() => Pick(row, overview)">
+                                    @if (!lane.Compact)
+                                    {
+                                        <span class="ms-span-text"><strong>@name</strong>@if (!row.IsCommit) { <b class="mo-vl-mono">@Fmt(span.DurationMs)</b> }</span>
+                                    }
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        @if (lanes.Length == 0)
+        {
+            <MoContentState Compact="true">@L["Workbench:Timeline:Empty"]</MoContentState>
+        }
+    </div>;
+
+    private string LaneLabel(Kind kind, bool merged) => L[merged ? "Workbench:Timeline:Parallel" : kind switch
+    {
+        Kind.SystemStage => "Workbench:Timeline:Framework",
+        Kind.ModuleCallback => "Workbench:Timeline:Callbacks",
+        Kind.StartupWork => "Workbench:Performance:JumpWork",
+        _ => "Workbench:Performance:JumpBarrier"
+    }];
+
+    private void Pick(ModulePerformanceSpan row, bool overview)
+    {
+        if (overview || row.Span.StartedOffsetMs < Detail.Start || row.Span.EndedOffsetMs > Detail.End)
+            ModulePerformanceTrace.Select(Route, row);
+        else
+            SetWindow(Detail, row);
+    }
+
+    private void Reset(string mode) => Route.Replace(("zoom", mode), ("t0", null), ("t1", null));
+    private void Zoom(double multiplier) => SetWindow(Full.Zoom(Detail.Start + Detail.Width / 2, Detail.Width * multiplier));
+    private void Pan(int direction) => SetWindow(Full.Zoom(Detail.Start + Detail.Width * (0.5 + direction * 0.72), Detail.Width));
+
+    private void Brush(ChangeEventArgs args)
+    {
+        if (args.Value is string value && value.Split(',') is [var a, var b]
+            && ModuleTimelineWindow.TryOffset(a, out var start) && ModuleTimelineWindow.TryOffset(b, out var end)
+            && start >= 0 && end > start && end <= Full.End)
+            SetWindow(Full.Frame(start, end));
+    }
+
+    private void SetWindow(ModuleTimelineWindow window, ModulePerformanceSpan? pick = null) =>
+        Route.Replace(("zoom", null), ("t0", Math.Round(window.Start, 4)), ("t1", Math.Round(window.End, 4)),
+            ("span", pick?.Span.SpanId ?? Route.Get("span")), ("budget", pick is null ? Route.Get("budget") : null));
+
+    private static string Fmt(double ms) => ModuleDiagnosticsDisplay.Duration(ms);
+}

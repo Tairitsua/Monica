@@ -1,3 +1,5 @@
+.ms-d3-hud-main { min-width: 0; overflow-wrap: anywhere; }
+.ms-d3-hud-top b { min-width: 0; }
 .module-workbench-page .ms-leg-collar { display: inline-block; width: 12px; height: 12px; border-radius: 999px; border: 1.5px dashed var(--mo-color-warning); }
 .module-workbench-page .ms-leg-orbs { display: inline-flex; align-items: center; gap: 3px; }
 .module-workbench-page .ms-leg-orbs::before,

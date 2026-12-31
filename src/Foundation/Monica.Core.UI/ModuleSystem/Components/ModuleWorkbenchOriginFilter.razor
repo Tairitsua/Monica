@@ -1,6 +1,6 @@
 @inject IStringLocalizer<ModuleSystemResource> L
 
-@if (Origins.Length > 1)
+@if (Origins.Length > 1 && Compact)
 {
     <select class="mo-input mo-select-compact ms-origin-select" aria-label="@L["Workbench:Origins:Label"]"
             value="@Selected?.ToString().ToLowerInvariant()" @onchange="Select">
@@ -11,12 +11,28 @@
         }
     </select>
 }
+else if (Origins.Length > 1)
+{
+    <div role="group" class="ms-segment" aria-label="@L["Workbench:Origins:Label"]" title="@L["Workbench:Origins:Convention"]">
+        <button type="button" aria-pressed="@(Selected is null ? "true" : "false")" @onclick="() => SetOrigin(null)">
+            @L["Workbench:Origins:All"] <span class="mo-vl-mono">@Origins.Sum(pair => pair.Value)</span>
+        </button>
+        @foreach (var (origin, count) in Origins)
+        {
+            <button type="button" aria-pressed="@(Selected == origin ? "true" : "false")" @onclick="() => SetOrigin(origin.ToString().ToLowerInvariant())">
+                @L[$"Workbench:Origins:{origin}"] <span class="mo-vl-mono">@count</span>
+            </button>
+        }
+    </div>
+}
 
 @code {
     [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
     [Parameter, EditorRequired] public KeyValuePair<ModuleOrigin, int>[] Origins { get; set; } = [];
     [Parameter] public ModuleOrigin? Selected { get; set; }
 
-    private void Select(ChangeEventArgs args) =>
-        Route.Replace(("origin", args.Value is "" ? null : args.Value), ("page", null));
+    [Parameter] public bool Compact { get; set; }
+
+    private void Select(ChangeEventArgs args) => SetOrigin(args.Value as string);
+    private void SetOrigin(string? value) => Route.Replace(("origin", string.IsNullOrEmpty(value) ? null : value), ("page", null));
 }

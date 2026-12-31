@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Localization;
 using System.Globalization;
+using System.Reflection.Metadata;
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Models;
 using Monica.Core.UI.Localization;
@@ -20,16 +21,6 @@ internal static class ModuleDiagnosticsDisplay
     internal static string ExactMilliseconds(double milliseconds) =>
         string.Create(CultureInfo.InvariantCulture, $"{milliseconds:F4} ms");
 
-    internal static string Outcome(
-        ModuleCompositionOutcome? outcome,
-        IStringLocalizer<ModuleSystemResource> localizer) => outcome switch
-    {
-        ModuleCompositionOutcome.Succeeded => localizer["Enums:Outcome:Succeeded"],
-        ModuleCompositionOutcome.Degraded => localizer["Enums:Outcome:Degraded"],
-        ModuleCompositionOutcome.Failed => localizer["Enums:Outcome:Failed"],
-        _ => localizer["Enums:Outcome:Live"]
-    };
-
     internal static string Phase(ModulePhase phase, IStringLocalizer<ModuleSystemResource> localizer) =>
         localizer[$"Enums:Phase:{phase}"];
 
@@ -47,19 +38,52 @@ internal static class ModuleDiagnosticsDisplay
     internal static string ActivationReason(ResourceActivationObservation resource, IStringLocalizer<ModuleSystemResource> localizer) =>
         resource.ReasonCode is { } code ? localizer[$"Workbench:Resources:Reasons:{code}"] : resource.Reason;
 
-    internal static string QueryScope(TypeDiscoveryQueryCriteria criteria, IStringLocalizer<ModuleSystemResource> localizer)
+    internal static string QueryScope(
+        TypeDiscoveryQueryCriteria criteria, IStringLocalizer<ModuleSystemResource> localizer, bool fullNames)
     {
         if (criteria.Kind is TypeDiscoveryCriterionKind.Conjunction or TypeDiscoveryCriterionKind.Disjunction)
         {
             var separator = localizer[criteria.Kind == TypeDiscoveryCriterionKind.Conjunction
                 ? "Workbench:Discovery:Criteria:And" : "Workbench:Discovery:Criteria:Or"].Value;
-            return "(" + string.Join(separator, criteria.Operands.Select(operand => QueryScope(operand, localizer))) + ")";
+            return "(" + string.Join(separator, criteria.Operands.Select(operand => QueryScope(operand, localizer, fullNames))) + ")";
         }
         if (criteria.Kind == TypeDiscoveryCriterionKind.Negated)
-            return localizer["Workbench:Discovery:Criteria:Negated", QueryScope(criteria.Operands[0], localizer)];
+            return localizer["Workbench:Discovery:Criteria:Negated", QueryScope(criteria.Operands[0], localizer, fullNames)];
 
         var label = $"Workbench:Discovery:Criteria:{criteria.Kind}";
-        return criteria.TypeName is { } type ? localizer[label, type] : localizer[label];
+        if (criteria.TypeName is not { } name) return localizer[label];
+        return localizer[label, TypeName.TryParse(name, out var type) ? FormatQueryType(type, fullNames) : name];
+    }
+
+    // Captures contain reflection names only. Parse their structure without loading assemblies into the host.
+    private static string FormatQueryType(TypeName type, bool fullNames)
+    {
+        if (type.IsArray || type.IsPointer || type.IsByRef)
+        {
+            var suffix = type.IsPointer ? "*" : type.IsByRef ? "&" : type.IsSZArray ? "[]"
+                : type.GetArrayRank() == 1 ? "[*]" : $"[{new string(',', type.GetArrayRank() - 1)}]";
+            return FormatQueryType(type.GetElementType(), fullNames) + suffix;
+        }
+
+        var definition = type.IsConstructedGenericType ? type.GetGenericTypeDefinition() : type;
+        var parts = definition.FullName.Split('+');
+        if (!fullNames) parts[0] = parts[0][(parts[0].LastIndexOf('.') + 1)..];
+
+        // The CLR stores arguments for outer and nested types together, in declaring order.
+        var arguments = type.GetGenericArguments();
+        var offset = 0;
+        for (var index = 0; index < parts.Length; index++)
+        {
+            var part = parts[index];
+            var marker = part.LastIndexOf('`');
+            if (marker < 0 || !ushort.TryParse(part.AsSpan(marker + 1), out var arity) || arity == 0) continue;
+
+            var names = arguments.IsEmpty ? new string(',', arity - 1)
+                : string.Join(", ", arguments.Skip(offset).Take(arity).Select(argument => FormatQueryType(argument, fullNames)));
+            parts[index] = $"{part[..marker]}<{names}>";
+            offset += arity;
+        }
+        return string.Join('.', parts);
     }
 
     internal static ModuleDiagnosticsTraceDisplay TraceSpan(

@@ -1,91 +1,88 @@
-.module-workbench-page .ms-legend-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12px; color: var(--mo-color-text-muted); }
-.module-workbench-page .ms-matrix-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; }
-.module-workbench-page .ms-matrix-readout { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mo-color-text-muted); min-height: 28px; }
-.module-workbench-page .ms-matrix-readout b { color: var(--mo-color-text); }
-.module-workbench-page .ms-mx-grid { display: flex; flex-direction: column; gap: 6px; }
-.module-workbench-page .ms-mx-row { display: grid; grid-template-columns: 168px repeat(3, minmax(0, 1fr)); gap: 10px; align-items: center; }
-.module-workbench-page .ms-mx-row.is-head { padding-bottom: 4px; border-bottom: 1px solid var(--mo-color-divider); }
-.module-workbench-page .ms-mx-colhead,
-.module-workbench-page .ms-mx-rowhead {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 9px;
-    border-radius: var(--mo-radius-control, 7px);
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--mo-color-text-muted);
-    text-align: start;
-    transition: background-color var(--mo-duration-fast, 140ms) var(--mo-ease, ease), color var(--mo-duration-fast, 140ms) var(--mo-ease, ease);
+.ms-dir-toolbar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    padding-block: 8px 14px;
+    border-bottom: 1px solid var(--mo-color-divider);
+    background: var(--mo-color-surface);
 }
-.module-workbench-page .ms-mx-colhead:hover,
-.module-workbench-page .ms-mx-rowhead:hover { background: var(--mo-color-hover); color: var(--mo-color-text); }
-.module-workbench-page .ms-mx-colhead.is-active,
-.module-workbench-page .ms-mx-rowhead.is-active {
-    background: color-mix(in srgb, var(--mo-vl-role, var(--mo-color-accent)) 12%, var(--mo-color-surface));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role, var(--mo-color-accent)) 34%, transparent);
-    color: color-mix(in srgb, var(--mo-vl-role, var(--mo-color-accent)) 74%, var(--mo-color-text));
-}
-.module-workbench-page .ms-mx-rowhead .ms-count { margin-left: auto; }
-.module-workbench-page .ms-mx-cell { display: flex; flex-wrap: wrap; align-items: center; min-height: 28px; padding: 2px; border-radius: 6px; background: var(--mo-color-background); }
-.module-workbench-page .ms-mx-empty { color: var(--mo-color-text-muted); font-size: 12px; padding-left: 4px; }
-.module-workbench-page .ms-mx-sq {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 24px;
-    height: 24px;
-    border-radius: 7px;
-}
-.module-workbench-page .ms-mx-sq::before {
-    content: "";
-    pointer-events: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 4px;
-    background: var(--mo-vl-role);
-    transition: transform var(--mo-duration-fast, 140ms) var(--mo-ease, ease), box-shadow var(--mo-duration-fast, 140ms) var(--mo-ease, ease);
-}
-.module-workbench-page .ms-mx-sq:hover::before,
-.module-workbench-page .ms-mx-sq:focus-visible::before { transform: scale(1.22); box-shadow: 0 0 0 2px var(--mo-color-surface), 0 0 0 3.5px var(--mo-vl-role); z-index: 2; }
-.module-workbench-page .ms-mx-sq.is-selected::before { box-shadow: 0 0 0 2px var(--mo-color-surface), 0 0 0 4px var(--mo-color-accent); }
-.module-workbench-page .ms-mod-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.module-workbench-page .ms-mod-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.module-workbench-page .ms-mod-sub { color: var(--mo-color-text-muted); font-size: 11.5px; }
-.module-workbench-page .ms-layer-cell { display: inline-flex; align-items: center; gap: 8px; }
-.module-workbench-page .ms-deg-pair { white-space: nowrap; color: var(--mo-color-text-muted); }
-.module-workbench-page .ms-deg-pair b { color: var(--mo-color-text); }
-.module-workbench-page .ms-cost-cell { display: flex; flex-direction: column; gap: 5px; min-width: 140px; }
-.module-workbench-page .ms-cost-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 12px; }
-.module-workbench-page .ms-cost-work { font-size: 11px; color: color-mix(in srgb, var(--mo-color-info) 74%, var(--mo-color-text)); }
-.module-workbench-page .ms-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-@container module-system (max-width: 840px) {
-    .module-workbench-page .ms-mx-row { grid-template-columns: 138px repeat(3, minmax(0, 1fr)); gap: 6px; }
-    .module-workbench-page .ms-cost-cell { min-width: 100px; }
-}
-@container module-system (max-width: 680px) {
-    .module-workbench-page .ms-row-actions { justify-content: flex-start; }
-}
-@container module-system (max-width: 600px) {
-    .module-workbench-page .ms-mx-row.is-head { display: none; }
-    .module-workbench-page .ms-mx-row { grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 8px 0; border-bottom: 1px dashed var(--mo-color-divider); }
-}
-
-.ms-toolbar-row {
+.ms-toolbar-row, .ms-depth-strip, .ms-mod-top, .ms-mod-sub, .ms-dir-foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 8px 10px;
+    min-width: 0;
 }
-
-.ms-toolbar-row ::deep .ms-search-field {
-    flex: 1 1 220px;
-    max-inline-size: 380px;
+.ms-toolbar-row ::deep .ms-search-field { flex: 1 1 240px; }
+.ms-toolbar-row .ms-select { width: auto; min-width: 0; max-width: min(100%, 15rem); text-overflow: ellipsis; }
+.ms-sort-field { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--mo-color-text-muted); font-size: 12.5px; }
+.ms-reset { margin-inline-start: auto; }
+.ms-depth-strip { gap: 6px; padding: 10px 12px; border-radius: var(--mo-radius-tile, 10px); background: var(--mo-color-background); }
+.ms-depth-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-radius-control, 7px);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text-muted);
+    font-size: 12px;
 }
-
-.ms-toolbar-row .ms-select {
-    flex: 0 1 auto;
-    width: auto;
-    max-inline-size: min(100%, 15rem);
-    text-overflow: ellipsis;
+.ms-depth-chip:hover { color: var(--mo-color-text); border-color: var(--mo-color-input-border); }
+.ms-depth-chip[aria-pressed="true"] {
+    border-color: color-mix(in srgb, var(--mo-color-accent) 52%, var(--mo-color-border));
+    background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-accent) 56%, var(--mo-color-text));
+}
+.ms-depth-mini-bar, .ms-cost-track { height: 6px; border-radius: 3px; background: var(--mo-color-surface-muted); overflow: hidden; }
+.ms-depth-mini-bar { width: 32px; height: 5px; }
+.ms-depth-mini-bar i { display: block; height: 100%; background: var(--mo-color-accent); }
+.ms-depth-chip b { color: var(--mo-color-text); }
+.ms-mod-table thead { background: var(--mo-color-background); }
+.ms-mod-table tr.is-disabled { background: color-mix(in srgb, var(--mo-color-warning) 4%, var(--mo-color-surface)); }
+.ms-mod-table tr.is-error { background: color-mix(in srgb, var(--mo-color-error) 5%, var(--mo-color-surface)); }
+.ms-mod-top { gap: 6px; }
+.ms-mod-top .ms-row-link { display: inline-flex; align-items: center; gap: 8px; min-width: 0; text-decoration: none; overflow-wrap: anywhere; }
+.ms-mod-sub { margin-top: 3px; padding-inline-start: 15px; gap: 4px 10px; font-size: 11.5px; }
+.ms-asm-chip { min-width: 0; padding: 0; border: 0; background: transparent; color: var(--mo-color-text-muted); text-align: start; overflow-wrap: anywhere; }
+.ms-asm-chip:is(:hover, [aria-pressed="true"]), .ms-mod-top .ms-row-link:hover {
+    color: color-mix(in srgb, var(--mo-color-accent) 65%, var(--mo-color-text));
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.ms-disabled-note {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    color: color-mix(in srgb, var(--mo-color-warning) 48%, var(--mo-color-text));
+}
+.ms-layer-cell, .ms-degree-link, .ms-dir-foot span { display: inline-flex; align-items: center; gap: 7px; }
+.ms-degree-link, .ms-cost-link { padding: 4px 6px; border-radius: var(--mo-radius-control, 7px); font-size: 12px; text-decoration: none; white-space: nowrap; }
+.ms-degree-link { gap: 4px; color: var(--mo-color-text-muted); }
+.ms-degree-link .is-hub { font-weight: 700; color: color-mix(in srgb, var(--mo-color-accent) 60%, var(--mo-color-text)); }
+.ms-cost-link { display: flex; align-items: center; justify-content: flex-end; gap: 9px; min-width: 138px; color: var(--mo-color-text); }
+.ms-degree-link:hover, .ms-cost-link:hover { background: color-mix(in srgb, var(--mo-color-accent) 9%, var(--mo-color-surface)); color: var(--mo-color-text); }
+.ms-cost-track { display: flex; flex: 1; max-width: 96px; }
+.ms-cost-track i { background: var(--mo-vl-role); }
+.ms-cost-link b { min-width: 66px; text-align: end; font-weight: 560; }
+.ms-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.ms-dir-foot { gap: 6px 14px; padding-block-start: 12px; font-size: 12px; color: var(--mo-color-text-muted); }
+.ms-mod-table :is(a, button):focus-visible, .ms-depth-chip:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: 1px; }
+@container module-system (min-width: 681px) {
+    .ms-mod-table :is(th, td):nth-child(2) { width: 12%; }
+    .ms-mod-table :is(th, td):nth-child(3) { width: 14%; }
+    .ms-mod-table :is(th, td):nth-child(4) { width: 20%; text-align: end; }
+    .ms-mod-table :is(th, td):last-child { width: 80px; }
+}
+@container module-system (max-width: 840px) {
+    .ms-dir-toolbar { position: static; }
+    .ms-cost-link { min-width: 110px; }
+}
+@container module-system (max-width: 680px) {
+    .ms-row-actions, .ms-cost-link { justify-content: flex-start; }
+    .ms-cost-link { width: min(100%, 190px); }
+    .ms-mod-table td:last-child::before { display: none; }
 }

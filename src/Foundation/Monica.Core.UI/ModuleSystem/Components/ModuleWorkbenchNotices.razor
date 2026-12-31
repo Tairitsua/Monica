@@ -11,16 +11,17 @@
 }
 @if (Session.Comparison is { } comparison)
 {
+    var version = comparison.Baseline.ApplicationVersion;
     <div class="ms-baseline-bar @MoVisualRole.Info.ToCssClass()">
         <MoIcon Icon="@MoIcons.ArrowLeftRight" Size="18px" />
         <div class="ms-baseline-copy">
-            <b>@L["Workbench:Baseline:Active", comparison.Baseline.ApplicationVersion ?? comparison.Baseline.ApplicationName ?? L["Common:Unknown"].Value, comparison.Baseline.Revision]</b>
+            <b title="@version">@L["Workbench:Baseline:Active", version?.Split('+')[0] ?? comparison.Baseline.ApplicationName ?? L["Common:Unknown"].Value, comparison.Baseline.Revision]</b>
             <span>@L["Comparison:Active", Signed(comparison.TotalDurationDeltaMs), comparison.AddedModules.Count, comparison.RemovedModules.Count]</span>
         </div>
         <div class="ms-baseline-actions">
-            @if (Route.Section != ModuleSystemWorkbenchSection.Performance)
+            @if (Route.Section != ModuleSystemWorkbenchSection.Performance || Route.Get("panel") != "baseline")
             {
-                <a class="ms-action" href="@Route.To(ModuleSystemWorkbenchSection.Performance)">@L["Workbench:Baseline:ViewDiff"]</a>
+                <a class="ms-action" href="@Route.To(ModuleSystemWorkbenchSection.Performance, ("panel", "baseline"))">@L["Workbench:Baseline:ViewDiff"]</a>
             }
             <button class="ms-action" type="button" @onclick="Session.RemoveBaseline">@L["Actions:RemoveBaseline"]</button>
         </div>

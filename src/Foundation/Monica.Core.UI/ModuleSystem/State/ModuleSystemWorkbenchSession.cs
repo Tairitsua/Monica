@@ -11,15 +11,12 @@ internal sealed record ModuleDiagnosticsCalls(
     Func<Task<Result<TypeDiscoveryAssemblyInventory>>> GetAssemblyInventory,
     Func<ModuleKey, Task<Result<ModuleOptionDiagnostics>>> GetModuleOptions,
     Func<Task<Result<ModuleDiagnosticsExport>>> CreateExport,
-    Func<Task<Result<IReadOnlyList<ResourceActivationObservation>>>>? GetResourceActivations = null);
+    Func<Task<Result<IReadOnlyList<ResourceActivationObservation>>>>? GetResourceActivations = null,
+    Func<ModuleKey, CancellationToken, Task<Result<ModuleExplanation>>>? ExplainModule = null);
 
 /// <summary>
-/// Owns the immutable snapshot, filters, selection, lazy requests, comparison, and polling lifetime of one page.
+/// Owns the snapshot, module selection, lazy requests, comparison, and polling lifetime of one page.
 /// </summary>
-/// <remarks>
-/// The facade itself is synchronous because diagnostics projection is host-local and revision-cached. This session does not
-/// manufacture asynchronous facade wrappers; only the one-second polling clock and browser-supplied import stream are async.
-/// </remarks>
 public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
 {
     private const int MODULE_DRAWER_CONFIGURATION_TAB_INDEX = 3;
@@ -34,6 +31,8 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
     private readonly TimeSpan _pollingInterval;
     private readonly Dictionary<ModuleKey, ModuleOptionDiagnostics> _optionsByModule = [];
     private readonly Dictionary<ModuleKey, ModuleOptionLoadEntry> _optionLoadsByModule = [];
+    private readonly Dictionary<ModuleKey, ModuleExplanation> _explanations = [];
+    private CancellationTokenSource? _explanationRequest;
     private PeriodicTimer? _pollingTimer;
     private Task? _pollingTask;
     private int _snapshotRequestVersion;
@@ -74,29 +73,23 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
     /// <summary>Gets the last successful live resource admission view, separate from the startup snapshot.</summary>
     public IReadOnlyList<ResourceActivationObservation>? ResourceActivations { get; private set; }
 
+    /// <summary>Gets the time of the last successful live resource read, independently of the snapshot clock.</summary>
+    public DateTimeOffset? ResourceActivationsReadAt { get; private set; }
+
     /// <summary>Gets the live resource view's read state; a failed refresh retains the previous successful view.</summary>
     public ModuleSystemLazyLoadState ResourceActivationsState { get; private set; }
 
     /// <summary>Gets whether the most recent facade boundary denied the current circuit.</summary>
     public bool IsAccessDenied { get; private set; }
 
-    /// <summary>Gets the active deep-linkable section.</summary>
-    public ModuleSystemWorkbenchSection Section { get; private set; }
-
-    /// <summary>Gets the selected module shared by the ribbon, catalog, drawer, and graph.</summary>
+    /// <summary>Gets the module selected for the detail drawer or dependency graph.</summary>
     public ModuleDiagnosticsModule? SelectedModule { get; private set; }
 
     /// <summary>Gets whether the module detail drawer is open.</summary>
     public bool IsModuleDrawerOpen { get; private set; }
 
-    /// <summary>Gets whether the help drawer is open.</summary>
-    public bool IsHelpDrawerOpen { get; private set; }
-
     /// <summary>Gets the selected detail-drawer tab index.</summary>
     public int ModuleDrawerTabIndex { get; private set; }
-
-    /// <summary>Gets the diagnostics trace interval selected by an evidence view.</summary>
-    public string? SelectedTraceSpanId { get; private set; }
 
     /// <summary>Gets the lazy assembly inventory.</summary>
     public TypeDiscoveryAssemblyInventory? AssemblyInventory { get; private set; }
@@ -113,232 +106,15 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
     /// <summary>Gets the stable import error code owned by UI localization.</summary>
     public ModuleDiagnosticsBaselineError BaselineError { get; private set; }
 
-    /// <summary>Gets the current module search text.</summary>
-    public string ModuleSearch { get; private set; } = string.Empty;
+    /// <summary>Gets the selected module's composition evidence for the current snapshot revision.</summary>
+    public ModuleExplanation? SelectedModuleExplanation =>
+        SelectedModule is { } module ? _explanations.GetValueOrDefault(module.ModuleKey) : null;
 
-    /// <summary>Gets the current catalog state filter.</summary>
-    public ModuleCatalogStateFilter ModuleStateFilter { get; private set; }
+    /// <summary>Gets the current selection's lazy explanation request state.</summary>
+    public ModuleSystemLazyLoadState SelectedModuleExplanationState { get; private set; }
 
-    /// <summary>Gets the current catalog capability filter.</summary>
-    public ModuleCatalogCapabilityFilter ModuleCapabilityFilter { get; private set; }
-
-    /// <summary>Gets the selected assembly name filter.</summary>
-    public string? ModuleAssemblyFilter { get; private set; }
-
-    /// <summary>Gets whether only modules with direct dependencies are shown.</summary>
-    public bool OnlyModulesWithDependencies { get; private set; }
-
-    /// <summary>Gets the minimum combined serial callback and startup-work cost.</summary>
-    public double MinimumModuleCostMs { get; private set; }
-
-    /// <summary>Gets the one-based module catalog page.</summary>
-    public int ModulePage { get; private set; } = 1;
-
-    /// <summary>Gets the module catalog page size.</summary>
-    public int ModulePageSize { get; private set; } = 25;
-
-    /// <summary>Gets the maximum contributor count; zero means all contributors.</summary>
-    public int PerformanceContributorLimit { get; private set; } = 10;
-
-    /// <summary>Gets the minimum contributor duration.</summary>
-    public double PerformanceMinimumDurationMs { get; private set; } = 1;
-
-    /// <summary>Gets whether zero-duration contributor rows are hidden.</summary>
-    public bool HideZeroDurationContributors { get; private set; } = true;
-
-    /// <summary>Gets whether the dependency view shows the complete compiled host topology.</summary>
-    public bool ShowFullDependencyGraph { get; private set; }
-
-    /// <summary>Gets the selected-module neighborhood radius.</summary>
-    public int DependencyNeighborhoodDepth { get; private set; } = 1;
-
-    /// <summary>Gets whether the dependency table alternative is expanded.</summary>
-    public bool ShowDependencyTable { get; private set; }
-
-    /// <summary>Gets the assembly inventory search.</summary>
-    public string AssemblySearch { get; private set; } = string.Empty;
-
-    /// <summary>Gets the active assembly explorer facet.</summary>
-    public AssemblyInventoryFacet AssemblyFacet { get; private set; } = AssemblyInventoryFacet.ScanScope;
-
-    /// <summary>Gets the one-based assembly inventory page.</summary>
-    public int AssemblyPage { get; private set; } = 1;
-
-    /// <summary>Gets the assembly inventory page size.</summary>
-    public int AssemblyPageSize { get; private set; } = 10;
-
-    /// <summary>Gets the modules after all catalog filters have been applied.</summary>
-    public IReadOnlyList<ModuleDiagnosticsModule> FilteredModules
-    {
-        get
-        {
-            if (Snapshot is null)
-            {
-                return [];
-            }
-
-            IEnumerable<ModuleDiagnosticsModule> modules = Snapshot.Modules;
-            if (!string.IsNullOrWhiteSpace(ModuleSearch))
-            {
-                var search = ModuleSearch.Trim();
-                modules = modules.Where(module =>
-                    module.TypeName.Contains(search, StringComparison.OrdinalIgnoreCase)
-                    || module.FullTypeName.Contains(search, StringComparison.OrdinalIgnoreCase)
-                    || module.AssemblyName.Contains(search, StringComparison.OrdinalIgnoreCase));
-            }
-
-            modules = ModuleStateFilter switch
-            {
-                ModuleCatalogStateFilter.Active => modules.Where(static module => module.IsActive),
-                ModuleCatalogStateFilter.Disabled => modules.Where(static module => !module.IsActive),
-                _ => modules
-            };
-            modules = ModuleCapabilityFilter switch
-            {
-                ModuleCatalogCapabilityFilter.Ui => modules.Where(static module => module.IsUiModule),
-                ModuleCatalogCapabilityFilter.Web => modules.Where(static module => module.IsWebModule),
-                ModuleCatalogCapabilityFilter.WebHostRequired => modules.Where(static module => module.RequiresWebHost),
-                _ => modules
-            };
-            if (!string.IsNullOrWhiteSpace(ModuleAssemblyFilter))
-            {
-                modules = modules.Where(module =>
-                    string.Equals(module.AssemblyName, ModuleAssemblyFilter, StringComparison.OrdinalIgnoreCase));
-            }
-
-            if (OnlyModulesWithDependencies)
-            {
-                modules = modules.Where(static module => module.DirectDependencyCount > 0);
-            }
-
-            if (MinimumModuleCostMs > 0)
-            {
-                modules = modules.Where(module => ModuleCost(module) >= MinimumModuleCostMs);
-            }
-
-            return modules
-                .OrderByDescending(ModuleCost)
-                .ThenBy(static module => module.RegistrationOrder ?? int.MaxValue)
-                .ThenBy(static module => module.TypeName, StringComparer.Ordinal)
-                .ToArray();
-        }
-    }
-
-    /// <summary>Gets the current page of the module catalog.</summary>
-    public IReadOnlyList<ModuleDiagnosticsModule> PagedModules => FilteredModules
-        .Skip((ModulePage - 1) * ModulePageSize)
-        .Take(ModulePageSize)
-        .ToArray();
-
-    /// <summary>Gets the total module catalog page count.</summary>
-    public int ModulePageCount => Math.Max(1, (int)Math.Ceiling(FilteredModules.Count / (double)ModulePageSize));
-
-    /// <summary>Gets the available assembly filter values.</summary>
-    public IReadOnlyList<string> ModuleAssemblies => Snapshot?.Modules
-        .Select(static module => module.AssemblyName)
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .Order(StringComparer.OrdinalIgnoreCase)
-        .ToArray() ?? [];
-
-    /// <summary>Gets the performance contributors under the workbench's explicit defaults.</summary>
-    public IReadOnlyList<ModuleDiagnosticsModule> PerformanceContributors
-    {
-        get
-        {
-            if (Snapshot is null)
-            {
-                return [];
-            }
-
-            var contributors = Snapshot.Modules
-                .Where(module => ModuleCost(module) >= PerformanceMinimumDurationMs)
-                .Where(module => !HideZeroDurationContributors || ModuleCost(module) > 0)
-                .OrderByDescending(ModuleCost)
-                .ThenBy(static module => module.TypeName, StringComparer.Ordinal);
-            return (PerformanceContributorLimit <= 0
-                    ? contributors
-                    : contributors.Take(PerformanceContributorLimit))
-                .ToArray();
-        }
-    }
-
-    /// <summary>Gets the one-hop neighborhood or explicit full-host dependency edge set.</summary>
-    public IReadOnlyList<ModuleDiagnosticsDependencyEdge> VisibleDependencyEdges
-    {
-        get
-        {
-            if (Snapshot is null)
-            {
-                return [];
-            }
-
-            var activeKeys = Snapshot.Modules
-                .Where(static module => module.IsActive)
-                .Select(static module => module.ModuleKey)
-                .ToHashSet();
-            var activeEdges = Snapshot.Topology.Edges
-                .Where(edge => activeKeys.Contains(edge.SourceModule)
-                               && activeKeys.Contains(edge.TargetModule))
-                .ToArray();
-            if (ShowFullDependencyGraph || SelectedModule is null)
-            {
-                return activeEdges;
-            }
-
-            var visibleKeys = new HashSet<ModuleKey> { SelectedModule.ModuleKey };
-            var frontier = new HashSet<ModuleKey>(visibleKeys);
-            for (var depth = 0; depth < DependencyNeighborhoodDepth; depth++)
-            {
-                var nextFrontier = new HashSet<ModuleKey>();
-                foreach (var edge in activeEdges)
-                {
-                    if (frontier.Contains(edge.SourceModule) && !visibleKeys.Contains(edge.TargetModule))
-                    {
-                        nextFrontier.Add(edge.TargetModule);
-                    }
-
-                    if (frontier.Contains(edge.TargetModule) && !visibleKeys.Contains(edge.SourceModule))
-                    {
-                        nextFrontier.Add(edge.SourceModule);
-                    }
-                }
-
-                visibleKeys.UnionWith(nextFrontier);
-                frontier = nextFrontier;
-                if (frontier.Count == 0)
-                {
-                    break;
-                }
-            }
-
-            return activeEdges
-                .Where(edge => visibleKeys.Contains(edge.SourceModule) && visibleKeys.Contains(edge.TargetModule))
-                .ToArray();
-        }
-    }
-
-    /// <summary>Gets modules visible in the current dependency projection.</summary>
-    public IReadOnlyList<ModuleDiagnosticsModule> VisibleDependencyModules
-    {
-        get
-        {
-            if (Snapshot is null)
-            {
-                return [];
-            }
-
-            if (ShowFullDependencyGraph || SelectedModule is null)
-            {
-                return Snapshot.Modules.Where(static module => module.IsActive).ToArray();
-            }
-
-            var keys = VisibleDependencyEdges
-                .SelectMany(static edge => new[] { edge.SourceModule, edge.TargetModule })
-                .Append(SelectedModule.ModuleKey)
-                .ToHashSet();
-            return Snapshot.Modules.Where(module => keys.Contains(module.ModuleKey)).ToArray();
-        }
-    }
+    /// <summary>Gets the last explanation failure for the current selection, if any.</summary>
+    public string? SelectedModuleExplanationError { get; private set; }
 
     /// <summary>Gets the safely projected options already loaded for the selected module.</summary>
     public ModuleOptionDiagnostics? SelectedModuleOptions =>
@@ -362,64 +138,6 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
     public int AssemblyAttentionCount => AssemblyInventory is null
         ? 0
         : AssemblyInventory.ResolutionFailedCount + AssemblyInventory.PartialTypeLoadCount;
-
-    /// <summary>Gets the number of assemblies in the resolved type-discovery scan scope.</summary>
-    public int AssemblyScanScopeCount => AssemblyInventory is null
-        ? 0
-        : AssemblyInventory.ScannedCount
-          + AssemblyInventory.NotScannedCount
-          + AssemblyInventory.PartialTypeLoadCount;
-
-    /// <summary>Gets assembly records after the selected facet, local search, and attention-first ordering.</summary>
-    public IReadOnlyList<TypeDiscoveryAssemblyRecord> FilteredAssemblies
-    {
-        get
-        {
-            if (AssemblyInventory is null)
-            {
-                return [];
-            }
-
-            IEnumerable<TypeDiscoveryAssemblyRecord> assemblies = AssemblyInventory.Assemblies;
-            assemblies = AssemblyFacet switch
-            {
-                AssemblyInventoryFacet.Attention => assemblies.Where(static assembly =>
-                    assembly.Outcome is TypeDiscoveryAssemblyOutcome.ResolutionFailed
-                        or TypeDiscoveryAssemblyOutcome.PartialTypeLoad),
-                AssemblyInventoryFacet.ScanScope => assemblies.Where(static assembly =>
-                    assembly.Outcome is TypeDiscoveryAssemblyOutcome.Scanned
-                        or TypeDiscoveryAssemblyOutcome.ResolvedNotScanned
-                        or TypeDiscoveryAssemblyOutcome.PartialTypeLoad),
-                AssemblyInventoryFacet.Excluded => assemblies.Where(static assembly =>
-                    assembly.Outcome == TypeDiscoveryAssemblyOutcome.Excluded),
-                _ => assemblies
-            };
-
-            if (!string.IsNullOrWhiteSpace(AssemblySearch))
-            {
-                var search = AssemblySearch.Trim();
-                assemblies = assemblies.Where(assembly =>
-                    assembly.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
-                    || (assembly.Version?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
-                    || (assembly.Location?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
-                    || (assembly.Failure?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
-            }
-
-            return assemblies
-                .OrderBy(static assembly => AssemblyOutcomeOrder(assembly.Outcome))
-                .ThenBy(static assembly => assembly.Name, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-        }
-    }
-
-    /// <summary>Gets the current assembly inventory page.</summary>
-    public IReadOnlyList<TypeDiscoveryAssemblyRecord> PagedAssemblies => FilteredAssemblies
-        .Skip((AssemblyPage - 1) * AssemblyPageSize)
-        .Take(AssemblyPageSize)
-        .ToArray();
-
-    /// <summary>Gets the total assembly page count.</summary>
-    public int AssemblyPageCount => Math.Max(1, (int)Math.Ceiling(FilteredAssemblies.Count / (double)AssemblyPageSize));
 
     /// <summary>Loads the first snapshot and starts the one-second live polling clock only when needed.</summary>
     public Task InitializeAsync()
@@ -450,6 +168,7 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
         if (result is not null && result.IsSuccess() && result.Data is { } resources)
         {
             ResourceActivations = resources;
+            ResourceActivationsReadAt = DateTimeOffset.UtcNow;
             ResourceActivationsState = ModuleSystemLazyLoadState.Ready;
         }
         else
@@ -459,76 +178,23 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
         NotifyChanged();
     }
 
-    /// <summary>Updates the deep-linkable workbench section.</summary>
-    public void SetSection(ModuleSystemWorkbenchSection section)
-    {
-        if (Section == section)
-        {
-            return;
-        }
-
-        Section = section;
-        NotifyChanged();
-    }
-
     /// <summary>Selects a module and synchronizes every workbench evidence view.</summary>
     public void SelectModule(ModuleDiagnosticsModule? module, bool openDrawer = true, int drawerTabIndex = 0)
     {
         var nextTabIndex = Math.Max(0, drawerTabIndex);
-        if (SelectedModule?.ModuleKey != module?.ModuleKey
+        var selectionChanged = SelectedModule?.ModuleKey != module?.ModuleKey;
+        if (selectionChanged
             || (ModuleDrawerTabIndex == MODULE_DRAWER_CONFIGURATION_TAB_INDEX
                 && nextTabIndex != MODULE_DRAWER_CONFIGURATION_TAB_INDEX))
         {
             InvalidateOptionDiagnosticsRequests();
         }
 
-        if (SelectedTraceSpanId is not null)
-        {
-            var selectedSpan = Snapshot?.TraceSpans.FirstOrDefault(span =>
-                string.Equals(span.SpanId, SelectedTraceSpanId, StringComparison.Ordinal));
-            if (module is null || selectedSpan?.ModuleKey != module.ModuleKey)
-            {
-                SelectedTraceSpanId = null;
-            }
-        }
-
         SelectedModule = module;
+        if (selectionChanged) ResetExplanationRequest();
         IsModuleDrawerOpen = module is not null && openDrawer;
-        if (IsModuleDrawerOpen)
-        {
-            IsHelpDrawerOpen = false;
-        }
         ModuleDrawerTabIndex = nextTabIndex;
         NotifyChanged();
-    }
-
-    /// <summary>Selects a diagnostics trace interval and synchronizes its owning module when present.</summary>
-    public void SelectTraceSpan(ModuleDiagnosticsTraceSpan span)
-    {
-        ArgumentNullException.ThrowIfNull(span);
-        SelectedTraceSpanId = span.SpanId;
-        if (span.ModuleKey is { } moduleKey && Snapshot is not null)
-        {
-            if (SelectedModule?.ModuleKey != moduleKey
-                || ModuleDrawerTabIndex == MODULE_DRAWER_CONFIGURATION_TAB_INDEX)
-            {
-                InvalidateOptionDiagnosticsRequests();
-            }
-
-            SelectedModule = Snapshot.Modules.FirstOrDefault(module => module.ModuleKey == moduleKey);
-            IsModuleDrawerOpen = SelectedModule is not null;
-            ModuleDrawerTabIndex = 1;
-        }
-
-        NotifyChanged();
-    }
-
-    /// <summary>Selects a module from its URL-safe, assembly-qualified portable identity.</summary>
-    public void SelectModule(string? moduleId, bool openDrawer)
-    {
-        var module = Snapshot?.Modules.FirstOrDefault(candidate =>
-            string.Equals(candidate.ModuleKey.Id, moduleId, StringComparison.Ordinal));
-        SelectModule(module, openDrawer);
     }
 
     /// <summary>Closes the module detail drawer without clearing synchronized selection.</summary>
@@ -539,19 +205,7 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
         NotifyChanged();
     }
 
-    /// <summary>Opens or closes the help drawer.</summary>
-    public void SetHelpDrawer(bool isOpen)
-    {
-        IsHelpDrawerOpen = isOpen;
-        if (isOpen)
-        {
-            IsModuleDrawerOpen = false;
-            InvalidateOptionDiagnosticsRequests();
-        }
-        NotifyChanged();
-    }
-
-    /// <summary>Sets the module drawer tab and lazily loads bounded configuration when that view opens.</summary>
+    /// <summary>Sets the drawer tab and retires configuration requests when leaving Options.</summary>
     public void SetModuleDrawerTab(int tabIndex)
     {
         var nextTabIndex = Math.Max(0, tabIndex);
@@ -600,6 +254,69 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
         return await EnsureAuthorizedAsync()
             ? await _calls.CreateExport()
             : Result.Failure<ModuleDiagnosticsExport>("Module diagnostics access was denied.");
+    }
+
+    /// <summary>
+    /// Loads composition provenance on demand. Successful results are shared by the drawer and graph
+    /// until the composition or revision changes. A retry supersedes any outstanding request.
+    /// </summary>
+    public async Task EnsureSelectedModuleExplanationLoadedAsync(bool retry = false)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (SelectedModule is not { } module || _calls.ExplainModule is not { } explain) return;
+        if (!retry && SelectedModuleExplanationState is ModuleSystemLazyLoadState.Loading or ModuleSystemLazyLoadState.Ready)
+            return;
+
+        var key = module.ModuleKey;
+        _explanations.Remove(key);
+        ResetExplanationRequest();
+        using var request = new CancellationTokenSource();
+        _explanationRequest = request;
+        bool IsCurrent() => !_disposed && ReferenceEquals(_explanationRequest, request);
+        SelectedModuleExplanationState = ModuleSystemLazyLoadState.Loading;
+        NotifyChanged();
+        try
+        {
+            var authorized = await EnsureAuthorizedAsync(IsCurrent);
+            if (!IsCurrent()) return;
+            if (!authorized)
+            {
+                SelectedModuleExplanationError = "Module diagnostics access was denied.";
+            }
+            else
+            {
+                var result = await explain(key, request.Token);
+                if (!IsCurrent()) return;
+                if (result.IsSuccess() && result.Data is { } explanation)
+                    _explanations[key] = explanation;
+                else
+                    SelectedModuleExplanationError = result.WithoutData().Message ?? "Module explanation unavailable.";
+            }
+
+            SelectedModuleExplanationState = SelectedModuleExplanationError is null
+                ? ModuleSystemLazyLoadState.Ready
+                : ModuleSystemLazyLoadState.Failed;
+            NotifyChanged();
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // A new selection, refresh or teardown has already replaced this request.
+        }
+        finally
+        {
+            if (IsCurrent()) _explanationRequest = null;
+        }
+    }
+
+    private void ResetExplanationRequest()
+    {
+        var previous = _explanationRequest;
+        _explanationRequest = null;
+        previous?.Cancel();
+        SelectedModuleExplanationError = null;
+        SelectedModuleExplanationState = SelectedModuleExplanation is null
+            ? ModuleSystemLazyLoadState.NotRequested
+            : ModuleSystemLazyLoadState.Ready;
     }
 
     /// <summary>Loads or retries the selected module's public configuration catalog with bounded values.</summary>
@@ -731,97 +448,9 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
         return true;
     }
 
-    /// <summary>Updates all module catalog filters atomically and returns to page one.</summary>
-    public void SetModuleFilters(
-        string search,
-        ModuleCatalogStateFilter state,
-        ModuleCatalogCapabilityFilter capability,
-        string? assembly,
-        bool onlyWithDependencies,
-        double minimumCostMs)
-    {
-        ModuleSearch = search ?? string.Empty;
-        ModuleStateFilter = state;
-        ModuleCapabilityFilter = capability;
-        ModuleAssemblyFilter = string.IsNullOrWhiteSpace(assembly) ? null : assembly;
-        OnlyModulesWithDependencies = onlyWithDependencies;
-        MinimumModuleCostMs = Math.Max(0, minimumCostMs);
-        ModulePage = 1;
-        NotifyChanged();
-    }
-
-    /// <summary>Updates module catalog paging.</summary>
-    public void SetModulePaging(int page, int pageSize)
-    {
-        ModulePageSize = pageSize is 25 or 50 or 100 ? pageSize : 25;
-        ModulePage = Math.Clamp(page, 1, ModulePageCount);
-        NotifyChanged();
-    }
-
-    /// <summary>Updates the explicit performance contributor visibility controls.</summary>
-    public void SetPerformanceFilters(int limit, double minimumDurationMs, bool hideZeroDuration)
-    {
-        PerformanceContributorLimit = limit is 0 or 10 or 25 or 50 ? limit : 10;
-        PerformanceMinimumDurationMs = Math.Max(0, minimumDurationMs);
-        HideZeroDurationContributors = hideZeroDuration;
-        NotifyChanged();
-    }
-
-    /// <summary>Switches between the complete host topology and the selected-module neighborhood.</summary>
-    public void SetShowFullDependencyGraph(bool showFullGraph)
-    {
-        ShowFullDependencyGraph = showFullGraph;
-        NotifyChanged();
-    }
-
-    /// <summary>Expands the selected neighborhood by one hop, up to three hops.</summary>
-    public void ExpandDependencyNeighborhood()
-    {
-        DependencyNeighborhoodDepth = Math.Min(3, DependencyNeighborhoodDepth + 1);
-        NotifyChanged();
-    }
-
-    /// <summary>Returns dependency exploration to its one-hop selected-module default.</summary>
-    public void ResetDependencyNeighborhood()
-    {
-        DependencyNeighborhoodDepth = 1;
-        ShowFullDependencyGraph = false;
-        NotifyChanged();
-    }
-
-    /// <summary>Shows or hides the keyboard-accessible direct-edge table.</summary>
-    public void SetShowDependencyTable(bool showTable)
-    {
-        ShowDependencyTable = showTable;
-        NotifyChanged();
-    }
-
-    /// <summary>Updates assembly search and resets its page.</summary>
-    public void SetAssemblySearch(string value)
-    {
-        AssemblySearch = value ?? string.Empty;
-        AssemblyPage = 1;
-        NotifyChanged();
-    }
-
-    /// <summary>Changes the assembly explorer facet and returns to its first page.</summary>
-    public void SetAssemblyFacet(AssemblyInventoryFacet facet)
-    {
-        AssemblyFacet = facet;
-        AssemblyPage = 1;
-        NotifyChanged();
-    }
-
-    /// <summary>Updates assembly paging.</summary>
-    public void SetAssemblyPaging(int page, int pageSize)
-    {
-        AssemblyPageSize = pageSize is 10 or 25 or 50 ? pageSize : 10;
-        AssemblyPage = Math.Clamp(page, 1, AssemblyPageCount);
-        NotifyChanged();
-    }
-
     internal int BeginSnapshotRequest(bool isInitial)
     {
+        ResetExplanationRequest();
         var requestVersion = Interlocked.Increment(ref _snapshotRequestVersion);
         LoadState = isInitial
             ? ModuleSystemWorkbenchLoadState.InitialLoading
@@ -856,6 +485,12 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
 
             NotifyChanged();
             return true;
+        }
+
+        if (Snapshot?.CompositionId != snapshot.CompositionId || Snapshot.Revision != snapshot.Revision)
+        {
+            _explanations.Clear();
+            ResetExplanationRequest();
         }
 
         if (!ReferenceEquals(Snapshot, snapshot)) Evidence = new(snapshot);
@@ -903,10 +538,6 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
             AssemblyInventory = inventory;
             AssemblyInventoryState = ModuleSystemLazyLoadState.Ready;
             AssemblyInventoryError = null;
-            AssemblyFacet = inventory.ResolutionFailedCount + inventory.PartialTypeLoadCount > 0
-                ? AssemblyInventoryFacet.Attention
-                : AssemblyInventoryFacet.ScanScope;
-            AssemblyPage = 1;
         }
 
         NotifyChanged();
@@ -922,6 +553,8 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
         }
 
         _disposed = true;
+        _explanations.Clear();
+        ResetExplanationRequest();
         InvalidateOptionDiagnosticsRequests();
         _optionsByModule.Clear();
         _optionLoadsByModule.Clear();
@@ -994,13 +627,6 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
     private void ReconcileSelection(ModuleDiagnosticsSnapshot snapshot)
     {
         InvalidateOptionDiagnosticsRequests();
-        if (SelectedTraceSpanId is not null
-            && !snapshot.TraceSpans.Any(span =>
-                string.Equals(span.SpanId, SelectedTraceSpanId, StringComparison.Ordinal)))
-        {
-            SelectedTraceSpanId = null;
-        }
-
         if (SelectedModule is not null)
         {
             SelectedModule = snapshot.Modules.FirstOrDefault(module =>
@@ -1174,33 +800,7 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
 
     private static bool IsFiniteNonNegative(double value) => double.IsFinite(value) && value >= 0;
 
-    private static int AssemblyOutcomeOrder(TypeDiscoveryAssemblyOutcome outcome) => outcome switch
-    {
-        TypeDiscoveryAssemblyOutcome.ResolutionFailed => 0,
-        TypeDiscoveryAssemblyOutcome.PartialTypeLoad => 1,
-        TypeDiscoveryAssemblyOutcome.Scanned => 2,
-        TypeDiscoveryAssemblyOutcome.ResolvedNotScanned => 3,
-        TypeDiscoveryAssemblyOutcome.Excluded => 4,
-        _ => 5
-    };
-
     private sealed record ModuleOptionLoadEntry(ModuleSystemLazyLoadState State, string? Error);
-}
-
-/// <summary>Defines the factual lenses available in the assembly inventory explorer.</summary>
-public enum AssemblyInventoryFacet
-{
-    /// <summary>Shows resolution failures and partial type loads.</summary>
-    Attention,
-
-    /// <summary>Shows assemblies that belong to the resolved type-discovery scan scope.</summary>
-    ScanScope,
-
-    /// <summary>Shows assemblies excluded from the scan scope.</summary>
-    Excluded,
-
-    /// <summary>Shows every assembly considered by the inventory.</summary>
-    All
 }
 
 /// <summary>Defines stable baseline import failures whose display text belongs to Monica.UI.</summary>

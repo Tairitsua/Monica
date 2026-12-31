@@ -10,18 +10,15 @@
     },
     "Permissions": "服务权限目录"
   },
-  "Page": {
-    "Eyebrow": "平台 / 模块系统"
-  },
   "Access": {
     "DeniedTitle": "模块诊断不可用",
     "DeniedDescription": "查看此工作台需要 ModuleSystem.View 权限。"
   },
   "Actions": {
-    "ImportBaseline": "导入 JSON 基线",
-    "Export": "导出",
+    "ImportBaseline": "导入 JSON",
+    "Export": "导出脱敏 JSON",
     "Refresh": "刷新",
-    "RemoveBaseline": "清除基线",
+    "RemoveBaseline": "移除基线",
     "Retry": "重试",
     "CopyCompositionId": "复制完整组合 ID",
     "Permissions": "查看模块权限"
@@ -120,7 +117,8 @@
       "Breakdown": "回调 {0}；启动任务 {1}；累计记录耗时 {2}。"
     },
     "Dependencies": {
-      "OpenExplorer": "打开邻域浏览器"
+      "OpenExplorer": "在图谱中查看",
+      "Paths": "追踪路径"
     },
     "Options": {
       "Loading": "正在加载模块配置…",
@@ -129,18 +127,35 @@
     "Errors": {
       "Empty": "没有与此模块关联的结构化诊断发现。"
     },
-    "Identity": "身份"
+    "Identity": "身份",
+    "Provenance": {
+      "Title": "组合溯源",
+      "Root": "宿主直接声明",
+      "First": "首次引入方式",
+      "Owner": "注册归属",
+      "Path": "引入路径",
+      "Kind": {
+        "HostRoot": "宿主根模块",
+        "Include": "伴随引入",
+        "Require": "硬依赖"
+      },
+      "DisabledChain": "禁用链路",
+      "Required": "必需能力",
+      "Satisfied": "已满足",
+      "Missing": "缺失能力",
+      "Contributions": "配置来源（{0}）",
+      "NotExecuted": "模块已禁用，声明的配置回调未执行。",
+      "Module": "模块",
+      "Host": "宿主",
+      "Default": "默认配置",
+      "Profile": "命名配置 · {0}",
+      "Failed": "无法加载组合溯源信息"
+    }
   },
   "Help": {
     "Title": "诊断术语"
   },
   "Enums": {
-    "Outcome": {
-      "Succeeded": "成功",
-      "Degraded": "降级",
-      "Failed": "失败",
-      "Live": "进行中"
-    },
     "Phase": {
       "None": "尚未开始",
       "Describe": "描述依赖",
@@ -210,10 +225,10 @@
   "Workbench": {
     "Titles": {
       "Overview": "模块系统概览",
-      "Performance": "启动耗时与性能",
-      "Modules": "模块目录与配置",
+      "Performance": "组合性能与时间线",
+      "Modules": "模块目录",
       "Dependencies": "模块依赖拓扑",
-      "Discovery": "程序集与类型发现"
+      "Discovery": "类型发现与程序集"
     },
     "Outcomes": {
       "Succeeded": "已完成 · 正常",
@@ -226,10 +241,7 @@
       "Production": "生产环境",
       "Staging": "预发布环境"
     },
-    "HostSnapshot": "宿主快照",
-    "Revision": "修订 #{0}",
     "Captured": "采集时间",
-    "NotCaptured": "尚未采集",
     "Close": "关闭",
     "Duration": "耗时",
     "Attention": "需关注",
@@ -247,7 +259,8 @@
       "All": "全部来源",
       "Framework": "官方",
       "Ecosystem": "生态",
-      "Custom": "自定义"
+      "Custom": "自定义",
+      "Convention": "来源按程序集和命名空间约定分类，不代表信任级别或权限。"
     },
     "Capabilities": {
       "core": "核心",
@@ -270,16 +283,14 @@
       "Body": "调试诊断可能包含更多上下文。工作台访问仍由宿主授权策略控制。"
     },
     "Baseline": {
-      "Compare": "基线对比",
-      "Capture": "使用当前快照作为基线",
+      "Capture": "采集当前基线",
       "Active": "基线 {0} · 修订 #{1}",
       "ViewDiff": "查看性能对比",
-      "Diff": "基线对比",
-      "Ghost": "基线计时",
       "NoDeltas": "未检测到模块开销变化。",
       "Regressions": "开销增幅最大",
       "Improvements": "开销降幅最大",
-      "ImportHelp": "请选择从模块系统工作台导出的 JSON 快照。"
+      "ImportHelp": "请选择从模块系统工作台导出的 JSON 快照。",
+      "Tools": "基线与导出"
     },
     "Overview": {
       "Startup": "应用就绪启动耗时",
@@ -287,57 +298,57 @@
       "StartupPopulation": "总启动 · 其中 Monica 组合 {0}",
       "CompositionPopulation": "从 Monica 组合起点计时",
       "Overhead": "模块组合以外的宿主耗时 · {0}",
-      "Untracked": "当前宿主未记录完整的应用启动耗时，时间线仅使用 Monica 组合时钟。",
-      "Active": "活跃模块 {0}/{1}",
-      "Errors": "启动错误 {0}",
-      "Budgets": "超预算 {0}",
-      "Barriers": "阻塞等待 {0}",
-      "Held": "暂缓或禁用资源 {0}",
-      "ActiveTitle": "活跃模块",
-      "ActiveMeta": "共声明 {0} 个 · {1} 已禁用",
-      "CompositionMeta": "服务注册 {0} · 类型发现 {1}",
-      "Topology": "依赖边与深度",
-      "DepthMeta": "最长前置依赖链 D{0}",
-      "Types": "扫描类型数",
-      "TypeMeta": "{0:N0} 个程序集 · 新增 {1:N0} 项服务",
+      "Untracked": "宿主未跟踪完整启动时长，此处仅展示 Monica 模块组合耗时。",
+      "Active": "{0} 个活跃",
+      "Errors": "{0} 个模块启动失败",
+      "Budgets": "{0}/{1} 项预算超限",
       "Attention": "请检查本次组合的 {0}。",
       "FindingsShort": "{0} 项启动发现",
       "Calm": "模块组合已完成，未记录启动问题。",
-      "Live": "模块组合仍在进行。",
-      "Largest": "记录开销最高的模块为 {0}，耗时 {1}。",
-      "FindingMeta": "{0} 项发现 · {1} 项启动错误",
+      "Live": "模块组合仍在进行，当前有 {0} 项并行启动任务。",
+      "Largest": "最大累计耗时来自 {0}。",
       "NoFindings": "未记录启动发现或预算超限。",
-      "Top": "最慢的五个模块",
-      "TopMeta": "已记录的串行回调和并行启动任务。",
       "NoCost": "尚无模块计时记录。",
-      "DepthTitle": "依赖深度分布",
-      "DepthPopulation": "按最长前置依赖链和能力划分 {0} 个活跃模块。"
+      "DepthTitle": "拓扑深度",
+      "DepthPopulation": "按最长前置依赖链和能力划分 {0} 个活跃模块。",
+      "OpenPerformance": "查看性能",
+      "Signals": "诊断与准入",
+      "SignalsNote": "启动诊断与实时资源准入决策",
+      "BarrierWait": "屏障等待 · {0}",
+      "Edges": "{0} 条硬依赖",
+      "Hub": " · {0} 被 {1} 个模块依赖",
+      "Discovered": "已枚举 {0:N0} 个类型"
     },
     "Timeline": {
-      "Title": "组合启动阶段分布",
-      "Clock": "Monica 组合时钟 · 0 ms 至 {0}。应用启动使用独立时钟。",
-      "Waterfall": "查看完整瀑布图",
-      "Empty": "尚未记录模块组合计时。",
-      "Hint": "悬停或聚焦可预览阶段，点击可固定读数。",
-      "Readout": "{0} 个区间 · 偏移 {1}–{2}",
-      "Lanes": {
-        "setup": "配置与准备",
-        "discovery": "类型发现",
-        "registration": "服务注册",
-        "work": "并行启动任务",
-        "barrier": "启动屏障",
-        "pipeline": "管道与端点"
-      }
+      "Title": "组合时间线",
+      "Empty": "当前缩放窗口内无记录区间。",
+      "Hint": "拖动上方时间线，框选要放大的范围。",
+      "GhostHint": "虚线表示匹配的基线区间。",
+      "Fit": "适应全程",
+      "Focus": "聚焦选中",
+      "Earlier": "向左平移",
+      "Later": "向右平移",
+      "Overview": "完整时间线",
+      "Detail": "放大区间",
+      "Framework": "框架阶段",
+      "Callbacks": "模块回调",
+      "Parallel": "并行与屏障",
+      "Commit": "任务提交 · {0}",
+      "Released": "释放屏障 · {0}",
+      "Unmatched": "基线无匹配区间",
+      "Registration": "服务注册耗时从组合开始计算到注册完成，涵盖多个区间。",
+      "OpenDiscovery": "查看类型发现",
+      "ZoomIn": "放大",
+      "ZoomOut": "缩小",
+      "Range": "偏移 {0}–{1}",
+      "Stage": "阶段 / 模块",
+      "Start": "开始偏移"
     },
     "Resources": {
-      "Title": "资源准入观察",
-      "Description": "当前宿主的实时资源激活决策。",
+      "Title": "资源准入",
+      "Description": "刷新只读取当前准入决策，不会启动资源。",
       "Refresh": "刷新资源",
-      "Resource": "资源",
-      "Kind": "类型",
-      "Mode": "激活模式",
-      "Reason": "原因",
-      "Calm": "没有暂缓或禁用的资源。",
+      "Calm": "没有非自动准入的资源。",
       "Empty": "暂无资源准入观测记录。",
       "Unavailable": "资源刷新失败",
       "RefreshFailed": "重试可读取当前的激活决策。",
@@ -348,7 +359,6 @@
       },
       "Kinds": {
         "Service": "依赖注入服务",
-        "RequestHandler": "请求处理器",
         "ExternalSubscription": "事件订阅",
         "Job": "调度作业",
         "HostedService": "后台服务",
@@ -387,47 +397,55 @@
         "DiscoveryRegistryWritable": "允许注册、心跳和选举。",
         "OutboxStagingOnly": "保留事务暂存，暂缓后台投递。",
         "OutboxDispatch": "允许事务发件箱自动投递。"
-      }
+      },
+      "NonAutomatic": "非自动",
+      "Search": "搜索资源、归属或原因",
+      "NoResults": "没有匹配的资源。",
+      "Factory": "不透明工厂"
     },
     "Performance": {
-      "Population": "{0:N0} 个计时区间 · 服务注册 {1}",
+      "Population": "服务注册 · {0} · 类型发现 · {1}",
       "Callbacks": "串行回调 {0}",
       "Work": "并行任务 {0}",
       "Wait": "屏障等待 {0}",
       "BudgetCount": "{0}/{1} 项超预算",
-      "Slowest": "最慢框架阶段为 {0}，耗时 {1}。",
-      "Longest": "最长模块回调位于 {0}，耗时 {1}。",
+      "Longest": "最长串行回调为 {0}。",
       "Budgets": "性能预算",
-      "NoBudgets": "当前宿主未配置启动性能预算。",
-      "Exceeded": "超预算",
-      "Within": "预算内",
-      "Actual": "实测 {0}",
-      "Limit": "上限 {0}",
-      "Blocking": "阻塞链与并行启动任务",
-      "NoBlocking": "未记录启动任务或屏障等待。",
-      "StartupWork": "并行启动任务",
-      "Queue": "排队 {0}"
-    },
-    "Waterfall": {
-      "Title": "模块组合执行瀑布图",
-      "Description": "从模块组合起点计时。选择区间可查看精确偏移和关联模块。",
-      "Zoom": "瀑布图缩放",
-      "ZoomIn": "放大",
-      "ZoomOut": "缩小",
-      "Fit": "适应视图",
-      "Stage": "阶段 / 模块",
-      "Start": "开始偏移",
-      "Activity": "活动",
-      "Range": "偏移 {0}–{1}",
-      "Table": "计时区间表",
-      "Empty": "没有符合当前选择的计时区间。",
-      "Kinds": {
-        "SystemStage": "框架阶段",
-        "discovery": "类型发现",
-        "ModuleCallback": "模块回调",
-        "StartupWork": "并行启动任务",
-        "StartupBarrier": "屏障等待"
-      }
+      "Blocking": "并行与阻塞",
+      "Queue": "排队 {0}",
+      "Composition": "模块组合",
+      "InFlight": "组合进行中",
+      "Recorded": "共记录 {0} 个跟踪区间。",
+      "WaitFinding": "并行注册在屏障处等待了 {0}。",
+      "NoWait": "服务注册阶段没有记录到屏障等待。",
+      "JumpCallback": "最长模块回调",
+      "JumpBarrier": "屏障等待",
+      "JumpWork": "并行任务",
+      "WithinCount": "{0} 项预算正常",
+      "Evidence": "性能证据视图",
+      "Description": "点击任意一行，在上方时间线上定位对应区间。",
+      "AllSpans": "全部区间",
+      "Search": "搜索阶段、模块或任务名…",
+      "Sort": "区间排序",
+      "ByDuration": "按耗时降序",
+      "ByStart": "按开始时间",
+      "Kind": "类别",
+      "Delta": "较基线",
+      "GroupWait": "{0} · 阻塞 {1}",
+      "Releaser": "释放屏障",
+      "Commit": "提交耗时 {0}",
+      "Owner": "所属模块",
+      "Task": "并行任务与屏障",
+      "QueueTime": "排队",
+      "Execution": "执行",
+      "Complete": "已完成",
+      "Running": "运行中",
+      "Failed": "失败",
+      "Added": "新增模块（{0}）",
+      "Removed": "移除模块（{0}）",
+      "TabBudgets": "性能预算",
+      "TabBaseline": "基线对比",
+      "EmptyLedger": "没有符合当前选择的计时区间。"
     },
     "Timing": {
       "UnnamedWork": "启动任务",
@@ -455,123 +473,134 @@
       }
     },
     "Modules": {
-      "ActiveLabel": "已声明的活跃模块",
-      "Population": "共 {0} 个声明 · 分布于 {1} 个程序集",
+      "ActiveLabel": "活跃模块",
+      "Population": "/ 已声明 {0} 个 · {1} 个程序集",
       "DisabledCount": "{0} 个已禁用",
       "AttentionCount": "{0} 个需关注",
-      "Matrix": "依赖深度 × 能力矩阵",
-      "MatrixHelp": "选择深度或能力可筛选目录，选择方块可打开模块证据。",
-      "ClearMatrix": "清除矩阵筛选",
       "NoActive": "依赖图中没有活跃模块。",
-      "Registry": "已声明模块目录",
+      "Registry": "模块目录与选项",
       "NoMatches": "没有模块符合当前筛选。",
-      "Range": "显示第 {0}–{1} 项 · 共 {2} 个匹配模块 · 已声明 {3} 个",
-      "Search": "搜索模块或程序集…",
+      "Search": "搜索模块、类型名、程序集或禁用原因…",
       "State": "模块状态",
       "Assemblies": "全部程序集",
-      "Sort": "模块排序",
-      "Capability": "能力",
-      "Cost": "记录开销",
+      "Sort": "排序",
+      "Capability": "全部能力",
+      "Cost": "累计耗时",
       "RowActions": "操作",
       "States": {
-        "all": "全部状态",
+        "all": "全部",
         "active": "活跃",
         "disabled": "已禁用",
         "failed": "需关注"
       },
       "Sorts": {
-        "cost": "按耗时",
+        "cost": "耗时最高",
         "order": "按注册顺序",
-        "dependents": "按直接依赖方",
-        "depth": "按依赖深度",
-        "name": "按名称"
-      }
+        "dependents": "被依赖最多",
+        "depth": "深度最高",
+        "name": "名称 A–Z"
+      },
+      "DirectoryHint": "按来源、状态、深度或程序集筛选。选择模块可查看证据与选项。",
+      "Hub": "直接依赖 {0} 的模块最多，共 {1} 个。",
+      "NoEdges": "活跃模块没有直接依赖。",
+      "Showing": "{0:N0} / {1:N0}",
+      "DepthSelected": "深度 D{0}",
+      "AllDepths": "全部深度",
+      "Identity": "模块与程序集",
+      "DepthOrder": "深度 / 顺序",
+      "Degrees": "依赖 / 被依赖",
+      "FilterAssembly": "按程序集 {0} 筛选",
+      "DegreeLink": "依赖 {0} 个模块 · 被 {1} 个模块依赖 · 打开邻域图",
+      "CostLink": "回调 {0} · 启动工作 {1} · 查看耗时详情",
+      "OptionsFor": "查看 {0} 的选项",
+      "Inspect": "查看 {0} 的详情",
+      "Scale": "条形图以当前页最高耗时（{0}）为满刻度。"
     },
     "Topology": {
-      "DirectEdges": "直接依赖边",
-      "Population": "连接 {0} 个活跃模块 · 最大深度 D{1}",
-      "Roots": "{0} 个无前置依赖的模块（D0）",
-      "Hubs": "{0} 个高扇入枢纽（≥{1} 个直接依赖方）",
-      "Leaves": "{0} 个无依赖方的模块",
+      "DirectEdges": "活跃硬依赖边",
+      "Population": "条 · {0} 个活跃模块 · 最大深度 D{1}",
+      "Roots": "D0 起点 {0}",
+      "Hubs": "高扇入枢纽 {0}（≥{1}）",
+      "Leaves": "叶端入口 {0}",
       "HubFinding": "{0} 的直接依赖方最多（{2} 个），共有 {1} 个模块会受到传递影响。",
       "Deepest": "最长前置依赖链终点为 {0}。",
       "NoEdges": "当前视图中没有符合条件的直接依赖。",
-      "Graph": "模块依赖图",
+      "Graph": "依赖图谱",
       "Scope": "图谱范围",
       "Scopes": {
-        "full": "完整宿主",
-        "neighborhood": "焦点邻域"
+        "full": "全图",
+        "neighborhood": "邻域"
       },
       "HopsLabel": "邻域跳数",
       "Hops": "{0} 跳",
       "Layout": "图谱布局",
       "Layouts": {
-        "constellation": "星群分布",
+        "constellation": "星图",
         "radial": "同心轨道",
-        "layered": "深度流向"
+        "layered": "层级流向"
       },
-      "Search": "高亮匹配模块…",
+      "Search": "定位模块…",
       "Expand": "展开画布",
-      "Collapse": "收起画布",
+      "Collapse": "恢复分栏",
       "Trace": "追踪模式",
       "Traces": {
-        "direct": "直接依赖",
-        "upstream": "上游链路",
-        "downstream": "影响范围"
+        "direct": "直接关联",
+        "upstream": "上游依赖链",
+        "downstream": "下游影响面"
       },
-      "Dock": "模块影响域检查器",
-      "NoFocus": "尚未选择焦点模块",
+      "Dock": "模块影响面板",
       "ClearFocus": "清除图谱焦点",
-      "DockHint": "选择节点以查看影响范围",
-      "DockDescription": "可查看前置依赖和依赖方。节点越大，直接依赖方越多。",
-      "HubList": "直接依赖方最多的模块",
-      "TransitiveUp": "所有前置依赖",
-      "Blast": "传递影响范围",
+      "DockHint": "选择一个模块查看影响面",
+      "DockDescription": "点击图谱节点或下方枢纽，追踪上游依赖与下游影响。",
+      "HubList": "高扇入枢纽",
+      "TransitiveUp": "传递上游",
+      "Blast": "下游影响面",
       "NoRelations": "此方向上没有关联模块。",
       "Degree": "{0} 项前置依赖 · {1} 个依赖方",
       "NodeLabel": "{0}，深度 D{1}，{2} 项前置依赖，{3} 个直接依赖方",
       "HoverHint": "悬停或聚焦节点以预览，选择节点以固定焦点。",
       "Viewport": "图谱视图控制",
       "FanInSize": "节点大小 · 直接依赖方",
-      "EdgeTable": "直接依赖明细",
-      "EdgeSearch": "搜索依赖方或前置模块…",
-      "RequiringModule": "依赖方模块",
-      "RequiredModule": "前置模块"
+      "View": "依赖视图",
+      "OneHop": "1 跳",
+      "IncludedBy": "伴随引入 · 引入方",
+      "IncludeNote": "Include 仅引入伴随模块，不构成硬依赖排序边。",
+      "TraceFrom": "从此模块追踪路径",
+      "TraceTo": "追踪指向此模块的路径"
     },
     "Discovery": {
-      "Issues": "需关注的程序集",
-      "InventoryUnknown": "程序集清单暂无数据",
-      "Population": "项加载问题 · 已扫描 {0}/{1}",
+      "Population": "枚举 {0:N0} 个类型 · {1:N0} 项查询",
       "Count": {
         "Scanned": "{0} 个完整扫描",
-        "PartialTypeLoad": "{0} 个部分加载",
-        "ResolutionFailed": "{0} 个解析失败",
+        "PartialTypeLoad": "部分加载 {0}",
+        "ResolutionFailed": "解析失败 {0}",
         "Excluded": "{0} 个已排除",
         "ResolvedNotScanned": "{0} 个已解析但未扫描"
       },
-      "AttentionCount": "{0} 项程序集加载告警",
-      "Find": "共枚举 {0} 个类型。查询匹配占类型发现耗时的 {1}（{2}），提交了 {3}。",
-      "Added": "{0:N0} 项新增服务",
+      "AttentionCount": "程序集加载异常 · {0:N0}",
       "Pipeline": "五阶段类型发现流水线",
-      "PipelineMeta": "程序集扫描、匹配和服务注册共耗时 {0}。",
       "Commit": {
-        "Added": "新增服务",
-        "Skipped": "跳过（已注册）",
+        "Added": "已新增",
+        "Skipped": "已有注册，已跳过",
         "Replaced": "已替换",
-        "Callbacks": "提交回调"
+        "Callbacks": "提交回调",
+        "Attempts": "次注册尝试",
+        "OpenStage": "在时间线中查看提交阶段",
+        "Recorded": "已记录 {0:N0} 个时间段 · 共 {1:N0} 次提交回调",
+        "NoSpans": "未记录提交回调时间段。",
+        "Start": "起始偏移",
+        "Duration": "耗时"
       },
-      "Consumers": "按模块查看类型消费",
       "ConsumersMeta": "共享查询只执行一次，其匹配结果分别计入各消费模块。",
       "NoConsumers": "没有模块声明类型发现查询。",
-      "QueryCount": "{0:N0} 个已编译查询",
+      "QueryCount": "查询 · {0:N0}",
       "Matches": "{0:N0} 项匹配",
       "Inventory": "程序集解析与扫描清单",
-      "Entry": "入口程序集 · {0}（{1}）",
       "EntryBadge": "入口",
       "DefaultAssemblies": "默认项目程序集",
       "Include": "包含规则",
       "Exclude": "排除规则",
-      "Search": "搜索程序集或路径…",
+      "Search": "搜索程序集、路径、版本或异常…",
       "NoAssemblies": "没有程序集符合当前筛选。",
       "Facets": {
         "attention": "需关注",
@@ -580,10 +609,11 @@
         "all": "全部"
       },
       "StageCounts": {
-        "Plans": "{0:N0} 个模块计划",
-        "Scan": "扫描范围 {0:N0} · 已排除 {1:N0}",
-        "Types": "{0:N0} 个类型 · 已排除 {1:N0}",
-        "Queries": "{0:N0} 个查询 · {1:N0} 项匹配"
+        "Plans": "{0:N0} 个计划",
+        "Scan": "范围内 {0:N0} 个",
+        "Types": "{0:N0} 个类型",
+        "Queries": "{0:N0} 项查询",
+        "Callbacks": "{0:N0} 次回调"
       },
       "Criteria": {
         "All": "所有已发现的业务类型",
@@ -598,6 +628,49 @@
         "Negated": "排除 {0}",
         "And": " 且 ",
         "Or": " 或 "
+      },
+      "Duration": "类型发现",
+      "Clean": "未记录程序集加载异常。",
+      "Dominant": "{0}占发现总耗时的 {1}。",
+      "ZeroQueries": "零命中查询 · {0:N0}",
+      "Stages": {
+        "TypeDiscoveryPlanDeclaration": "计划声明",
+        "TypeDiscoveryAssemblyResolution": "程序集解析",
+        "TypeDiscoveryTypeEnumeration": "类型枚举",
+        "TypeDiscoveryQueryEvaluation": "查询求值",
+        "TypeDiscoveryRegistrationCommit": "注册提交"
+      },
+      "PipelineNote": "条形图采用同一耗时刻度。查询求值和提交之间穿插了服务注册，因此五个阶段在启动时间线上并不连续。",
+      "OpenTrace": "查看时间线",
+      "WorkspaceHint": "选择上方阶段或切换视图，查看对应的记录。",
+      "WorkspacesLabel": "类型发现视图",
+      "Workspaces": {
+        "assemblies": "程序集",
+        "queries": "查询",
+        "commit": "DI 注册"
+      },
+      "ScanSummary": "扫描 {0:N0} 个程序集 · 排除 {1:N0} 个 → 枚举 {2:N0} 个类型",
+      "ScanRules": "扫描规则",
+      "EntryName": "入口程序集",
+      "LoadDiagnostic": "加载诊断",
+      "Version": "版本",
+      "Location": "路径",
+      "OpenModules": "查看此程序集中的模块（{0:N0}）",
+      "Query": {
+        "View": "查询分组",
+        "Distinct": "去重查询",
+        "Consumer": "按消费模块",
+        "Filter": "筛选查询",
+        "Shared": "共享",
+        "Zero": "零命中",
+        "Search": "搜索条件、类型或消费模块…",
+        "Full": "显示完整 CLR 名称",
+        "Short": "显示短名称",
+        "SharedCount": "{0:N0} 个模块共享",
+        "NoMatches": "没有符合当前筛选条件的查询。",
+        "NoCriteria": "未记录查询条件 · {0}",
+        "Overlap": "同一类型可命中多项查询，因此命中数之和可能超过枚举类型总数。",
+        "ZeroNote": "如果当前宿主没有为对应扩展点定义类型，零命中也属正常。"
       }
     },
     "Drawer": {
@@ -613,7 +686,7 @@
     "Glossary": {
       "Clock": {
         "Title": "启动与组合时钟",
-        "Description": "应用启动计时在宿主就绪时结束。瀑布图与泳道从 Monica 开始组合时计时。"
+        "Description": "应用启动计时在宿主就绪时结束。组合时间线从 Monica 开始组合时计时，框选上方区间可放大查看各项耗时。"
       },
       "Roles": {
         "Title": "模块能力",
@@ -635,6 +708,60 @@
         "Title": "诊断数据披露",
         "Description": "可移植快照省略选项值、本地路径、堆栈及原始异常。"
       }
+    },
+    "Paths": {
+      "Title": "路径追踪",
+      "Description": "默认展示最短硬依赖链，点击分支节点可切换路径。",
+      "From": "起始模块（消费方）",
+      "To": "目标模块（被依赖方）",
+      "Requires": "依赖",
+      "Swap": "互换起点与终点",
+      "Default": "恢复默认路径",
+      "Same": "起点与终点相同，请选择两个不同模块。",
+      "Missing": "在 {0} 跳以内未找到有向硬依赖路径。",
+      "ChooseTarget": "查找可达目标",
+      "ChooseSource": "查找依赖此目标的起点",
+      "Lengths": "路径跳数",
+      "Count": "共 {0} 条",
+      "Limit": "最多显示 {0} 条路径，每条不超过 {1} 跳",
+      "Previous": "上一条路径",
+      "Next": "下一条路径",
+      "Active": "当前选中路径",
+      "Alternate": "其他可选分支（点击切换）",
+      "Branch": "{0} · 经过此节点的 {1} 跳路径共 {2} 条",
+      "GraphJump": "在图谱中定位 {0}",
+      "Inspect": "查看 {0} 的证据"
+    },
+    "Capture": {
+      "Title": "捕获详情",
+      "HostKind": "宿主类型",
+      "Revision": "修订版本",
+      "CompositionId": "组合 ID",
+      "Environment": "环境",
+      "Debug": "调试模式",
+      "On": "已开启",
+      "Off": "已关闭"
+    },
+    "Cost": {
+      "Title": "模块耗时分布",
+      "Metric": "耗时口径",
+      "Total": "累计耗时",
+      "Serial": "串行回调",
+      "Parallel": "并行任务",
+      "Share": "占比",
+      "List": "查看模块目录",
+      "Trace": "查看时间线",
+      "NoteTotal": "面积按模块累计耗时分配。串行与并行区间可能重叠，累计值不等于实际启动时长。",
+      "NoteSerial": "仅统计各模块串行生命周期和提交回调的耗时。",
+      "NoteParallel": "仅统计服务注册阶段调度的并行启动任务耗时。"
+    },
+    "Budget": {
+      "Normal": "全部达标",
+      "Exceeded": "{0} 项超限",
+      "Within": "预算内",
+      "Threshold": "阈值 100%",
+      "Excess": "超出部分",
+      "Inspect": "{0} · 实测 {1} / 上限 {2} · 查看时间线"
     }
   }
 }

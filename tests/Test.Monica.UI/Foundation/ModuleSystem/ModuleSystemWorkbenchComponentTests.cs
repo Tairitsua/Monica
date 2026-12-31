@@ -172,7 +172,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
         await session.InitializeAsync();
         var cut = context.Render<ModuleWorkbenchModules>(parameters => parameters
             .Add(component => component.Session, session)
-            .Add(component => component.Route, CreateRoute(context, "/modules?q=Beta&state=active&cap=web")));
+            .Add(component => component.Route, CreateRoute(context, "/catalog?q=Beta&state=active&cap=web&asm=Test.Web&layer=1")));
 
         cut.Find(".ms-mod-table").TextContent.Should().Contain("BetaModule");
         cut.Find(".ms-mod-table").TextContent.Should().NotContain("AlphaModule");
@@ -187,7 +187,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
 
         var cut = context.Render<ModuleWorkbenchModules>(parameters => parameters
             .Add(component => component.Session, session)
-            .Add(component => component.Route, CreateRoute(context, "/modules")));
+            .Add(component => component.Route, CreateRoute(context, "/catalog")));
 
         var link = cut.FindAll(".ms-mod-table a.ms-row-link").Single(anchor => anchor.TextContent == "BetaModule");
         Uri.UnescapeDataString(link.GetAttribute("href")!).Should().Contain(ModuleSystemWorkbenchTestData.BetaKey.Id);
@@ -214,17 +214,17 @@ public sealed class ModuleSystemWorkbenchComponentTests
         cut.WaitForAssertion(() =>
         {
             session.AssemblyInventoryState.Should().Be(ModuleSystemLazyLoadState.Ready);
-            session.AssemblyFacet.Should().Be(AssemblyInventoryFacet.Attention);
             cut.Markup.Should().Contain("Failed.Assembly");
-            cut.FindAll(".ms-asm-card").Should().ContainSingle();
-            cut.Find(".ms-asm-card").TextContent.Should().NotContain("Scanned.Assembly");
-            cut.Markup.Should().Contain("Test.*");
-
+            cut.FindAll(".ms-asm-row").Should().ContainSingle();
+            cut.Find(".ms-asm-row[aria-pressed=true]").TextContent.Should().Contain("Failed.Assembly");
+            cut.Find(".ms-asm-detail").TextContent.Should().Contain("unavailable");
+            cut.Markup.Should().NotContain("Scanned.Assembly");
         });
+        cut.Find("button.ms-rules-toggle").Click();
+        cut.Markup.Should().Contain("Test.*").And.Contain("Test.Legacy.*");
 
         inventoryCalls.Should().Be(1);
-        session.FilteredAssemblies.Should().ContainSingle(record =>
-            record.Outcome == TypeDiscoveryAssemblyOutcome.ResolutionFailed);
+        session.AssemblyAttentionCount.Should().Be(1);
     }
 
     [Fact]
@@ -589,7 +589,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
 
         var performance = context.Render<ModuleWorkbenchPerformance>(parameters => parameters
             .Add(component => component.Session, session)
-            .Add(component => component.Route, CreateRoute(context, $"/performance?span={workSpans[11].SpanId}")));
+            .Add(component => component.Route, CreateRoute(context, $"/performance?panel=work&span={workSpans[11].SpanId}")));
 
         var barrierRows = performance.FindAll(".ms-block-row")
             .Where(row => row.TextContent.Contains("Enums:Barrier:BeforePostConfigureServices", StringComparison.Ordinal));
@@ -598,22 +598,173 @@ public sealed class ModuleSystemWorkbenchComponentTests
     }
 
     [Fact]
-    public async Task Waterfall_interval_can_drive_selection_and_focus_without_losing_exact_timing()
+    public async Task Timeline_WhenDeepLinked_ShouldPreserveTheSelectedSpanAndRangeOnZoom()
     {
         await using var context = new ModuleSystemWorkbenchUiTestContext();
         await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls());
         await session.InitializeAsync();
-        var cut = context.Render<ModuleCompositionWaterfall>(parameters => parameters
+        var cut = context.Render<ModuleCompositionTimeline>(parameters => parameters
             .Add(component => component.Session, session)
             .Add(component => component.Route, CreateRoute(context, "/performance?span=span-alpha")));
 
         var navigation = context.Services.GetRequiredService<NavigationManager>();
         cut.Find("button[data-span-id='span-alpha']").GetAttribute("aria-pressed").Should().Be("true");
-        cut.Find(".ms-wf-selection").TextContent.Should().Contain("AlphaModule");
-        cut.Find(".ms-wf-selection a").GetAttribute("href").Should().Contain("tab=timing");
-        cut.FindAll(".ms-wf-zoom button")[1].Click();
+        cut.Find(".ms-span-readout").TextContent.Should().Contain("AlphaModule");
+        cut.Find(".ms-span-readout a").GetAttribute("href").Should().Contain("tab=timing");
+        cut.Find("button[data-span-id='span-alpha']").GetAttribute("title").Should().Contain("1.0000 ms").And.Contain("7.0000 ms");
+        cut.Find(".ms-zoom-stepper button[aria-label='Workbench:Timeline:ZoomIn']").Click();
 
-        new Uri(navigation.Uri).Query.Should().Contain("zoom=2").And.Contain("span=span-alpha");
+        new Uri(navigation.Uri).Query.Should().Contain("t0=").And.Contain("t1=").And.Contain("span=span-alpha");
+    }
+
+    [Theory]
+    [InlineData("summary")]
+    [InlineData("dependencies")]
+    [InlineData("options")]
+    public async Task Drawer_WhenOpeningAnEvidenceTab_ShouldLoadOnlyTheSelectedModulesExplanation(string tab)
+    {
+        var calls = new List<ModuleKey>();
+        var key = ModuleSystemWorkbenchTestData.BetaKey;
+        var source = ModuleSystemWorkbenchTestData.AlphaKey;
+        await using var context = new ModuleSystemWorkbenchUiTestContext(configureServices: services =>
+        {
+            AddOperationalAccess(services, allow: true);
+            services.AddSingleton(new ModuleSystemWorkbenchSessionFactory(ModuleSystemWorkbenchTestData.Calls() with
+            {
+                ExplainModule = (module, _) =>
+                {
+                    calls.Add(module);
+                    return Task.FromResult(Result.Success(ModuleSystemWorkbenchTestData.Explanation(module) with
+                    {
+                        FirstIntroduction = new(ModuleIntroductionKind.Include, source.Id),
+                        InclusionPath = [new(ModuleIntroductionKind.HostRoot, source.Id), new(ModuleIntroductionKind.Include, key.Id)],
+                        IncludedBy = [source.Id],
+                        OptionContributions = [new(source.Id, "Registration.Owner", "profile-name", 0, false)]
+                    }));
+                }
+            }));
+        });
+        context.Services.GetRequiredService<NavigationManager>()
+            .NavigateTo($"/modules/catalog?module={Uri.EscapeDataString(key.Id)}&tab={tab}");
+        var cut = context.Render<ModuleSystemPage>();
+
+        cut.WaitForAssertion(() =>
+        {
+            var dialog = cut.Find("dialog");
+            dialog.QuerySelectorAll("a").Should().Contain(link =>
+                Uri.UnescapeDataString(link.GetAttribute("href")!).Contains(source.Id));
+            if (tab == "options")
+                dialog.TextContent.Should().Contain("Registration.Owner");
+            calls.Should().Equal(key);
+        });
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData(30.0, 0)]
+    [InlineData(15.0, 1)]
+    public async Task Overview_shows_configured_budgets_but_only_exceeded_limits_mark_the_performance_route(
+        double? limit, int expectedAlerts)
+    {
+        var source = ModuleSystemWorkbenchTestData.Snapshot();
+        var snapshot = source with
+        {
+            Summary = source.Summary with
+            {
+                PerformanceBudgets = limit is { } ms
+                    ? [new ModulePerformanceBudgetEvaluation
+                    {
+                        Kind = ModulePerformanceBudgetKind.TotalComposition,
+                        ActualDurationMs = source.Summary.TotalCompositionDurationMs,
+                        LimitDurationMs = ms
+                    }]
+                    : []
+            }
+        };
+        await using var context = new ModuleSystemWorkbenchUiTestContext(configureServices: services =>
+        {
+            AddOperationalAccess(services, allow: true);
+            services.AddSingleton(new ModuleSystemWorkbenchSessionFactory(ModuleSystemWorkbenchTestData.Calls(
+                snapshot: () => Result.Success(snapshot))));
+        });
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo("/modules");
+        var page = context.Render<ModuleSystemPage>();
+
+        page.WaitForAssertion(() =>
+        {
+            var perf = page.Find("nav a[href$='/modules/performance']");
+            perf.TextContent.Split("Sections:Performance")[^1].Trim().Should().Be(expectedAlerts == 0 ? "" : "1");
+            page.FindComponents<ModulePerformanceBudgets>().Should().HaveCount(limit.HasValue ? 1 : 0);
+            page.FindAll("a[href*='state=active']").Should().NotBeEmpty();
+            page.FindAll("a[href*='panel=budgets']").Any().Should().Be(limit.HasValue);
+            page.FindComponent<ModuleCostTreemap>().FindAll("a[href*='tab=timing']").Should().NotBeEmpty();
+        });
+    }
+
+    [Fact]
+    public async Task Graph_focus_loads_companion_evidence_without_opening_the_drawer_or_treating_it_as_a_hard_edge()
+    {
+        var key = ModuleSystemWorkbenchTestData.BetaKey;
+        var source = ModuleSystemWorkbenchTestData.AlphaKey;
+        var calls = new List<ModuleKey>();
+        await using var context = new ModuleSystemWorkbenchUiTestContext(configureServices: services =>
+        {
+            AddOperationalAccess(services, allow: true);
+            services.AddSingleton(new ModuleSystemWorkbenchSessionFactory(ModuleSystemWorkbenchTestData.Calls() with
+            {
+                ExplainModule = (module, _) =>
+                {
+                    calls.Add(module);
+                    return Task.FromResult(Result.Success(ModuleSystemWorkbenchTestData.Explanation(module) with
+                    {
+                        IncludedBy = module == source ? [key.Id] : []
+                    }));
+                }
+            }));
+        });
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo($"/modules/dependencies?focus={Uri.EscapeDataString(source.Id)}");
+        var page = context.Render<ModuleSystemPage>();
+
+        page.WaitForAssertion(() =>
+        {
+            var dock = page.Find("aside[aria-label='Workbench:Topology:Dock']");
+            dock.TextContent.Should().Contain("Workbench:Topology:IncludedBy");
+            page.FindComponent<ModuleDependencyGraphCanvas>().Instance.Edges.Should().ContainSingle();
+            page.FindComponent<ModuleWorkbenchModuleDrawer>().Instance.Session.IsModuleDrawerOpen.Should().BeFalse();
+            calls.Should().Equal(source);
+        });
+
+        await page.InvokeAsync(() => navigation.NavigateTo($"/modules/dependencies?focus={Uri.EscapeDataString(key.Id)}"));
+        page.WaitForAssertion(() =>
+        {
+            page.Find("aside[aria-label='Workbench:Topology:Dock']").TextContent.Should().NotContain("Workbench:Topology:IncludedBy");
+            calls.Should().Equal(source, key);
+        });
+    }
+
+    [Theory]
+    [InlineData("paths")]
+    [InlineData("graph")]
+    public async Task Catalog_only_access_keeps_hard_edges_navigable_without_private_inspection(string view)
+    {
+        await using var context = new ModuleSystemWorkbenchUiTestContext();
+        var snapshot = ModuleSystemWorkbenchTestData.Snapshot();
+        var catalog = new ModuleCatalogSnapshot(snapshot.Revision, true, snapshot.Outcome, 2, 0, 0,
+            snapshot.Modules, snapshot.Topology, []);
+        var route = CreateRoute(context, $"/dependencies?view={view}&focus={Uri.EscapeDataString(ModuleSystemWorkbenchTestData.BetaKey.Id)}");
+        var cut = context.Render<ModuleWorkbenchDependencies>(parameters => parameters
+            .Add(component => component.Catalog, catalog)
+            .Add(component => component.Route, route));
+
+        var links = cut.FindAll("a").Select(link => link.GetAttribute("href")!).ToArray();
+        links.Should().NotContain(link => link.Contains("module="));
+        links.Should().Contain(link => link.Contains("focus=") && Uri.UnescapeDataString(link).Contains(ModuleSystemWorkbenchTestData.AlphaKey.Id));
+        cut.Markup.Should().NotContain("Workbench:Topology:IncludedBy");
+        if (view == "graph")
+            cut.FindComponent<ModuleDependencyGraphCanvas>().Instance.Edges.Should().ContainSingle();
+        else
+            cut.FindAll("select").Should().HaveCount(2);
     }
 
     private static void AddOperationalAccess(IServiceCollection services, bool allow)

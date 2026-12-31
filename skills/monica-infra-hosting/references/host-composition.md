@@ -97,9 +97,13 @@ The service permission catalog is a separate Platform destination. Link to it wi
 
 Filter by `ModuleOrigin` to locate custom modules alongside Framework (`Monica.*` assembly with namespace `Monica.Modules`) and Ecosystem (for example `Acme.Monica.Reports` with namespace `Acme.Monica.Reports.Modules`). Other combinations are Custom. Naming confers no trust or privileges.
 
-On `/performance`, compare registration time with worker execution and barrier wait. Only boundaries with scheduled work appear. A zero wait means the work had completed when registration reached the boundary. Worker execution can overlap serial callbacks, so adding the durations overstates elapsed time. `MaxConcurrentStartupWorkItems` limits workers independently of the registration thread.
+Use `/modules/dependencies?view=paths` to trace active `Require` edges from a consumer to a prerequisite. The explorer shows shortest paths first, up to 80 paths and 10 hops. An empty result cannot rule out longer chains. For unexpected registration or disablement, inspect the module with `ModuleSystem.View`. The drawer loads `ExplainModuleAsync` on demand. Its inclusion path can contain `Include`, which introduces companions without imposing initialization order. Catalog access alone exposes neither provenance nor option contributions.
 
-Refresh reads existing composition and current activation records without rescanning. The default view shows Manual and Disabled resources. Choose All for Automatic. Baseline import accepts up to 10 MiB of JSON for timing comparison. Exports omit option values, assembly paths, stack traces and discovery criteria.
+On `/modules/performance?span=<spanId>`, compare registration time with worker execution and barrier wait. Only boundaries with scheduled work appear. A zero wait means the work had completed when registration reached the boundary. Worker execution can overlap serial callbacks, so adding the durations overstates elapsed time. `MaxConcurrentStartupWorkItems` limits workers independently of the registration thread.
+
+Use `/modules/discovery?ws=queries` to check a predicate and all its consumers. A shared query runs once. Counting it once per consumer overstates distinct work.
+
+Refresh reads existing composition and current activation records without rescanning. On `/modules?panel=resources`, Non-automatic groups Manual and Disabled resources. These can be intentional host policy decisions. Choose All for Automatic. Baseline import accepts up to 10 MiB of JSON for timing comparison. Exports omit option values, assembly paths, stack traces and discovery criteria.
 
 ## Shared host services
 

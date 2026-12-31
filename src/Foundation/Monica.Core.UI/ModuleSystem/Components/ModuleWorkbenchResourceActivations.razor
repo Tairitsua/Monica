@@ -1,88 +1,95 @@
 @inject IStringLocalizer<ModuleSystemResource> L
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 
 @{
     var resources = Session.ResourceActivations;
-    var attention = resources?.Count(resource => resource.Mode != ActivationMode.Automatic) ?? 0;
-    var facet = Route.Choice("resources", attention > 0 ? "attention" : "all", "attention", "all");
+    var held = resources?.Count(resource => resource.Mode != ActivationMode.Automatic) ?? 0;
+    var facet = Route.Choice("resources", held > 0 ? "held" : "all", "held", "all");
+    var query = Route.Get("resourceQ") ?? string.Empty;
     var entries = resources?.Where(resource => facet == "all" || resource.Mode != ActivationMode.Automatic)
+        .Where(resource => Matches(resource, query.Trim()))
         .OrderBy(resource => resource.Mode).ThenBy(resource => resource.Key, StringComparer.Ordinal).ToArray() ?? [];
     var page = Math.Min(Route.Number("resourcePage", 1), Math.Max(1, (entries.Length + PAGE_SIZE - 1) / PAGE_SIZE));
 }
-<ModuleWorkbenchSurface Title="@L["Workbench:Resources:Title"]" Icon="@MoIcons.Shield" Role="MoVisualRole.Info"
-                        Description="@L["Workbench:Resources:Description"]">
-    <Aside>
-        <button type="button" class="ms-action" disabled="@(Session.ResourceActivationsState == ModuleSystemLazyLoadState.Loading)"
-                @onclick="Session.RefreshResourceActivationsAsync"><MoIcon Icon="@MoIcons.Refresh" Size="14px" /> @L["Workbench:Resources:Refresh"]</button>
-    </Aside>
-    <ChildContent>
-        <div class="ms-filter-group" role="group" aria-label="@L["Workbench:Resources:Title"]">
-            <MoFilterChip Pill="true" ShowDot="true" Count="@attention" Label="@L["Workbench:Attention"]" Role="MoVisualRole.Warning"
-                          Selected="@(facet == "attention")" SelectedChanged='@(_ => SetFacet("attention"))' />
-            <MoFilterChip Pill="true" Count="@resources?.Count" Label="@L["Common:All"]" Role="MoVisualRole.Primary"
-                          Selected="@(facet == "all")" SelectedChanged='@(_ => SetFacet("all"))' />
-        </div>
-        @if (Session.ResourceActivationsState == ModuleSystemLazyLoadState.Failed)
+<div class="ms-res-toolbar">
+    <div class="ms-segment" role="group" aria-label="@L["Workbench:Resources:Title"]">
+        <button type="button" aria-pressed="@(facet == "held" ? "true" : "false")" @onclick='() => SetFacet("held")'>
+            @L["Workbench:Resources:NonAutomatic"] <span class="mo-vl-mono">@held</span>
+        </button>
+        <button type="button" aria-pressed="@(facet == "all" ? "true" : "false")" @onclick='() => SetFacet("all")'>
+            @L["Common:All"] <span class="mo-vl-mono">@resources?.Count</span>
+        </button>
+    </div>
+    <ModuleWorkbenchSearch Label="@L["Workbench:Resources:Search"]" Value="@query" ValueChanged="Search" />
+    @if (Session.ResourceActivationsReadAt is { } stamp)
+    {
+        <time class="mo-vl-mono" title="@UiTime.Format(stamp)" datetime="@stamp.ToString("O")">@UiTime.FormatTime(stamp)</time>
+    }
+    <button type="button" class="ms-action ms-icon-action" disabled="@(Session.ResourceActivationsState == ModuleSystemLazyLoadState.Loading)"
+            title="@L["Workbench:Resources:Refresh"]" aria-label="@L["Workbench:Resources:Refresh"]"
+            @onclick="Session.RefreshResourceActivationsAsync"><MoIcon Icon="@MoIcons.Refresh" Size="14px" /></button>
+</div>
+@if (Session.ResourceActivationsState == ModuleSystemLazyLoadState.Failed)
+{
+    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Workbench:Resources:Unavailable"]">
+        @L["Workbench:Resources:RefreshFailed"]
+    </MoSemanticCallout>
+}
+@if (resources is null && Session.ResourceActivationsState != ModuleSystemLazyLoadState.Failed)
+{
+    <MoContentState Loading="true" Compact="true">@L["Load:Loading"]</MoContentState>
+}
+else if (entries.Length == 0 && resources is not null)
+{
+    <MoContentState Compact="true">@L[query.Length > 0 ? "Workbench:Resources:NoResults" : facet == "held" ? "Workbench:Resources:Calm" : "Workbench:Resources:Empty"]</MoContentState>
+}
+else if (entries.Length > 0)
+{
+    <div class="ms-res-list">
+        @foreach (var resource in entries.Skip((page - 1) * PAGE_SIZE).Take(PAGE_SIZE))
         {
-            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Workbench:Resources:Unavailable"]">
-                @L["Workbench:Resources:RefreshFailed"]
-            </MoSemanticCallout>
-        }
-        @if (resources is null && Session.ResourceActivationsState != ModuleSystemLazyLoadState.Failed)
-        {
-            <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>@L["Load:Loading"]</MoContentState>
-        }
-        else if (entries.Length == 0 && resources is not null)
-        {
-            <MoContentState Compact="true">@L[facet == "attention" ? "Workbench:Resources:Calm" : "Workbench:Resources:Empty"]</MoContentState>
-        }
-        else if (entries.Length > 0)
-        {
-            <div class="ms-table-wrap">
-                <table class="ms-table ms-res-table">
-                    <thead><tr><th>@L["Workbench:Resources:Resource"]</th><th>@L["Workbench:Resources:Kind"]</th><th>@L["Workbench:Resources:Mode"]</th><th>@L["Workbench:Resources:Reason"]</th></tr></thead>
-                    <tbody>
-                        @foreach (var resource in entries.Skip((page - 1) * PAGE_SIZE).Take(PAGE_SIZE))
+            var boundary = resource.Key.IndexOf(':');
+            if (resource.Key.StartsWith("EventBus:", StringComparison.Ordinal))
+            {
+                var serviceBoundary = resource.Key.IndexOf(':', boundary + 1);
+                if (serviceBoundary >= 0) boundary = serviceBoundary;
+            }
+            var owner = resource.ModuleId is { } id ? Session.Evidence.ById.GetValueOrDefault(id) : null;
+            <article class="ms-res-row" @key="resource.Key">
+                <div class="ms-res-id">
+                    <div class="ms-res-name">
+                        <span class="ms-kind-tag">@L[$"Workbench:Resources:Kinds:{resource.Kind}"]</span>
+                        <b class="mo-vl-mono">@resource.Key[(boundary + 1)..]</b>
+                        @if (boundary >= 0) { <span class="ms-res-prefix mo-vl-mono">@resource.Key[..boundary]</span> }
+                    </div>
+                    <p class="ms-res-reason">@ModuleDiagnosticsDisplay.ActivationReason(resource, L)</p>
+                    <div class="ms-res-meta">
+                        <span class="mo-vl-mono">@(resource.ImplementationTypeName ?? L["Workbench:Resources:Factory"].Value)</span>
+                        @if (owner is not null)
                         {
-                            var boundary = resource.Key.IndexOf(':');
-                            if (resource.Key.StartsWith("EventBus:", StringComparison.Ordinal))
-                            {
-                                var serviceBoundary = resource.Key.IndexOf(':', boundary + 1);
-                                if (serviceBoundary >= 0) boundary = serviceBoundary;
-                            }
-                            <tr @key="resource.Key">
-                                <td data-label="@L["Workbench:Resources:Resource"]"><span class="ms-res-id">
-                                    <span class="ms-res-name mo-vl-mono">
-                                        @if (boundary >= 0) { <span class="ms-res-prefix">@resource.Key[..boundary]</span> }
-                                        <b>@resource.Key[(boundary + 1)..]</b>
-                                    </span>
-                                    @if (resource.ImplementationTypeName is not null)
-                                    {
-                                        <span class="mo-vl-mono ms-res-impl">@resource.ImplementationTypeName</span>
-                                    }
-                                </span></td>
-                                <td data-label="@L["Workbench:Resources:Kind"]"><span class="ms-kind-tag">@L[$"Workbench:Resources:Kinds:{resource.Kind}"]</span></td>
-                                <td data-label="@L["Workbench:Resources:Mode"]"><span class="ms-cap-pill @ModeRole(resource.Mode).ToCssClass()">@L[$"Workbench:Resources:Modes:{resource.Mode}"]</span></td>
-                                <td data-label="@L["Workbench:Resources:Reason"]" class="ms-res-reason">@ModuleDiagnosticsDisplay.ActivationReason(resource, L)</td>
-                            </tr>
+                            <a class="ms-inline-link" href="@Route.Inspect(owner.ModuleKey.Id)">@owner.TypeName <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
                         }
-                    </tbody>
-                </table>
-            </div>
-            <MoCompactPager Page="page" PageSize="PAGE_SIZE" Total="@entries.Length" PageChanged='@(number => Route.Replace(("resourcePage", number)))' />
+                    </div>
+                </div>
+                <span class="ms-cap-pill @((resource.Mode == ActivationMode.Automatic ? MoVisualRole.Success : MoVisualRole.Neutral).ToCssClass())">@L[$"Workbench:Resources:Modes:{resource.Mode}"]</span>
+            </article>
         }
-    </ChildContent>
-</ModuleWorkbenchSurface>
+    </div>
+    <MoCompactPager Page="page" PageSize="PAGE_SIZE" Total="@entries.Length" PageChanged='@(number => Route.Replace(("resourcePage", number)))' />
+}
+<p class="ms-dim">@L["Workbench:Resources:Description"]</p>
 
 @code {
     [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
     [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
     private const int PAGE_SIZE = 5;
     private void SetFacet(string facet) => Route.Replace(("resources", facet), ("resourcePage", null));
+    private void Search(string value) => Route.Replace(("resourceQ", value.Length == 0 ? null : value), ("resourcePage", null));
 
-    private static MoVisualRole ModeRole(ActivationMode mode) => mode switch
-    {
-        ActivationMode.Automatic => MoVisualRole.Success,
-        ActivationMode.Manual => MoVisualRole.Warning,
-        _ => MoVisualRole.Neutral
-    };
+    private bool Matches(ResourceActivationObservation resource, string query) =>
+        query.Length == 0 || resource.Key.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || resource.ImplementationTypeName?.Contains(query, StringComparison.OrdinalIgnoreCase) == true
+        || resource.ModuleId?.Contains(query, StringComparison.OrdinalIgnoreCase) == true
+        || resource.RegistrationOwnerTypeName?.Contains(query, StringComparison.OrdinalIgnoreCase) == true
+        || ModuleDiagnosticsDisplay.ActivationReason(resource, L).Contains(query, StringComparison.OrdinalIgnoreCase);
 }

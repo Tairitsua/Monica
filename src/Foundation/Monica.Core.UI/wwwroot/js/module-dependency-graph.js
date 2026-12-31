@@ -345,7 +345,63 @@ export function computeOrbEdgePath(link, posMap, nodeById, focusId, layout, cent
     return `M${sx.toFixed(1)},${sy.toFixed(1)} Q${(mx + nx * curve).toFixed(1)},${(my + ny * curve).toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
 }
 
-/** Mounts the D3.js v7 Orbital Telemetry Constellation graph inside `container`. */
+/** Origin and capability highlight the existing topology without removing any links. */
+export function graphFilters(capability, origin) {
+    const matchesOrigin = node => !origin || node.origin === origin;
+    const matchesCapability = node => {
+        if (capability === "ui") return Boolean(node.isUiModule);
+        if (capability === "web") return Boolean(node.isWebModule);
+        if (capability === "core") return !node.isUiModule && !node.isWebModule;
+        return true;
+    };
+    return {
+        node: node => matchesOrigin(node) && matchesCapability(node),
+        edge: (source, target) => (matchesOrigin(source) || matchesOrigin(target))
+            && (matchesCapability(source) || matchesCapability(target))
+    };
+}
+
+/** Own the zoom listeners, transitions and resize callbacks for one mounted SVG. */
+export function createGraphViewport(container, svg, onZoom, onResize) {
+    const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let retired = false;
+    const connected = () => !retired && container.isConnected;
+    const size = () => {
+        const rect = container.getBoundingClientRect();
+        return { width: Math.max(320, rect.width || 900), height: Math.max(360, rect.height || 550) };
+    };
+    const zoom = d3.zoom()
+        .extent(() => {
+            // A transition can run after the browser removes the SVG and its viewBox.
+            const { width, height } = size();
+            return [[0, 0], [width, height]];
+        })
+        .scaleExtent([0.2, 3.0])
+        .on("zoom", event => { if (connected()) onZoom(event.transform); });
+    svg.call(zoom).on("dblclick.zoom", null);
+
+    const observer = typeof ResizeObserver === "undefined" ? null
+        : new ResizeObserver(() => { if (connected()) onResize(); });
+    observer?.observe(container);
+
+    function apply(command, value, duration) {
+        if (!connected()) return;
+        const selection = !duration || reducedMotion?.matches ? svg : svg.transition().duration(duration);
+        selection.call(command, value);
+    }
+
+    return {
+        connected, size,
+        scaleBy: factor => apply(zoom.scaleBy, factor, 200),
+        transform: (value, animate) => apply(zoom.transform, value, animate ? 320 : 0),
+        destroy() {
+            retired = true;
+            observer?.disconnect();
+            svg.interrupt().on(".zoom", null);
+        }
+    };
+}
+
 let graphSequence = 0;
 
 function mountGraph(container, callbacks) {
@@ -394,17 +450,12 @@ function mountGraph(container, callbacks) {
     const edgeLayer = viewport.append("g").attr("class", "ms-d3-edges");
     const nodeLayer = viewport.append("g").attr("class", "ms-d3-nodes");
 
-    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-    const animated = duration => reduceMotion.matches ? svg : svg.transition().duration(duration);
     let currentTransform = d3.zoomIdentity;
-    const zoom = d3.zoom()
-        .scaleExtent([0.2, 3.0])
-        .on("zoom", ev => {
-            currentTransform = ev.transform;
-            viewport.attr("transform", ev.transform);
-            callbacks.onZoomChange?.(Math.round(ev.transform.k * 100));
-        });
-    svg.call(zoom).on("dblclick.zoom", null);
+    const camera = createGraphViewport(container, svg, transform => {
+        currentTransform = transform;
+        viewport.attr("transform", transform);
+        callbacks.onZoomChange?.(Math.round(transform.k * 100));
+    }, () => fitView(false));
 
     let lastLayoutSig = "";
     let posMap = new Map();
@@ -414,14 +465,9 @@ function mountGraph(container, callbacks) {
     let hoveredId = null;
     let latestState = null;
 
-    function getStageSize() {
-        const rect = container.getBoundingClientRect();
-        return { width: Math.max(320, rect.width || 900), height: Math.max(360, rect.height || 550) };
-    }
-
     function fitView(animate = true) {
-        if (posMap.size === 0) return;
-        const { width, height } = getStageSize();
+        if (!camera.connected() || posMap.size === 0) return;
+        const { width, height } = camera.size();
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
         for (const [id, p] of posMap) {
             const n = nodeById.get(id);
@@ -453,19 +499,17 @@ function mountGraph(container, callbacks) {
         const tx = padX + (availW - bw * scale) / 2 - minX * scale;
         const ty = padTop + (availH - bh * scale) / 2 - minY * scale;
         const t = d3.zoomIdentity.translate(tx, ty).scale(scale);
-        if (animate) animated(320).call(zoom.transform, t);
-        else svg.call(zoom.transform, t);
+        camera.transform(t, animate);
     }
 
     function centerFocus(id, animate = true) {
         const targetId = id ?? latestState?.focusId;
-        if (!targetId || !posMap.has(targetId)) return;
+        if (!camera.connected() || !targetId || !posMap.has(targetId)) return;
         const p = posMap.get(targetId);
-        const { width, height } = getStageSize();
+        const { width, height } = camera.size();
         const scale = Math.max(currentTransform.k, 1.08);
         const t = d3.zoomIdentity.translate(width / 2 - p.x * scale, height / 2 - p.y * scale).scale(scale);
-        if (animate) animated(320).call(zoom.transform, t);
-        else svg.call(zoom.transform, t);
+        camera.transform(t, animate);
     }
 
     function drawGuides(layout, depthGuide) {
@@ -537,13 +581,7 @@ function mountGraph(container, callbacks) {
             ? new Set(nodes.filter(n => n.typeName.toLowerCase().includes(needle) || n.assemblyName.toLowerCase().includes(needle)).map(n => n.id))
             : null;
 
-        const capMatches = n => {
-            if (!capFilter || capFilter === "all") return true;
-            if (capFilter === "ui") return n.isUiModule;
-            if (capFilter === "web") return n.isWebModule;
-            if (capFilter === "core") return !n.isUiModule && !n.isWebModule;
-            return true;
-        };
+        const filters = graphFilters(capFilter, originFilter);
 
         let relatedNodes = null;
         let upEdgeKeys = new Set();
@@ -580,7 +618,7 @@ function mountGraph(container, callbacks) {
             const isHovered = d.id === hoveredId;
             const isHub = (d.directDependentCount ?? 0) >= 5;
             const hitSearch = searchHits ? searchHits.has(d.id) : false;
-            const matchesFilters = capMatches(d) && (originFilter == null || d.origin === originFilter);
+            const matchesFilters = filters.node(d);
             const inRelation = relatedNodes ? relatedNodes.has(d.id) : true;
             const dimmed = !matchesFilters || (searchHits && !hitSearch) || (relatedNodes && !inRelation);
             const elevated = isFocused || isHovered || hitSearch || (relatedNodes && inRelation);
@@ -612,7 +650,8 @@ function mountGraph(container, callbacks) {
             const isUp = upEdgeKeys.has(l.key);
             const isDown = downEdgeKeys.has(l.key);
             const highlighted = isUp || isDown;
-            const dimmed = Boolean(activeId && !highlighted) || Boolean(searchHits && !searchHits.has(l.source) && !searchHits.has(l.target));
+            const dimmed = !filters.edge(nodeById.get(l.source), nodeById.get(l.target))
+                || Boolean(activeId && !highlighted) || Boolean(searchHits && !searchHits.has(l.source) && !searchHits.has(l.target));
             const role = isDown ? "info" : isUp ? "primary" : "neutral";
             const g = d3.select(this);
 
@@ -644,13 +683,14 @@ function mountGraph(container, callbacks) {
     }
 
     function update(state) {
+        if (!camera.connected()) return;
         latestState = state;
         const { nodes, links, layout, ariaLabel } = state;
         const depthGuide = depth => state.depthLabels[depth] ?? `D${depth}`;
         svg.attr("aria-label", ariaLabel);
         nodeById = new Map(nodes.map(n => [n.id, n]));
 
-        const sig = JSON.stringify([layout, nodes.map(n => [n.id, n.dependencyDepth, n.role, n.ariaLabel]), links.map(l => l.key)]);
+        const sig = JSON.stringify([layout, nodes.map(n => [n.id, n.dependencyDepth, n.role, n.origin, n.ariaLabel]), links.map(l => l.key)]);
         const layoutChanged = sig !== lastLayoutSig;
 
         if (layoutChanged) {
@@ -859,22 +899,14 @@ function mountGraph(container, callbacks) {
         applyHighlightState();
     }
 
-    const resizeObserver = typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => {
-            if (posMap.size > 0) fitView(false);
-        })
-        : null;
-    resizeObserver?.observe(container);
-
     return {
         update,
-        zoomIn() { animated(200).call(zoom.scaleBy, 1.28); },
-        zoomOut() { animated(200).call(zoom.scaleBy, 1 / 1.28); },
+        zoomIn() { camera.scaleBy(1.28); },
+        zoomOut() { camera.scaleBy(1 / 1.28); },
         fitView() { fitView(true); },
         centerFocus(id) { centerFocus(id, true); },
         destroy() {
-            resizeObserver?.disconnect();
-            svg.interrupt().on(".zoom", null);
+            camera.destroy();
             root.selectAll("*").remove();
         }
     };
@@ -914,6 +946,7 @@ export function createDotNetCallbackGate(initialReference) {
 }
 
 export function createGraph(element, model, dotNetReference) {
+    if (!element?.isConnected) return null;
     const bridge = createDotNetCallbackGate(dotNetReference);
     const zoomLabel = element.parentElement.querySelector("[data-ms-zoom]");
     const graph = mountGraph(element, {

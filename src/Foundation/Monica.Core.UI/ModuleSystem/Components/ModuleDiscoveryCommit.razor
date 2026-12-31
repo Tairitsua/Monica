@@ -1,0 +1,79 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+
+@{
+    var snapshot = Session.Snapshot!;
+    var discovery = snapshot.TypeDiscovery;
+    var stats = discovery.Statistics;
+    var registrations = stats.ServiceRegistrations;
+    var attempts = registrations.AddedCount + registrations.SkippedCount + registrations.ReplacedCount;
+    var stage = discovery.Stages.FirstOrDefault(metric => metric.Stage == ModuleSystemStage.TypeDiscoveryRegistrationCommit);
+    var spans = snapshot.TraceSpans.Where(span => span.CallbackKind == ModuleCallbackKind.TypeDiscoveryCommit)
+        .OrderByDescending(span => span.DurationMs).ToArray();
+    (string Label, int Count, MoVisualRole Role)[] outcomes =
+    [
+        (L["Workbench:Discovery:Commit:Added"], registrations.AddedCount, MoVisualRole.Primary),
+        (L["Workbench:Discovery:Commit:Skipped"], registrations.SkippedCount, MoVisualRole.Neutral),
+        (L["Workbench:Discovery:Commit:Replaced"], registrations.ReplacedCount, MoVisualRole.Warning)
+    ];
+}
+<div class="ms-commit-summary">
+    <div class="ms-commit-head">
+        <div class="ms-commit-total"><b class="mo-vl-mono">@attempts.ToString("N0")</b> @L["Workbench:Discovery:Commit:Attempts"]</div>
+        @if (stage is not null)
+        {
+            <a class="ms-inline-link" href="@Trace(stage.SpanId)">@L["Workbench:Discovery:Commit:OpenStage"]<MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a>
+        }
+    </div>
+    <ModuleDiscoveryOutcomes Items="outcomes" />
+</div>
+
+<header class="ms-commit-head ms-callbacks">
+    <h3>@L["Workbench:Discovery:Commit:Callbacks"]</h3>
+    <span class="ms-dim">@L["Workbench:Discovery:Commit:Recorded", spans.Length, stats.CommitCallbackCount]</span>
+</header>
+@if (spans.Length == 0)
+{
+    <MoContentState Compact="true">@L["Workbench:Discovery:Commit:NoSpans"]</MoContentState>
+}
+else
+{
+    <div class="ms-table-wrap">
+        <table class="ms-table ms-commit-spans">
+            <thead><tr>
+                <th>@L["Workbench:Module"]</th>
+                <th class="is-act">@L["Workbench:Discovery:Commit:Start"]</th>
+                <th class="is-act">@L["Workbench:Discovery:Commit:Duration"]</th>
+                <th aria-label="@L["Sections:Performance"]"></th>
+            </tr></thead>
+            <tbody>
+                @foreach (var span in spans)
+                {
+                    <tr @key="span.SpanId">
+                        <td data-label="@L["Workbench:Module"]">
+                            @if (span.ModuleKey is { } key && Session.Evidence.Modules.TryGetValue(key, out var module))
+                            {
+                                <a class="ms-inline-link" href="@Route.Inspect(key.Id, "timing")"><i class="ms-swatch @Role(module)"></i><strong>@module.TypeName</strong></a>
+                            }
+                            else
+                            {
+                                @ModuleDiagnosticsDisplay.TraceSpan(span, snapshot, L).Primary
+                            }
+                        </td>
+                        <td class="mo-vl-mono" data-label="@L["Workbench:Discovery:Commit:Start"]">@ModuleDiagnosticsDisplay.Duration(span.StartedOffsetMs)</td>
+                        <td class="mo-vl-mono" data-label="@L["Workbench:Discovery:Commit:Duration"]"><b>@ModuleDiagnosticsDisplay.Duration(span.DurationMs)</b></td>
+                        <td>
+                            <a class="ms-inline-link" href="@Trace(span.SpanId)">@L["Workbench:Discovery:OpenTrace"]<MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+
+    private string Trace(string span) => Route.To(ModuleSystemWorkbenchSection.Performance, ("span", span));
+}

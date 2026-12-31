@@ -1,0 +1,5 @@
+.ms-outcome-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--mo-color-surface-muted); }
+.ms-outcome-bar span { min-width: 2px; background: var(--mo-vl-role); }
+.ms-outcome-counts { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--mo-color-text-muted); font-size: 12px; }
+.ms-outcome-counts span { display: inline-flex; align-items: center; gap: 6px; }
+.ms-outcome-counts b { color: var(--mo-color-text); }

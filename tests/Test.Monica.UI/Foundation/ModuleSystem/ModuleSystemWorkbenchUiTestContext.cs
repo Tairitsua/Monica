@@ -24,6 +24,10 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         Action<IServiceCollection>? configureServices = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.SetupModule("./_content/Monica.Core.UI/js/module-cost-map.js")
+            .SetupVoid("mount", _ => true).SetVoidResult();
+        JSInterop.SetupModule("MoHost.module", ["./_content/Monica.Core.UI/js/module-dependency-graph.js"])
+            .SetupModule("createGraph", _ => true).Mode = JSRuntimeMode.Loose;
         Services.AddScoped<MoDialogs>();
         Services.AddScoped<MoNotifications>();
         Services.AddOptions();

@@ -22,3 +22,8 @@
 @container module-system (max-width: 650px) {
     .module-workbench-page .ms-decision .ms-lede { justify-self: start; }
 }
+
+.ms-decision-side { display: grid; gap: 10px; min-width: 0; justify-self: end; justify-items: start; }
+@container module-system (max-width: 840px) {
+    .ms-decision-side { justify-self: start; }
+}

@@ -5,6 +5,67 @@ import graph from "./module-dependency-graph.fixture.mjs";
 
 const { createDotNetCallbackGate } = graph;
 
+test("origin and capability dim unrelated nodes and edges while retaining cross-origin links", () => {
+    const ui = { origin: "Custom", isUiModule: true, isWebModule: true };
+    const core = { origin: "Framework" };
+    const web = { origin: "Ecosystem", isWebModule: true };
+    const filters = graph.graphFilters("all", "Custom");
+    assert.equal(filters.node(ui), true);
+    assert.equal(filters.node(core), false);
+    assert.equal(filters.edge(core, ui), true);
+    assert.equal(filters.edge(web, core), false);
+    const cleared = graph.graphFilters("all", null);
+    assert.equal(cleared.node(core), true);
+    assert.equal(cleared.edge(web, core), true);
+    assert.equal(graph.graphFilters("web", "Custom").node(ui), true);
+    assert.equal(graph.graphFilters("core", "Custom").node(ui), false);
+    assert.equal(graph.graphFilters("ui", null).edge(core, web), false);
+});
+
+test("zoom uses the live stage extent and retires transitions and queued resize callbacks", t => {
+    const events = [];
+    let resize;
+    const original = globalThis.ResizeObserver;
+    t.after(() => {
+        if (original === undefined) delete globalThis.ResizeObserver;
+        else globalThis.ResizeObserver = original;
+    });
+    globalThis.ResizeObserver = class {
+        constructor(callback) { resize = callback; }
+        observe() {}
+        disconnect() { events.push("disconnect"); }
+    };
+    const stage = { isConnected: true, getBoundingClientRect: () => ({ width: 760, height: 560 }) };
+    let zoom;
+    const svg = {
+        call(command) {
+            if (!zoom) zoom = command;
+            else events.push("command");
+            return this;
+        },
+        on() { return this; },
+        transition() { return this; },
+        duration() { return this; },
+        interrupt() { events.push("interrupt"); return this; }
+    };
+    const camera = graph.createGraphViewport(stage, svg, () => events.push("zoom"), () => events.push("resize"));
+    assert.deepEqual(zoom.extent()(), [[0, 0], [760, 560]]);
+    camera.scaleBy(1.28);
+    resize();
+    stage.isConnected = false;
+    stage.getBoundingClientRect = () => ({ width: 0, height: 0 });
+    assert.deepEqual(zoom.extent()(), [[0, 0], [900, 550]]);
+    camera.scaleBy(1.28);
+    camera.transform({}, false);
+    zoom.on("zoom")({ transform: {} });
+    resize();
+    camera.destroy();
+    stage.isConnected = true;
+    camera.scaleBy(1.28);
+    resize();
+    assert.deepEqual(events, ["command", "resize", "disconnect", "interrupt"]);
+});
+
 function deferred() {
     let resolve;
     let reject;

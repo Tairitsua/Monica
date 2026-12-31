@@ -1,0 +1,19 @@
+@{
+    var total = Items.Sum(item => item.Count);
+}
+<div class="ms-outcome-bar" aria-hidden="true">
+    @foreach (var item in Items.Where(item => item.Count > 0))
+    {
+        <span class="@item.Role.ToCssClass()" style="width:@Percent(item.Count, total)"></span>
+    }
+</div>
+<div class="ms-outcome-counts">
+    @foreach (var item in Items)
+    {
+        <span><i class="ms-swatch @item.Role.ToCssClass()" aria-hidden="true"></i>@item.Label <b class="mo-vl-mono">@item.Count.ToString("N0")</b></span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public (string Label, int Count, MoVisualRole Role)[] Items { get; set; } = [];
+}

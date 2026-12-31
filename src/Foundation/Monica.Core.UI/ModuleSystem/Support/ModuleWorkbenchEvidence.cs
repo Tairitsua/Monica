@@ -11,6 +11,8 @@ internal sealed class ModuleWorkbenchEvidence(ImmutableArray<ModuleDiagnosticsMo
 {
     internal ModuleWorkbenchEvidence(ModuleDiagnosticsSnapshot snapshot) : this(snapshot.Modules, snapshot.Topology) { }
 
+    internal int FailedModuleCount { get; } = modules.Count(module => module.ErrorCount > 0);
+
     internal ModuleDiagnosticsModule[] Active { get; } = modules.Where(module => module.IsActive).ToArray();
 
     internal KeyValuePair<ModuleOrigin, int>[] Origins { get; } = CountOrigins(modules);
@@ -23,6 +25,9 @@ internal sealed class ModuleWorkbenchEvidence(ImmutableArray<ModuleDiagnosticsMo
 
     internal IReadOnlyDictionary<ModuleKey, ModuleDiagnosticsModule> Modules { get; } =
         modules.ToDictionary(module => module.ModuleKey);
+
+    internal IReadOnlyDictionary<string, ModuleDiagnosticsModule> ById { get; } =
+        modules.ToDictionary(module => module.ModuleKey.Id, StringComparer.Ordinal);
 
     private readonly ILookup<ModuleKey, ModuleKey> _requires =
         topology.Edges.ToLookup(edge => edge.SourceModule, edge => edge.TargetModule);
@@ -42,7 +47,7 @@ internal sealed class ModuleWorkbenchEvidence(ImmutableArray<ModuleDiagnosticsMo
     internal IReadOnlySet<ModuleKey> Neighborhood(ModuleKey key, int hops) =>
         Traverse(key, id => _requires[id].Concat(_dependents[id]), hops);
 
-    private static HashSet<ModuleKey> Traverse(
+    private HashSet<ModuleKey> Traverse(
         ModuleKey root, Func<ModuleKey, IEnumerable<ModuleKey>> adjacent, int maxDistance = int.MaxValue)
     {
         var visited = new HashSet<ModuleKey> { root };
@@ -55,7 +60,7 @@ internal sealed class ModuleWorkbenchEvidence(ImmutableArray<ModuleDiagnosticsMo
 
             foreach (var next in adjacent(item.Key))
             {
-                if (visited.Add(next))
+                if (Modules[next].IsActive && visited.Add(next))
                     pending.Enqueue((next, item.Distance + 1));
             }
         }

@@ -6,26 +6,37 @@
     var display = DisplayDuration(summary.ApplicationStartupDurationMs ?? summary.TotalCompositionDurationMs);
     var startup = summary.ApplicationStartupDurationMs;
     var held = Session.ResourceActivations?.Count(resource => resource.Mode != ActivationMode.Automatic);
+    var failed = Session.Evidence.FailedModuleCount;
+    var failedLink = Route.To(ModuleSystemWorkbenchSection.Modules, ("state", "failed"));
+    var budgetsLink = Route.To(ModuleSystemWorkbenchSection.Performance, ("panel", "budgets"));
     var budgetIssues = summary.PerformanceBudgets.Count(budget => budget.IsExceeded);
     var findings = Snapshot.Findings.OrderByDescending(finding => finding.Severity).ToArray();
-    var top = Session.Evidence.Active.Where(module => Cost(module) > 0).OrderByDescending(Cost).Take(5).ToArray();
+    var top = Session.Evidence.Active.MaxBy(Cost);
+    var hub = Session.Evidence.Active.MaxBy(module => module.DirectDependentCount);
+    var barrier = summary.AggregateBarrierWaitDurationMs > 0
+        ? Snapshot.TraceSpans.Where(span => span.Kind == ModuleDiagnosticsTraceSpanKind.StartupBarrier).MaxBy(Duration)
+        : null;
+    var barrierLink = barrier is null ? null : Route.To(ModuleSystemWorkbenchSection.Performance, ("span", barrier.SpanId), ("panel", "work"));
+    var showFindings = Route.Choice("panel", findings.Length > 0 || barrier is not null ? "findings" : "resources", "findings", "resources") == "findings";
     var depths = Session.Evidence.Active.GroupBy(module => module.DependencyDepth).OrderBy(group => group.Key).ToArray();
     var duration = ModuleDiagnosticsDisplay.Duration;
     var largestCohort = depths.Select(group => group.Count()).DefaultIfEmpty(1).Max();
 }
 <section class="ms-sig" aria-label="@L["Workbench:Titles:Overview"]">
-    <ModuleWorkbenchDecision Label="@(startup.HasValue ? L["Workbench:Overview:Startup"] : L["Workbench:Overview:Composition"])" Value="@display.Value" Unit="@display.Unit"
+    <ModuleWorkbenchDecision Label="@(!Snapshot.IsFinal ? L["Workbench:Performance:InFlight"] : startup.HasValue ? L["Workbench:Overview:Startup"] : L["Workbench:Overview:Composition"])" Value="@display.Value" Unit="@display.Unit"
                              Population="@(startup.HasValue ? L["Workbench:Overview:StartupPopulation", duration(summary.TotalCompositionDurationMs)] : L["Workbench:Overview:CompositionPopulation"])"
-                             Role="@(summary.ErrorCount > 0 ? MoVisualRole.Error : budgetIssues > 0 ? MoVisualRole.Warning : Snapshot.IsFinal ? MoVisualRole.Success : MoVisualRole.Info)">
+                             Role="@(failed > 0 || summary.ErrorCount > 0 ? MoVisualRole.Error : budgetIssues > 0 ? MoVisualRole.Warning : Snapshot.IsFinal ? MoVisualRole.Success : MoVisualRole.Info)">
         <Reasons>
-            <ModuleWorkbenchReason>@L["Workbench:Overview:Active", summary.ActiveModuleCount, summary.ModuleCount]</ModuleWorkbenchReason>
-            <ModuleWorkbenchReason Role="MoVisualRole.Error" Zero="@(summary.ErrorCount == 0)">@L["Workbench:Overview:Errors", summary.ErrorCount]</ModuleWorkbenchReason>
-            <ModuleWorkbenchReason Role="MoVisualRole.Warning" Zero="@(budgetIssues == 0)">@L["Workbench:Overview:Budgets", budgetIssues]</ModuleWorkbenchReason>
-            <ModuleWorkbenchReason Role="MoVisualRole.Warning" Zero="@Snapshot.BlockingChain.IsEmpty">@L["Workbench:Overview:Barriers", Snapshot.BlockingChain.Length]</ModuleWorkbenchReason>
-            @if (held.HasValue)
+            <ModuleWorkbenchReason Href="@Route.To(ModuleSystemWorkbenchSection.Modules, ("state", "active"))">@L["Workbench:Overview:Active", summary.ActiveModuleCount]</ModuleWorkbenchReason>
+            <ModuleWorkbenchReason Href="@Route.To(ModuleSystemWorkbenchSection.Modules, ("state", "disabled"))" Role="MoVisualRole.Warning"
+                                   Zero="@(summary.DisabledModuleCount == 0)">@L["Workbench:Modules:DisabledCount", summary.DisabledModuleCount]</ModuleWorkbenchReason>
+            @if (!summary.PerformanceBudgets.IsEmpty)
             {
-                <ModuleWorkbenchReason Role="MoVisualRole.Info" Zero="@(held == 0)">@L["Workbench:Overview:Held", held.Value]</ModuleWorkbenchReason>
+                <ModuleWorkbenchReason Href="@budgetsLink" Role="@(budgetIssues > 0 ? MoVisualRole.Warning : MoVisualRole.Success)">
+                    @L["Workbench:Overview:Budgets", budgetIssues, summary.PerformanceBudgets.Length]
+                </ModuleWorkbenchReason>
             }
+            <ModuleWorkbenchReason Href="@failedLink" Role="MoVisualRole.Error" Zero="@(failed == 0)">@L["Workbench:Overview:Errors", failed]</ModuleWorkbenchReason>
         </Reasons>
         <Extra>
             @if (startup is { } startupTime)
@@ -38,118 +49,137 @@
             }
         </Extra>
         <Finding>
-            @if (findings.Length > 0)
+            @if (!Snapshot.IsFinal)
             {
-                <MoRichFinding Template="@L["Workbench:Overview:Attention"]" Values="@(new RenderFragment[]
-                {
-                    ValueMark(L["Workbench:Overview:FindingsShort", findings.Length], FindingRole(findings[0].Severity),
-                        ModuleWorkbenchRoute.Anchor(Route.With(("panel", "findings")), "module-findings"))
-                })" />
+                @L["Workbench:Overview:Live", summary.ActiveStartupWorkCount]
             }
             else
             {
-                @L[Snapshot.IsFinal ? "Workbench:Overview:Calm" : "Workbench:Overview:Live"]
-            }
-            @if (top.FirstOrDefault() is { } mostExpensive)
-            {
-                @(" ")
-                <MoRichFinding Template="@L["Workbench:Overview:Largest"]" Values="@(new RenderFragment[]
+                @if (failed > 0)
                 {
-                    ValueMark(mostExpensive.TypeName, href: Route.Inspect(mostExpensive.ModuleKey.Id, "timing")),
-                    ValueMark(duration(Cost(mostExpensive)), MoVisualRole.Third)
-                })" />
+                    <MoValueMark Role="MoVisualRole.Error" Href="@failedLink">@L["Workbench:Overview:Errors", failed]</MoValueMark>@(" ")
+                }
+                @if (budgetIssues > 0)
+                {
+                    <MoValueMark Role="MoVisualRole.Warning" Href="@budgetsLink">@L["Workbench:Overview:Budgets", budgetIssues, summary.PerformanceBudgets.Length]</MoValueMark>@(" ")
+                }
+                @if (findings.Length > 0 && failed == 0 && budgetIssues == 0)
+                {
+                    <MoRichFinding Template="@L["Workbench:Overview:Attention"]" Values="@(new RenderFragment[]
+                    {
+                        ValueMark(L["Workbench:Overview:FindingsShort", findings.Length], FindingRole(findings[0].Severity),
+                            ModuleWorkbenchRoute.Anchor(Route.With(("panel", "findings")), "module-findings"))
+                    })" />@(" ")
+                }
+                @if (top is { } mostExpensive && Cost(mostExpensive) > 0)
+                {
+                    <MoRichFinding Template="@L["Workbench:Overview:Largest"]" Values="@(new RenderFragment[]
+                    {
+                        ValueMark($"{mostExpensive.TypeName} ({duration(Cost(mostExpensive))})", href: Route.Inspect(mostExpensive.ModuleKey.Id, "timing"))
+                    })" />
+                }
+                else if (failed == 0 && findings.Length == 0 && budgetIssues == 0 && barrier is null)
+                {
+                    @L["Workbench:Overview:Calm"]
+                }
+                @if (barrier is not null)
+                {
+                    @(" ")<MoValueMark Role="MoVisualRole.Info" Href="@barrierLink">@L["Workbench:Overview:BarrierWait", duration(barrier.DurationMs)]</MoValueMark>
+                }
             }
         </Finding>
+        <Actions>
+            <div class="ms-origins">
+                @if (Session.Evidence.Origins.Length > 1)
+                {
+                    <nav aria-label="@L["Workbench:Origins:Label"]" title="@L["Workbench:Origins:Convention"]">
+                        @foreach (var (origin, count) in Session.Evidence.Origins)
+                        {
+                            <a href="@Route.To(ModuleSystemWorkbenchSection.Modules, ("origin", origin.ToString().ToLowerInvariant()))">
+                                @L[$"Workbench:Origins:{origin}"] <b class="mo-vl-mono">@count</b>
+                            </a>
+                        }
+                    </nav>
+                }
+                <a class="ms-action" href="@Route.To(ModuleSystemWorkbenchSection.Performance)"><MoIcon Icon="@MoIcons.ChartLine" Size="14px" /> @L["Workbench:Overview:OpenPerformance"] <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a>
+            </div>
+        </Actions>
     </ModuleWorkbenchDecision>
-
-    <dl class="ms-facts">
-        <div><dt><i class="ms-swatch @MoVisualRole.Primary.ToCssClass()"></i>@L["Workbench:Overview:ActiveTitle"]</dt><dd>@summary.ActiveModuleCount</dd>
-            <dd>@L["Workbench:Overview:ActiveMeta", summary.ModuleCount, summary.DisabledModuleCount]</dd></div>
-        <div><dt><i class="ms-swatch @MoVisualRole.Third.ToCssClass()"></i>@L["Workbench:Overview:Composition"]</dt><dd>@duration(summary.TotalCompositionDurationMs)</dd>
-            <dd>@L["Workbench:Overview:CompositionMeta", duration(summary.ServiceRegistrationDurationMs), duration(summary.TypeDiscoveryDurationMs)]</dd></div>
-        <div><dt><i class="ms-swatch @MoVisualRole.Info.ToCssClass()"></i>@L["Workbench:Overview:Topology"]</dt><dd>@Snapshot.Topology.Edges.Length</dd>
-            <dd>@L["Workbench:Overview:DepthMeta", Snapshot.Topology.MaximumDepth]</dd></div>
-        <div><dt><i class="ms-swatch @MoVisualRole.Success.ToCssClass()"></i>@L["Workbench:Overview:Types"]</dt><dd>@discovery.EnumeratedTypeCount.ToString("N0")</dd>
-            <dd>@L["Workbench:Overview:TypeMeta", discovery.AssemblyCount, discovery.ServiceRegistrations.AddedCount]</dd></div>
-    </dl>
-
-    @if (Session.Evidence.Origins.Length > 1)
-    {
-        <nav class="ms-origins" aria-label="@L["Workbench:Origins:Label"]">
-            <span>@L["Workbench:Origins:Label"]</span>
-            @foreach (var (origin, count) in Session.Evidence.Origins)
-            {
-                <a href="@Route.To(ModuleSystemWorkbenchSection.Modules, ("origin", origin.ToString().ToLowerInvariant()))">
-                    @L[$"Workbench:Origins:{origin}"] <b class="mo-vl-mono">@count</b>
-                </a>
-            }
-        </nav>
-    }
-    <ModuleWorkbenchStartupTimeline Session="Session" Route="Route" />
+    <div class="ms-ov-primary @(summary.PerformanceBudgets.IsEmpty ? "is-solo" : null)">
+        <ModuleCostTreemap Snapshot="Snapshot" Route="Route" />
+        @if (!summary.PerformanceBudgets.IsEmpty)
+        {
+            <ModulePerformanceBudgets Session="Session" Route="Route" />
+        }
+    </div>
 </section>
 
-<div class="ms-ov-grid">
-    <div class="ms-ov-main">
-        <div id="module-findings" class="@(Route.Get("panel") == "findings" ? "ms-target" : null)">
-            <ModuleWorkbenchSurface Title="@L["Overview:Findings:Title"]" Icon="@MoIcons.ClipboardCheck"
-                                    Description="@L["Workbench:Overview:FindingMeta", findings.Length, summary.ErrorCount]"
-                                    Role="@(summary.ErrorCount > 0 ? MoVisualRole.Error : findings.Length > 0 ? MoVisualRole.Warning : MoVisualRole.Success)" BodyClass="ms-findings-body">
-                @if (findings.Length == 0)
-                {
-                    <div class="ms-compact-calm is-flush"><MoIcon Icon="@MoIcons.BadgeCheck" Size="16px" /> @L["Workbench:Overview:NoFindings"]</div>
-                }
-                @foreach (var finding in findings)
-                {
-                    <MoSemanticCallout Severity="@FindingRole(finding.Severity)" Title="@ModuleDiagnosticsDisplay.FindingTitle(finding, L)">
-                        <p>@ModuleDiagnosticsDisplay.FindingEvidence(finding, L)</p>
-                        <div class="ms-finding-links">
-                            @foreach (var key in finding.RelatedModules)
-                            {
-                                if (Session.Evidence.Modules.TryGetValue(key, out var module))
-                                {
-                                    <a class="ms-inline-link" href="@Route.Inspect(key.Id, finding.Severity == ModuleDiagnosticFindingSeverity.Error ? "findings" : "timing")">@module.TypeName <MoIcon Icon="@MoIcons.ChevronRight" Size="12px" /></a>
-                                }
-                            }
-                            @if (finding.Evidence.Kind == ModuleDiagnosticFindingEvidenceKind.PerformanceBudget)
-                            {
-                                <a class="ms-inline-link" href="@ModuleWorkbenchRoute.Anchor(Route.To(ModuleSystemWorkbenchSection.Performance, ("panel", "budgets")), "module-performance-budgets")">@L["Workbench:Performance:Budgets"]</a>
-                            }
-                        </div>
-                    </MoSemanticCallout>
-                }
-            </ModuleWorkbenchSurface>
-        </div>
-
-        <ModuleWorkbenchResourceActivations Session="Session" Route="Route" />
-    </div>
-
-    <div class="ms-ov-side">
-        <ModuleWorkbenchSurface Title="@L["Workbench:Overview:Top"]" Icon="@MoIcons.ChartLine" Description="@L["Workbench:Overview:TopMeta"]">
-            <Aside><a class="ms-action" href="@Route.To(ModuleSystemWorkbenchSection.Modules)">@L["Sections:Modules"]</a></Aside>
+<div class="ms-ov-lower">
+    <div id="module-findings">
+        <ModuleWorkbenchSurface Title="@L["Workbench:Overview:Signals"]" Icon="@(showFindings ? MoIcons.ClipboardCheck : MoIcons.Radio)"
+                                Description="@L["Workbench:Overview:SignalsNote"]"
+                                Role="@(!showFindings ? MoVisualRole.Info : summary.ErrorCount > 0 ? MoVisualRole.Error : findings.Length > 0 ? MoVisualRole.Warning : MoVisualRole.Success)"
+                                BodyClass="ms-findings-body">
+            <Aside>
+                <nav class="ms-segment" aria-label="@L["Workbench:Overview:Signals"]">
+                    <a href="@Route.With(("panel", "findings"))" aria-current="@(showFindings ? "true" : null)">
+                        @L["Overview:Findings:Title"] @if (findings.Length > 0) { <span class="mo-vl-mono">@findings.Length</span> }
+                    </a>
+                    <a href="@Route.With(("panel", "resources"))" aria-current="@(!showFindings ? "true" : null)">
+                        @L["Workbench:Resources:Title"] @if (held > 0) { <span class="mo-vl-mono">@held</span> }
+                    </a>
+                </nav>
+            </Aside>
             <ChildContent>
-                @if (top.Length == 0)
+                @if (!showFindings)
                 {
-                    <MoContentState Compact="true">@L["Workbench:Overview:NoCost"]</MoContentState>
+                    <ModuleWorkbenchResourceActivations Session="Session" Route="Route" />
                 }
                 else
                 {
-                    <ol class="ms-ledger">
-                        @for (var index = 0; index < top.Length; index++)
-                        {
-                            var module = top[index];
-                            <li><a class="ms-hot-row" href="@Route.Inspect(module.ModuleKey.Id, "timing")">
-                                <span class="mo-vl-mono ms-dim">@((index + 1).ToString("D2"))</span>
-                                <span class="ms-ledger-name"><b>@module.TypeName</b><small>@module.AssemblyName</small></span>
-                                <MoTwoRoleMeter PrimaryValue="@module.SerialCallbackDurationMs" SecondaryValue="@module.StartupWorkDurationMs"
-                                                ScaleMaximum="@Cost(top[0])" AccessibleDescription="@duration(Cost(module))" />
-                                <span class="mo-vl-mono">@duration(Cost(module))</span><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
-                            </a></li>
-                        }
-                    </ol>
+                    @if (findings.Length == 0 && barrier is null)
+                    {
+                        <div class="ms-compact-calm"><MoIcon Icon="@MoIcons.BadgeCheck" Size="16px" /> @L["Workbench:Overview:NoFindings"]</div>
+                    }
+                    @foreach (var finding in findings)
+                    {
+                        <article class="ms-finding-row">
+                            <i class="ms-swatch @FindingRole(finding.Severity).ToCssClass()"></i>
+                            <div class="ms-finding-copy">
+                                <strong>@ModuleDiagnosticsDisplay.FindingTitle(finding, L)</strong>
+                                <p>@ModuleDiagnosticsDisplay.FindingEvidence(finding, L)</p>
+                                <div class="ms-finding-links">
+                                    @foreach (var key in finding.RelatedModules)
+                                    {
+                                        if (Session.Evidence.Modules.TryGetValue(key, out var module))
+                                        {
+                                            <a class="ms-inline-link" href="@Route.Inspect(key.Id, "findings")">@module.TypeName <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
+                                        }
+                                    }
+                                </div>
+                            </div>
+                            @if (finding.Evidence.PerformanceMetric is { } metric)
+                            {
+                                <a class="ms-inline-link" href="@ModulePerformanceBudgets.BudgetLink(Route, Snapshot, metric)">@L["Workbench:Cost:Trace"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+                            }
+                        </article>
+                    }
+                    @if (barrier is not null)
+                    {
+                        <article class="ms-finding-row">
+                            <i class="ms-swatch @MoVisualRole.Warning.ToCssClass()"></i>
+                            <div class="ms-finding-copy">
+                                <strong>@L["Workbench:Overview:BarrierWait", duration(barrier.DurationMs)]</strong>
+                                @if (barrier.Barrier is { } stage) { <p>@L[$"Enums:Barrier:{stage}"]</p> }
+                            </div>
+                            <a class="ms-inline-link" href="@barrierLink">@L["Workbench:Cost:Trace"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+                        </article>
+                    }
                 }
             </ChildContent>
         </ModuleWorkbenchSurface>
-
+    </div>
+    <div class="ms-ov-side">
         <ModuleWorkbenchSurface Title="@L["Workbench:Overview:DepthTitle"]" Icon="@MoIcons.Layers" Role="MoVisualRole.Info" Description="@L["Workbench:Overview:DepthPopulation", summary.ActiveModuleCount]" BodyClass="ms-depth-list">
             <Aside><a class="ms-action" href="@Route.To(ModuleSystemWorkbenchSection.Dependencies)">@L["Sections:Dependencies"]</a></Aside>
             <ChildContent>
@@ -173,6 +203,21 @@
                     {
                         <span><i class="ms-swatch @CapabilityRole(capability).ToCssClass()"></i>@L[$"Workbench:Capabilities:{capability}"]</span>
                     }
+                </div>
+                <div class="ms-gateways">
+                    <a class="ms-gateway-row" href="@Route.To(ModuleSystemWorkbenchSection.Dependencies)">
+                        <span class="mo-vl-tile @MoVisualRole.Info.ToCssClass()"><MoIcon Icon="@MoIcons.Workflow" Size="15px" /></span>
+                        <span><strong>@L["Sections:Dependencies"]</strong>
+                            <small>@L["Workbench:Overview:Edges", Snapshot.Topology.Edges.Length] @if (hub is not null) { @L["Workbench:Overview:Hub", hub.TypeName, hub.DirectDependentCount] }</small>
+                        </span>
+                        <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
+                    </a>
+                    <a class="ms-gateway-row" href="@Route.To(ModuleSystemWorkbenchSection.Discovery)">
+                        <span class="mo-vl-tile @((Session.AssemblyAttentionCount > 0 ? MoVisualRole.Warning : MoVisualRole.Third).ToCssClass())"><MoIcon Icon="@MoIcons.FileSearch" Size="15px" /></span>
+                        <span><strong>@L["Sections:Discovery"]</strong><small>@L["Workbench:Overview:Discovered", discovery.EnumeratedTypeCount]</small></span>
+                        @if (Session.AssemblyAttentionCount > 0) { <span class="ms-cap-pill @MoVisualRole.Warning.ToCssClass()">@Session.AssemblyAttentionCount</span> }
+                        <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
+                    </a>
                 </div>
             </ChildContent>
         </ModuleWorkbenchSurface>

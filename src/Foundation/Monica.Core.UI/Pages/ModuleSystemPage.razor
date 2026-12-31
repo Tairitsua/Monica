@@ -115,13 +115,13 @@
 </div>
 
 @code {
-    private const string FILE_TRANSFER_MODULE_PATH = "./_content/Monica.Core.UI/js/module-workbench-file.js";
     private const long MAX_BASELINE_SIZE_BYTES = 10 * 1024 * 1024;
     private static readonly ModuleSystemWorkbenchSection[] Sections = Enum.GetValues<ModuleSystemWorkbenchSection>();
 
     private ModuleSystemWorkbenchSession? _session;
     private ModuleWorkbenchRoute _route = default!;
     private Task _pendingRender = Task.CompletedTask;
+    private ModuleDiagnosticsSnapshot? _appliedSnapshot;
     private bool _accessChecked;
     private bool _canReadCatalog;
     private bool _canBrowsePermissions;
@@ -168,26 +168,40 @@
     private async Task ApplyRouteAsync()
     {
         if (_disposed || _session is null || _session.IsAccessDenied) return;
-        _session.SetSection(_route.Section);
-        if (_route.ModuleId is not { } moduleId)
+        if (_session.Snapshot is not { } snapshot) return;
+        _appliedSnapshot = snapshot;
+        var route = _route;
+        var focus = route.Section == ModuleSystemWorkbenchSection.Dependencies && _canReadCatalog
+            && !route.Paths
+            ? route.Get("focus") : null;
+        var drawer = route.ModuleId is not null;
+        if ((route.ModuleId ?? focus) is not { } moduleId)
         {
             if (_session.IsModuleDrawerOpen) _session.CloseModuleDrawer();
             return;
         }
 
-        if (_session.Snapshot is not { } snapshot) return;
-        var selected = snapshot.Modules.FirstOrDefault(module => module.ModuleKey.Id == moduleId);
-        if (_session.SelectedModule?.ModuleKey != selected?.ModuleKey || !_session.IsModuleDrawerOpen)
-            _session.SelectModule(selected, openDrawer: true, drawerTabIndex: _route.TabIndex);
-        else if (_session.ModuleDrawerTabIndex != _route.TabIndex)
-            _session.SetModuleDrawerTab(_route.TabIndex);
+        var selected = _session.Evidence.ById.GetValueOrDefault(moduleId);
+        if (!drawer && selected is { IsActive: false }) selected = null;
+        if (_session.SelectedModule?.ModuleKey != selected?.ModuleKey || _session.IsModuleDrawerOpen != drawer)
+            _session.SelectModule(selected, openDrawer: drawer, drawerTabIndex: drawer ? route.TabIndex : 0);
+        else if (drawer && _session.ModuleDrawerTabIndex != route.TabIndex)
+            _session.SetModuleDrawerTab(route.TabIndex);
 
-        if (_route.TabIndex == 3 && selected is not null)
+        if (selected is null) return;
+        if (!drawer || route.TabIndex is 0 or 2 or 3 || focus == moduleId)
+            await _session.EnsureSelectedModuleExplanationLoadedAsync();
+
+        if (!_disposed && route == _route && !_session.IsAccessDenied && drawer && route.TabIndex == 3)
             await _session.EnsureSelectedModuleOptionsLoadedAsync();
     }
 
-    private void HandleSessionChanged() => _pendingRender = InvokeAsync(() =>
+    private void HandleSessionChanged() => _pendingRender = InvokeAsync(async () =>
     {
+        if (_disposed) return;
+        // Polling can publish a new revision without a navigation event.
+        if (_appliedSnapshot is not null && !ReferenceEquals(_session?.Snapshot, _appliedSnapshot))
+            await ApplyRouteAsync();
         if (!_disposed) StateHasChanged();
     });
 
@@ -221,15 +235,18 @@
     private static (string? Value, MoVisualRole Role) SectionBadge(ModuleSystemWorkbenchSection section, ModuleSystemWorkbenchSession session)
     {
         if (session.Snapshot is not { } snapshot) return (null, MoVisualRole.Neutral);
-        var budgets = snapshot.Summary.PerformanceBudgets;
-        var exceeded = budgets.Count(budget => budget.IsExceeded);
+        var failed = session.Evidence.FailedModuleCount;
+        var exceeded = snapshot.Summary.PerformanceBudgets.Count(budget => budget.IsExceeded);
         return section switch
         {
-            ModuleSystemWorkbenchSection.Overview when snapshot.Findings.Length > 0 => ($"{snapshot.Findings.Length}", MoVisualRole.Warning),
-            ModuleSystemWorkbenchSection.Performance when !budgets.IsEmpty => ($"{exceeded}/{budgets.Length}", exceeded == 0 ? MoVisualRole.Success : MoVisualRole.Warning),
-            ModuleSystemWorkbenchSection.Modules => ($"{snapshot.Summary.ActiveModuleCount}/{snapshot.Summary.ModuleCount}", MoVisualRole.Primary),
-            ModuleSystemWorkbenchSection.Dependencies => ($"{snapshot.Topology.Edges.Length}", MoVisualRole.Primary),
-            ModuleSystemWorkbenchSection.Discovery when session.AssemblyAttentionCount > 0 => ($"{session.AssemblyAttentionCount}", MoVisualRole.Warning),
+            ModuleSystemWorkbenchSection.Performance when exceeded + failed > 0 =>
+                ($"{exceeded + failed}", failed > 0 ? MoVisualRole.Error : MoVisualRole.Warning),
+            ModuleSystemWorkbenchSection.Modules when failed > 0 => ($"{failed}", MoVisualRole.Error),
+            ModuleSystemWorkbenchSection.Modules when snapshot.Summary.DisabledModuleCount > 0 =>
+                ($"{snapshot.Summary.DisabledModuleCount}", MoVisualRole.Neutral),
+            ModuleSystemWorkbenchSection.Discovery when session.AssemblyAttentionCount > 0 =>
+                ($"{session.AssemblyAttentionCount}", session.AssemblyInventory!.ResolutionFailedCount > 0
+                    ? MoVisualRole.Error : MoVisualRole.Warning),
             _ => (null, MoVisualRole.Neutral)
         };
     }
@@ -267,7 +284,7 @@
         IJSObjectReference? module = null;
         try
         {
-            module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", FILE_TRANSFER_MODULE_PATH);
+            module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", $"./{Assets["_content/Monica.Core.UI/js/module-workbench-file.js"]}");
             if (_disposed)
             {
                 return;

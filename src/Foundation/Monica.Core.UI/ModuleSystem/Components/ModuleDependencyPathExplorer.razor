@@ -1,0 +1,218 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+@using static Monica.Core.UI.ModuleSystem.Components.ModuleWorkbenchDependencies
+
+@{
+    var total = _paths.Values.Sum(paths => paths.Count);
+    var length = Route.Number("hops", 0, 1, ModulePathSolver.MaxHops);
+    if (!_paths.ContainsKey(length)) length = _paths.Keys.FirstOrDefault();
+    var bucket = _paths.GetValueOrDefault(length);
+}
+<div class="ms-path-explorer">
+    <ModuleWorkbenchSurface Title="@L["Workbench:Paths:Title"]" Icon="@MoIcons.Route"
+                            Description="@L["Workbench:Paths:Description"]" BodyClass="ms-path-body">
+        <Aside>
+            @if (total > 0) { <span class="ms-count">@L["Workbench:Paths:Count", total]</span> }
+        </Aside>
+        <ChildContent>
+            <div class="ms-path-toolbar">
+                <label class="ms-path-select-field">
+                    <span>@L["Workbench:Paths:From"]</span>
+                    <select class="mo-input mo-select-compact" value="@_from.Id" @onchange="args => SetEndpoints(args.Value as string, _to.Id)">
+                        @foreach (var module in _ordered)
+                        {
+                            <option value="@module.ModuleKey.Id">@module.TypeName</option>
+                        }
+                    </select>
+                </label>
+                <span class="ms-path-arrow-lbl"><MoIcon Icon="@MoIcons.ArrowRight" Size="15px" /> @L["Workbench:Paths:Requires"]</span>
+                <label class="ms-path-select-field">
+                    <span>@L["Workbench:Paths:To"]</span>
+                    <select class="mo-input mo-select-compact" value="@_to.Id" @onchange="args => SetEndpoints(_from.Id, args.Value as string)">
+                        @foreach (var module in _ordered)
+                        {
+                            <option value="@module.ModuleKey.Id">@module.TypeName</option>
+                        }
+                    </select>
+                </label>
+                <div class="ms-path-btns">
+                    <button type="button" class="ms-action ms-icon-action" title="@L["Workbench:Paths:Swap"]" aria-label="@L["Workbench:Paths:Swap"]"
+                            @onclick="() => SetEndpoints(_to.Id, _from.Id)"><MoIcon Icon="@MoIcons.ArrowLeftRight" Size="15px" /></button>
+                    <button type="button" class="ms-action ms-ghost" @onclick="() => SetEndpoints(null, null)">@L["Workbench:Paths:Default"]</button>
+                </div>
+            </div>
+            @if (_from == _to)
+            {
+                <MoContentState Compact="true">@L["Workbench:Paths:Same"]</MoContentState>
+            }
+            else if (bucket is null)
+            {
+                var target = Topology.Edges.FirstOrDefault(edge => edge.SourceModule == _from && _byKey.ContainsKey(edge.TargetModule));
+                var source = Topology.Edges.FirstOrDefault(edge => edge.TargetModule == _to && _byKey.ContainsKey(edge.SourceModule));
+                <div class="ms-path-empty">
+                    <MoIcon Icon="@MoIcons.Route" Size="22px" />
+                    <p>@L["Workbench:Paths:Missing", ModulePathSolver.MaxHops]</p>
+                    <div class="ms-path-btns">
+                        @if (target is not null)
+                        {
+                            <button type="button" class="ms-action" @onclick="() => SetEndpoints(_from.Id, target.TargetModule.Id)">@L["Workbench:Paths:ChooseTarget"]</button>
+                        }
+                        @if (source is not null)
+                        {
+                            <button type="button" class="ms-action" @onclick="() => SetEndpoints(source.SourceModule.Id, _to.Id)">@L["Workbench:Paths:ChooseSource"]</button>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                var index = Math.Min(Route.Number("idx", 0, 0), bucket.Count - 1);
+                var selected = bucket[index];
+                var map = ModulePathSolver.Layout(bucket, index);
+                <div class="ms-path-subbar">
+                    <div class="ms-filter-group" role="group" aria-label="@L["Workbench:Paths:Lengths"]">
+                        @foreach (var (hops, paths) in _paths)
+                        {
+                            <MoFilterChip Pill="true" Label="@(hops == 1 ? L["Workbench:Topology:OneHop"] : L["Workbench:Topology:Hops", hops])"
+                                          Count="paths.Count" Role="MoVisualRole.Primary" Selected="@(length == hops)"
+                                          SelectedChanged='@(_ => Route.Replace(("view", "paths"), ("hops", hops), ("idx", null)))' />
+                        }
+                    </div>
+                    <span class="ms-dim">@L["Workbench:Paths:Limit", ModulePathSolver.MaxPaths, ModulePathSolver.MaxHops]</span>
+                    @if (bucket.Count > 1)
+                    {
+                        <div class="ms-path-stepper">
+                            <button type="button" class="ms-action ms-icon-action" aria-label="@L["Workbench:Paths:Previous"]"
+                                    @onclick="() => SelectPath((index + bucket.Count - 1) % bucket.Count)"><MoIcon Icon="@MoIcons.ChevronLeft" Size="15px" /></button>
+                            <span class="mo-vl-mono" aria-live="polite">@(index + 1) / @bucket.Count</span>
+                            <button type="button" class="ms-action ms-icon-action" aria-label="@L["Workbench:Paths:Next"]"
+                                    @onclick="() => SelectPath((index + 1) % bucket.Count)"><MoIcon Icon="@MoIcons.ChevronRight" Size="15px" /></button>
+                        </div>
+                    }
+                </div>
+                <div class="ms-path-scroll" tabindex="0" role="region" aria-label="@L["Workbench:Paths:Title"]">
+                    <div class="ms-path-canvas" style="width:@(map.Width)px;height:@(map.Height)px">
+                        <svg class="ms-path-svg" viewBox="0 0 @map.Width @map.Height" width="@map.Width" height="@map.Height" aria-hidden="true">
+                            <defs>
+                                <marker id="@(_markerId)-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                                    <path d="M 0 1.2 L 8.8 5 L 0 8.8 L 2.2 5 Z" fill="var(--mo-color-accent)" />
+                                </marker>
+                                <marker id="@(_markerId)-alt" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                                    <path d="M 0 1.5 L 8.5 5 L 0 8.5 L 2 5 Z" fill="var(--mo-color-input-border)" />
+                                </marker>
+                            </defs>
+                            @foreach (var edge in map.Edges)
+                            {
+                                var kind = edge.Active ? "active" : "alt";
+                                <path class="ms-path-edge is-@kind" d="@Curve(edge)" marker-end="url(#@(_markerId)-@kind)" />
+                            }
+                        </svg>
+                        @foreach (var node in map.Nodes)
+                        {
+                            var module = _byKey[node.Key];
+                            var endpoint = node.Step == 0 || node.Step == length;
+                            var graphLabel = L["Workbench:Paths:GraphJump", module.TypeName];
+                            var graphUrl = GraphUrl(node.Key);
+                            <div @key="(node.Step, node.Key)" class="ms-path-card @Role(module) @(node.Active ? "is-active" : null) @(endpoint ? "is-endpoint" : null)"
+                                 style="left:@(node.X)px;top:@(node.Y)px;width:@(ModulePathSolver.CardWidth)px;height:@(ModulePathSolver.CardHeight)px">
+                                @if (node.Active)
+                                {
+                                    <a class="ms-path-card-main" href="@(CanInspect ? Route.Inspect(node.Key.Id, "dependencies") : graphUrl)"
+                                       title="@(CanInspect ? L["Workbench:Paths:Inspect", module.TypeName] : graphLabel)" aria-current="true">
+                                        @CardContent(module, node, endpoint)
+                                    </a>
+                                }
+                                else
+                                {
+                                    <button type="button" class="ms-path-card-main" title="@L["Workbench:Paths:Branch", module.TypeName, length, node.Count]"
+                                            @onclick="() => SelectPath(node.FirstPath)">@CardContent(module, node, endpoint)</button>
+                                }
+                                @if (!node.Active || CanInspect)
+                                {
+                                    <a class="ms-action ms-ghost ms-icon-action ms-path-card-jump" href="@graphUrl" aria-label="@graphLabel" title="@graphLabel">
+                                        <MoIcon Icon="@MoIcons.Workflow" Size="14px" />
+                                    </a>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+                <footer class="ms-path-legend">
+                    <span><i class="ms-path-sw is-active" aria-hidden="true"></i>@L["Workbench:Paths:Active"]</span>
+                    @if (bucket.Count > 1) { <span><i class="ms-path-sw is-alt" aria-hidden="true"></i>@L["Workbench:Paths:Alternate"]</span> }
+                    <span class="ms-path-chain-text mo-vl-mono">@string.Join(" → ", selected.Select(key => ShortName(_byKey[key])))</span>
+                </footer>
+            }
+        </ChildContent>
+    </ModuleWorkbenchSurface>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleDiagnosticsModule[] Modules { get; set; } = [];
+    [Parameter, EditorRequired] public ModuleDiagnosticsTopology Topology { get; set; } = default!;
+    [Parameter] public bool CanInspect { get; set; }
+
+    private readonly string _markerId = $"ms-path-{Guid.NewGuid():N}";
+    private ModuleDiagnosticsTopology? _loaded;
+    private ModuleDiagnosticsModule[] _ordered = [];
+    private Dictionary<ModuleKey, ModuleDiagnosticsModule> _byKey = [];
+    private ModulePathSolver _solver = default!;
+    private ModuleKey _from, _to;
+    private SortedDictionary<int, List<ModuleKey[]>> _paths = [];
+
+    protected override void OnParametersSet()
+    {
+        var changed = !ReferenceEquals(_loaded, Topology);
+        if (changed)
+        {
+            _loaded = Topology;
+            _ordered = Modules.OrderBy(module => module.TypeName, StringComparer.OrdinalIgnoreCase).ToArray();
+            _byKey = Modules.ToDictionary(module => module.ModuleKey);
+            _solver = new(Modules, Topology);
+        }
+        var from = Endpoint("from", _solver.Defaults.From);
+        var to = Endpoint("to", _solver.Defaults.To);
+        if (!changed && _from == from && _to == to) return;
+
+        _from = from;
+        _to = to;
+        _paths = _solver.Find(from, to);
+    }
+
+    private ModuleKey Endpoint(string name, ModuleKey fallback)
+    {
+        var id = Route.Get(name);
+        return _ordered.FirstOrDefault(module => module.ModuleKey.Id == id)?.ModuleKey
+            ?? (fallback == default ? _ordered[0].ModuleKey : fallback);
+    }
+
+    private void SetEndpoints(string? from, string? to) =>
+        Route.Replace(("view", "paths"), ("from", from), ("to", to), ("hops", null), ("idx", null));
+
+    private void SelectPath(int index) => Route.Replace(("view", "paths"), ("idx", index));
+
+    private string GraphUrl(ModuleKey key) =>
+        Route.With(("view", "graph"), ("focus", key.Id), ("from", null), ("to", null), ("hops", null),
+            ("idx", null), ("impact", null), ("expanded", null));
+
+    private static string Curve(ModulePathSolver.Edge edge)
+    {
+        var start = edge.From.X + ModulePathSolver.CardWidth;
+        var end = edge.To.X;
+        var y1 = edge.From.Y + ModulePathSolver.CardHeight / 2;
+        var y2 = edge.To.Y + ModulePathSolver.CardHeight / 2;
+        var offset = Math.Max(24, (end - start) * 0.48);
+        return FormattableString.Invariant($"M {start} {y1} C {start + offset:F1} {y1}, {end - offset:F1} {y2}, {end} {y2}");
+    }
+
+    private static RenderFragment CardContent(ModuleDiagnosticsModule module, ModulePathSolver.Node node, bool endpoint) => @<text>
+        <span class="ms-path-card-top">
+            <i class="ms-swatch @Role(module)" aria-hidden="true"></i>
+            <strong class="ms-path-card-name">@ShortName(module)</strong>
+        </span>
+        <span class="ms-path-card-meta mo-vl-mono">
+            <span>D@(module.DependencyDepth)</span>
+            @if (!endpoint && node.Count > 1) { <span>×@node.Count</span> }
+        </span>
+    </text>;
+}

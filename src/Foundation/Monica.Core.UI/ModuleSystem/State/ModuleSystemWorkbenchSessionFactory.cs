@@ -16,7 +16,8 @@ public sealed class ModuleSystemWorkbenchSessionFactory
             diagnostics.GetAssemblyInventoryAsync,
             diagnostics.GetModuleOptionsAsync,
             diagnostics.CreateExportAsync,
-            diagnostics.GetResourceActivationsAsync))
+            diagnostics.GetResourceActivationsAsync,
+            diagnostics.ExplainModuleAsync))
     {
     }
 

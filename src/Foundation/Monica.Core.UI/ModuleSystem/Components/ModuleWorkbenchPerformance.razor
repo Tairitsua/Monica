@@ -1,165 +1,413 @@
+@using static Monica.Core.UI.ModuleSystem.Support.ModulePerformanceTrace
+@using static Monica.Core.UI.ModuleSystem.Support.ModuleDiagnosticsDisplay
 @inject IStringLocalizer<ModuleSystemResource> L
 
 @{
     var summary = Snapshot.Summary;
-    var spans = Snapshot.TraceSpans;
+    var display = DisplayDuration(summary.TotalCompositionDurationMs);
     var budgets = summary.PerformanceBudgets;
     var exceeded = budgets.Count(budget => budget.IsExceeded);
-    var display = DisplayDuration(summary.TotalCompositionDurationMs);
-    var slowest = spans.Where(span => span.Kind == ModuleDiagnosticsTraceSpanKind.SystemStage).MaxBy(Duration);
-    var longest = spans.Where(span => span.Kind == ModuleDiagnosticsTraceSpanKind.ModuleCallback && span.ModuleKey.HasValue).MaxBy(Duration);
-    var work = spans.Where(span => span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork).OrderByDescending(Duration).ToArray();
     var comparison = Session.Comparison;
+    var wait = summary.AggregateBarrierWaitDurationMs > 0
+        ? _trace.Spans.Where(row => row.Span.Kind == ModuleDiagnosticsTraceSpanKind.StartupBarrier).MaxBy(row => row.Span.DurationMs)
+        : null;
+    var panels = Panels(exceeded).ToArray();
+    var active = panels.FirstOrDefault(panel => panel.Id == Route.Get("panel")) ?? (comparison is null ? panels[0] : panels[^1]);
 }
-<section class="ms-sig">
-    <ModuleWorkbenchDecision Label="@L["Workbench:Overview:Composition"]" Value="@display.Value" Unit="@display.Unit"
-                             Population="@L["Workbench:Performance:Population", spans.Length, Fmt(summary.ServiceRegistrationDurationMs)]"
+<section class="ms-sig" aria-label="@L["Sections:Performance"]">
+    <ModuleWorkbenchDecision Label="@L[Snapshot.IsFinal ? "Workbench:Performance:Composition" : "Workbench:Performance:InFlight"]"
+                             Value="@display.Value" Unit="@display.Unit"
+                             Population="@L["Workbench:Performance:Population", Fmt(summary.ServiceRegistrationDurationMs), Fmt(summary.TypeDiscoveryDurationMs)]"
                              Role="@(exceeded > 0 ? MoVisualRole.Warning : MoVisualRole.Primary)">
         <Reasons>
             <ModuleWorkbenchReason>@L["Workbench:Performance:Callbacks", Fmt(Snapshot.Modules.Sum(module => module.SerialCallbackDurationMs))]</ModuleWorkbenchReason>
-            <ModuleWorkbenchReason Role="MoVisualRole.Info" Zero="@(work.Length == 0)">@L["Workbench:Performance:Work", Fmt(work.Sum(Duration))]</ModuleWorkbenchReason>
+            <ModuleWorkbenchReason Role="MoVisualRole.Info" Zero="@(_trace.Work.Length == 0)">@L["Workbench:Performance:Work", Fmt(Snapshot.Modules.Sum(module => module.StartupWorkDurationMs))]</ModuleWorkbenchReason>
             <ModuleWorkbenchReason Role="MoVisualRole.Warning" Zero="@(summary.AggregateBarrierWaitDurationMs == 0)">@L["Workbench:Performance:Wait", Fmt(summary.AggregateBarrierWaitDurationMs)]</ModuleWorkbenchReason>
             @if (!budgets.IsEmpty)
             {
-                <ModuleWorkbenchReason Role="MoVisualRole.Warning" Zero="@(exceeded == 0)">@L["Workbench:Performance:BudgetCount", exceeded, budgets.Length]</ModuleWorkbenchReason>
+                <ModuleWorkbenchReason Role="@(exceeded > 0 ? MoVisualRole.Warning : MoVisualRole.Success)" Zero="@(exceeded == 0)">
+                    <a class="ms-budget-link" href="@ModuleWorkbenchRoute.Anchor(Route.With(("panel", "budgets")), "module-performance-budgets")">
+                        @(exceeded > 0 ? L["Workbench:Performance:BudgetCount", exceeded, budgets.Length] : L["Workbench:Performance:WithinCount", budgets.Length])
+                    </a>
+                </ModuleWorkbenchReason>
             }
             @if (comparison is not null)
             {
-                <span class="ms-delta-pill @DeltaRole(comparison.TotalDurationDeltaMs).ToCssClass()">@Signed(comparison.TotalDurationDeltaMs)</span>
+                <span class="ms-cap-pill @DeltaRole(comparison.TotalDurationDeltaMs).ToCssClass()" title="@ExactMilliseconds(comparison.TotalDurationDeltaMs)">@Signed(comparison.TotalDurationDeltaMs)</span>
             }
         </Reasons>
         <Finding>
-            @if (exceeded > 0)
+            @if (_trace.Longest is { } longest && longest.Span.ModuleKey is { } owner)
             {
-                <MoValueMark Role="MoVisualRole.Warning" Href="@ModuleWorkbenchRoute.Anchor(Route.With(("panel", "budgets")), "module-performance-budgets")">@L["Workbench:Performance:BudgetCount", exceeded, budgets.Length]</MoValueMark>
-                @(" ")
-            }
-            @if (slowest is not null)
-            {
-                var stage = ModuleDiagnosticsDisplay.TraceSpan(slowest, Snapshot, L);
-                <MoRichFinding Template="@L["Workbench:Performance:Slowest"]" Values="@(new RenderFragment[]
-                {
-                    ValueMark(stage.Primary, MoVisualRole.Third, Route.With(("span", slowest.SpanId))),
-                    ValueMark(Fmt(Duration(slowest)), MoVisualRole.Third)
-                })" />
-            }
-            @if (longest?.ModuleKey is { } key && Session.Evidence.Modules.TryGetValue(key, out var module))
-            {
-                @(" ")
-                <MoRichFinding Template="@L["Workbench:Performance:Longest"]" Values="@(new RenderFragment[]
-                {
-                    ValueMark(module.TypeName, href: Route.Inspect(key.Id, "timing")),
-                    ValueMark(Fmt(Duration(longest)))
-                })" />
-            }
-        </Finding>
-    </ModuleWorkbenchDecision>
-    <ModuleCompositionWaterfall Session="Session" Route="Route" />
-</section>
-
-<div class="ms-perf-grid">
-    <div class="@(Route.Get("panel") == "budgets" ? "ms-target" : null)" id="module-performance-budgets">
-        <ModuleWorkbenchSurface Title="@L["Workbench:Performance:Budgets"]" Icon="@MoIcons.Gauge" Role="MoVisualRole.Warning" BodyClass="ms-budget-list">
-            @if (budgets.IsEmpty)
-            {
-                <MoContentState Compact="true">@L["Workbench:Performance:NoBudgets"]</MoContentState>
-            }
-            @foreach (var budget in budgets.OrderByDescending(item => item.IsExceeded).ThenByDescending(item => item.Utilization))
-            {
-                var role = budget.IsExceeded ? MoVisualRole.Warning : MoVisualRole.Success;
-                <div class="ms-budget-row @role.ToCssClass()">
-                    <div class="ms-budget-top"><b>@L[$"Enums:Budget:{budget.Kind}"]</b>
-                        <span class="ms-cap-pill @role.ToCssClass()">@L[budget.IsExceeded ? "Workbench:Performance:Exceeded" : "Workbench:Performance:Within"]</span></div>
-                    <div class="ms-budget-track">
-                        <span class="ms-budget-fill" style="width:@Percent(budget.ActualDurationMs, Math.Max(budget.ActualDurationMs, budget.LimitDurationMs))"></span>
-                        <i class="ms-budget-limit" style="left:@Percent(budget.LimitDurationMs, Math.Max(budget.ActualDurationMs, budget.LimitDurationMs))"></i>
-                    </div>
-                    <div class="ms-budget-meta mo-vl-mono"><span>@L["Workbench:Performance:Actual", Fmt(budget.ActualDurationMs)]</span><span>@L["Workbench:Performance:Limit", Fmt(budget.LimitDurationMs)]</span></div>
-                </div>
-            }
-        </ModuleWorkbenchSurface>
-    </div>
-    <ModuleWorkbenchSurface Title="@L["Workbench:Performance:Blocking"]" Icon="@MoIcons.Workflow" Role="MoVisualRole.Info" BodyClass="ms-blocks">
-        @if (Snapshot.BlockingChain.IsEmpty && work.Length == 0)
-        {
-            <MoContentState Compact="true"><MoIcon Icon="@MoIcons.BadgeCheck" Size="18px" />@L["Workbench:Performance:NoBlocking"]</MoContentState>
-        }
-        @foreach (var segment in Snapshot.BlockingChain.OrderByDescending(segment => segment.BlockingDurationMs))
-        {
-            var name = spans.FirstOrDefault(span => span.SpanId == segment.WorkSpanId)?.Name;
-            <div class="ms-block-row">
-                <i class="ms-swatch @MoVisualRole.Warning.ToCssClass()"></i>
-                <div><a class="ms-row-link" href="@Route.Inspect(segment.ModuleKey.Id, "timing")">@ModuleName(segment.ModuleKey)</a>
-                    <small>@L[$"Enums:Barrier:{segment.Barrier}"] @if (!string.IsNullOrWhiteSpace(name)) { <text> · @name</text> }</small></div>
-                <span class="mo-vl-mono">@Fmt(segment.BlockingDurationMs)</span>
-            </div>
-        }
-        @if (work.Length > 0)
-        {
-            <h3 class="ms-subtitle">@L["Workbench:Performance:StartupWork"]</h3>
-            @foreach (var span in work)
-            {
-                <div class="ms-block-row">
-                    <i class="ms-swatch @TimingRole(span.Kind).ToCssClass()"></i>
-                    <div>
-                        @if (span.ModuleKey is { } owner)
-                        {
-                            <a class="ms-row-link" href="@Route.Inspect(owner.Id, "timing")">@ModuleDiagnosticsDisplay.WorkName(span, L)</a><small>@ModuleName(owner)</small>
-                        }
-                        else { <b>@ModuleDiagnosticsDisplay.WorkName(span, L)</b> }
-                        @if (span.QueueDurationMs is { } queue) { <small>@L["Workbench:Performance:Queue", Fmt(queue)]</small> }
-                    </div>
-                    <span class="mo-vl-mono">@Fmt(Duration(span))</span>
-                </div>
-            }
-        }
-    </ModuleWorkbenchSurface>
-</div>
-
-@if (comparison is not null)
-{
-    var oldCosts = comparison.Baseline.Modules.ToDictionary(module => module.ModuleId, module => module.SerialCallbackDurationMs + module.StartupWorkDurationMs, StringComparer.Ordinal);
-    var deltas = Snapshot.Modules.Where(module => oldCosts.ContainsKey(module.ModuleKey.Id))
-        .Select(module => (Module: module, Delta: Cost(module) - oldCosts[module.ModuleKey.Id]))
-        .Where(row => Math.Abs(row.Delta) >= 0.01).OrderByDescending(row => Math.Abs(row.Delta)).ToArray();
-    <ModuleWorkbenchSurface Title="@L["Workbench:Baseline:Diff"]" Icon="@MoIcons.ArrowLeftRight" Role="MoVisualRole.Info">
-        <Aside><button type="button" class="ms-action" @onclick="Session.RemoveBaseline">@L["Actions:RemoveBaseline"]</button></Aside>
-        <ChildContent>
-            <dl class="ms-impact-stats ms-baseline-stats">
-                <div><dt>@L["Workbench:Overview:Startup"]</dt><dd title="@(comparison.ApplicationStartupDurationDeltaMs is { } exact ? ModuleDiagnosticsDisplay.ExactMilliseconds(exact) : null)">@(comparison.ApplicationStartupDurationDeltaMs is { } delta ? Signed(delta) : L["Workbench:Unavailable"].Value)</dd></div>
-                <div><dt>@L["Workbench:Overview:Composition"]</dt><dd class="@DeltaRole(comparison.TotalDurationDeltaMs).ToCssClass()">@Signed(comparison.TotalDurationDeltaMs)</dd></div>
-                <div><dt>@L["Sections:Discovery"]</dt><dd>@Signed(comparison.TypeDiscoveryDurationDeltaMs)</dd></div>
-                <div><dt>@L["Sections:Modules"]</dt><dd>+@comparison.AddedModules.Count / −@comparison.RemovedModules.Count</dd></div>
-            </dl>
-            @if (deltas.Length == 0)
-            {
-                <MoContentState Compact="true">@L["Workbench:Baseline:NoDeltas"]</MoContentState>
+                @MoRichFinding.Compose(L["Workbench:Performance:Longest"],
+                    ValueMark($"{longest.Label.Primary} ({Fmt(longest.Span.DurationMs)})", href: Route.Inspect(owner.Id, "timing")))
             }
             else
             {
-                <div class="ms-perf-grid ms-delta-grid">
-                    @foreach (var slower in new[] { true, false })
+                @MoRichFinding.Compose(L["Workbench:Performance:Recorded"], ValueMark(_trace.Spans.Length.ToString("N0")))
+            }
+            @(" ")
+            @if (wait is not null)
+            {
+                @MoRichFinding.Compose(L["Workbench:Performance:WaitFinding"], ValueMark(Fmt(summary.AggregateBarrierWaitDurationMs), MoVisualRole.Warning))
+            }
+            else
+            {
+                @L["Workbench:Performance:NoWait"]
+            }
+        </Finding>
+        <Actions>
+            @if (_trace.Longest is not null || wait is not null)
+            {
+                <div class="ms-perf-jumps">
+                    @if (_trace.Longest is { } callback)
                     {
-                        <section>
-                            <h3 class="ms-subtitle">@L[slower ? "Workbench:Baseline:Regressions" : "Workbench:Baseline:Improvements"]</h3>
-                            @foreach (var row in deltas.Where(row => (row.Delta > 0) == slower).Take(6))
-                            {
-                                <div class="ms-diff-row"><a class="ms-row-link" href="@Route.Inspect(row.Module.ModuleKey.Id, "timing")">@row.Module.TypeName</a>
-                                    <span class="ms-delta-pill @DeltaRole(row.Delta).ToCssClass()">@Signed(row.Delta)</span></div>
-                            }
-                        </section>
+                        @Jump(callback, $"{L["Workbench:Performance:JumpCallback"]} · {callback.Label.Primary}")
+                    }
+                    @if (wait is { } barrier)
+                    {
+                        @Jump(barrier, L["Workbench:Performance:JumpBarrier"], true)
                     }
                 </div>
             }
-        </ChildContent>
-    </ModuleWorkbenchSurface>
-}
+        </Actions>
+    </ModuleWorkbenchDecision>
+    <CascadingValue Value="_trace">
+        <ModuleCompositionTimeline Session="Session" Route="Route" />
+    </CascadingValue>
+</section>
+
+<ModuleWorkbenchSurface Title="@L["Workbench:Performance:Evidence"]" Icon="@MoIcons.Timer"
+                        Description="@L["Workbench:Performance:Description"]" Class="ms-perf-lower">
+    <Aside>
+        <MoTabList Context="attributes">
+            <div @attributes="attributes" class="ms-panel-tabs" aria-label="@L["Workbench:Performance:Evidence"]">
+                @foreach (var panel in panels)
+                {
+                    <button type="button" role="tab" class="ms-panel-tab" @key="panel.Id"
+                            id="module-performance-tab-@panel.Id" aria-controls="module-performance-@panel.Id"
+                            aria-selected="@(panel == active ? "true" : "false")" tabindex="@(panel == active ? 0 : -1)"
+                            @onclick='() => Route.Replace(("panel", panel.Id))'>
+                        @panel.Title
+                        @if (panel.Count is { } count)
+                        {
+                            <span class="@(panel.Id == "budgets" ? $"ms-cap-pill {MoVisualRole.Warning.ToCssClass()}" : "ms-count")">@count</span>
+                        }
+                    </button>
+                }
+            </div>
+        </MoTabList>
+    </Aside>
+    <ChildContent>
+        @foreach (var panel in panels)
+        {
+            <div role="tabpanel" class="ms-panel-body" @key="panel.Id" hidden="@(active != panel)"
+                 id="module-performance-@panel.Id" aria-labelledby="module-performance-tab-@panel.Id">
+                @if (active == panel)
+                {
+                    @switch (panel.Id)
+                    {
+                        case "work":
+                            @ParallelWork()
+                            break;
+                        case "budgets":
+                            <ModulePerformanceBudgets Session="Session" Route="Route" Compact="true" />
+                            break;
+                        case "baseline" when comparison is not null:
+                            @Baseline(comparison)
+                            break;
+                        default:
+                            @Ledger()
+                            break;
+                    }
+                }
+            </div>
+        }
+    </ChildContent>
+</ModuleWorkbenchSurface>
 
 @code {
+    /// <summary>The initialized session that owns the current snapshot and comparison.</summary>
     [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+
+    /// <summary>The URL-backed selection, timeline window, kind filter and evidence panel.</summary>
     [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+
     private ModuleDiagnosticsSnapshot Snapshot => Session.Snapshot!;
+    private ModulePerformanceTrace _trace = default!;
+    private ModulePerformanceSpan? _selected;
+    private string? _kind;
+    private string _search = string.Empty;
+    private bool _byStart;
+
+    protected override void OnParametersSet()
+    {
+        if (_trace is null || !ReferenceEquals(_trace.Snapshot, Snapshot) || !ReferenceEquals(_trace.Comparison, Session.Comparison))
+            _trace = new ModulePerformanceTrace(Snapshot, Session.Comparison, L);
+        _selected = _trace.Selection(Route);
+        _kind = _trace.Filter(Route);
+    }
+
+    private sealed record Panel(string Id, string Title, int? Count = null);
+
+    private IEnumerable<Panel> Panels(int exceeded)
+    {
+        yield return new("spans", L["Workbench:Performance:AllSpans"], _trace.Spans.Length);
+        if (_trace.Work.Length > 0 || _trace.Blocking.Length > 0)
+            yield return new("work", L["Workbench:Performance:Blocking"], _trace.Work.Length);
+        if (!Snapshot.Summary.PerformanceBudgets.IsEmpty)
+            yield return new("budgets", L["Workbench:Performance:TabBudgets"], exceeded > 0 ? exceeded : null);
+        if (Session.Comparison is not null)
+            yield return new("baseline", L["Workbench:Performance:TabBaseline"]);
+    }
+
+    private RenderFragment Jump(ModulePerformanceSpan row, string label, bool parallel = false) =>
+        @<button class="ms-jump-pill @row.Role.ToCssClass()" type="button" aria-pressed="@(row == _selected ? "true" : "false")"
+                 @onclick='() => ModulePerformanceTrace.Select(Route, row, !parallel, parallel ? "work" : null)'>
+            <span>@label</span><b class="mo-vl-mono">@Fmt(row.Span.DurationMs)</b><MoIcon Icon="@MoIcons.Crosshair" Size="14px" />
+        </button>;
+
+    private ModulePerformanceSpan[] FilteredRows()
+    {
+        var needle = _search.Trim();
+        var rows = _trace.Spans.Where(row =>
+            (_kind is null || row.Span.Kind.ToString() == _kind)
+            && (needle.Length == 0 || row.Label.Primary.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                || row.Label.Secondary.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                || row.Span.SpanId.Contains(needle, StringComparison.OrdinalIgnoreCase)));
+        return (_byStart ? rows.OrderBy(row => row.Span.StartedOffsetMs).ThenByDescending(row => row.Span.DurationMs)
+            : rows.OrderByDescending(row => row.Span.DurationMs).ThenBy(row => row.Span.StartedOffsetMs)).ToArray();
+    }
+
+    private RenderFragment Ledger() => @<div>
+        @{
+            var rows = FilteredRows();
+            var max = rows.Select(row => row.Span.DurationMs).DefaultIfEmpty().Max();
+        }
+        <div class="ms-panel-tools">
+            <div class="ms-query"><ModuleWorkbenchSearch Label="@L["Workbench:Performance:Search"]" @bind-Value="_search" /></div>
+            <div class="ms-filter-group" role="group" aria-label="@L["Workbench:Performance:Kind"]">
+                @foreach (var kind in _trace.Kinds)
+                {
+                    <MoFilterChip Pill="true" ShowDot="true" Role="@TimingRole(kind)" Label="@L[$"Enums:TraceKind:{kind}"]"
+                                  Selected="@(_kind == kind.ToString())"
+                                  SelectedChanged='enabled => Route.Replace(("kind", enabled ? kind.ToString() : null))' />
+                }
+            </div>
+            <div class="ms-segment" role="group" aria-label="@L["Workbench:Performance:Sort"]">
+                <button type="button" aria-pressed="@(_byStart ? "false" : "true")" @onclick="() => _byStart = false">@L["Workbench:Performance:ByDuration"]</button>
+                <button type="button" aria-pressed="@(_byStart ? "true" : "false")" @onclick="() => _byStart = true">@L["Workbench:Performance:ByStart"]</button>
+            </div>
+        </div>
+        @if (rows.Length == 0)
+        {
+            <MoContentState Compact="true">@L["Workbench:Performance:EmptyLedger"]</MoContentState>
+        }
+        else
+        {
+            <div class="ms-table-wrap">
+                <table class="ms-table">
+                    <thead>
+                        <tr>
+                            <th>@L["Workbench:Timeline:Stage"]</th><th>@L["Workbench:Performance:Kind"]</th>
+                            <th class="is-num">@L["Workbench:Timeline:Start"]</th><th class="is-num">@L["Workbench:Duration"]</th>
+                            @if (Session.Comparison is not null) { <th class="is-num">@L["Workbench:Performance:Delta"]</th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in rows)
+                        {
+                            var span = row.Span;
+                            <tr @key="span.SpanId" class="ms-click-row @(row == _selected ? "is-selected" : null)" @onclick="() => SelectSpan(row)">
+                                <td data-label="@L["Workbench:Timeline:Stage"]">
+                                    <div class="ms-span-cell">
+                                        <i class="ms-swatch @row.Role.ToCssClass()" aria-hidden="true"></i>
+                                        <button type="button" class="ms-span-cell-txt" aria-pressed="@(row == _selected ? "true" : "false")"
+                                                @onclick:stopPropagation @onclick="() => SelectSpan(row)">
+                                            <strong>@row.Label.Primary</strong><small>@row.Label.Secondary</small>
+                                        </button>
+                                        @if (span.ModuleKey is { } owner)
+                                        {
+                                            <a class="ms-action ms-ghost ms-icon-action" href="@Route.Inspect(owner.Id, "timing")" @onclick:stopPropagation
+                                               title="@L["Workbench:InspectModule"]" aria-label="@L["Workbench:InspectModule"]">
+                                                <MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" />
+                                            </a>
+                                        }
+                                    </div>
+                                </td>
+                                <td data-label="@L["Workbench:Performance:Kind"]"><span class="ms-cap-pill @row.Role.ToCssClass()">@L[$"Enums:TraceKind:{span.Kind}"]</span></td>
+                                <td data-label="@L["Workbench:Timeline:Start"]" class="is-num mo-vl-mono" title="@ExactMilliseconds(span.StartedOffsetMs)">@Fmt(span.StartedOffsetMs)</td>
+                                <td data-label="@L["Workbench:Duration"]" class="is-num" title="@ExactMilliseconds(span.DurationMs)">
+                                    <span class="ms-dur-cell">
+                                        <span class="ms-mini-bar" aria-hidden="true"><i class="@row.Role.ToCssClass()" style="width:@Percent(span.DurationMs, max)"></i></span>
+                                        <b class="mo-vl-mono">@Fmt(span.DurationMs)</b>
+                                    </span>
+                                </td>
+                                @if (Session.Comparison is not null)
+                                {
+                                    <td data-label="@L["Workbench:Performance:Delta"]" class="is-num mo-vl-mono">
+                                        @if (row.Delta is { } delta)
+                                        {
+                                            <span class="ms-delta @DeltaRole(delta).ToCssClass()" title="@ExactMilliseconds(delta)">@Signed(delta)</span>
+                                        }
+                                        else { <span title="@L["Workbench:Timeline:Unmatched"]">—</span> }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>;
+
+    private RenderFragment ParallelWork() => @<div class="ms-panel-stack">
+        @foreach (var group in _trace.Blocking)
+        {
+            var title = L["Workbench:Performance:GroupWait", L[$"Enums:Barrier:{group.Segments[0].Barrier}"], Fmt(group.WaitMs)];
+            <section class="ms-barrier-card" @key="group.Segments[0].BarrierSpanId">
+                <h3>
+                    <i class="ms-swatch @MoVisualRole.Warning.ToCssClass()" aria-hidden="true"></i>
+                    @if (group.Barrier is { } barrier)
+                    {
+                        <button type="button" class="ms-row-link" @onclick="() => SelectSpan(barrier)">@title</button>
+                    }
+                    else { @title }
+                </h3>
+                @foreach (var segment in group.Segments)
+                {
+                    <div class="ms-block-row" @key="segment.SegmentId">
+                        <a class="ms-row-link" href="@Route.Inspect(segment.ModuleKey.Id, "timing")">@ModuleName(segment.ModuleKey)</a>
+                        @if (_trace.ById.TryGetValue(segment.WorkSpanId, out var item))
+                        {
+                            <button type="button" class="ms-inline-link" @onclick="() => SelectSpan(item)">@item.Label.Primary</button>
+                        }
+                        <small>@L[$"Enums:Barrier:{segment.Barrier}"]</small>
+                        @if (segment.IsBarrierReleaser)
+                        {
+                            <span class="ms-cap-pill @MoVisualRole.Warning.ToCssClass()">@L["Workbench:Performance:Releaser"]</span>
+                        }
+                        @if (segment.CommitSpanId is { } id && _trace.ById.TryGetValue(id, out var commit))
+                        {
+                            <button type="button" class="ms-inline-link" @onclick="() => SelectSpan(commit)">@L["Workbench:Performance:Commit", Fmt(commit.Span.DurationMs)]</button>
+                        }
+                        <b class="mo-vl-mono" title="@ExactMilliseconds(segment.BlockingDurationMs)">@Fmt(segment.BlockingDurationMs)</b>
+                    </div>
+                }
+            </section>
+        }
+        @if (_trace.Work.Length > 0)
+        {
+            <div class="ms-table-wrap">
+                <table class="ms-table">
+                    <thead>
+                        <tr>
+                            <th>@L["Workbench:Performance:Owner"]</th><th>@L["Workbench:Performance:Task"]</th>
+                            <th class="is-num">@L["Workbench:Performance:QueueTime"]</th><th class="is-num">@L["Workbench:Performance:Execution"]</th>
+                            <th>@L["ModuleDrawer:Fields:State"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in _trace.Work)
+                        {
+                            var span = row.Span;
+                            var role = span.IsFailed ? MoVisualRole.Error : span.IsComplete ? MoVisualRole.Success : MoVisualRole.Info;
+                            <tr @key="span.SpanId" class="ms-click-row @(row == _selected ? "is-selected" : null)" @onclick="() => SelectSpan(row)">
+                                <td data-label="@L["Workbench:Performance:Owner"]">
+                                    @if (span.ModuleKey is { } owner)
+                                    {
+                                        <a class="ms-row-link" href="@Route.Inspect(owner.Id, "timing")" @onclick:stopPropagation>@ModuleName(owner)</a>
+                                    }
+                                    else { @L["Workbench:Unavailable"] }
+                                </td>
+                                <td data-label="@L["Workbench:Performance:Task"]">
+                                    <button type="button" class="ms-span-cell-txt" @onclick:stopPropagation @onclick="() => SelectSpan(row)" aria-pressed="@(row == _selected ? "true" : "false")">
+                                        <strong>@row.Label.Primary</strong>
+                                        @if (span.Barrier is { } boundary) { <small>@L[$"Enums:Barrier:{boundary}"]</small> }
+                                    </button>
+                                </td>
+                                <td data-label="@L["Workbench:Performance:QueueTime"]" class="is-num mo-vl-mono">@(span.QueueDurationMs is { } queue ? Fmt(queue) : L["Workbench:Unavailable"].Value)</td>
+                                <td data-label="@L["Workbench:Performance:Execution"]" class="is-num mo-vl-mono"><b>@Fmt(span.DurationMs)</b></td>
+                                <td data-label="@L["ModuleDrawer:Fields:State"]">
+                                    <span class="ms-cap-pill @role.ToCssClass()">@L[span.IsFailed ? "Workbench:Performance:Failed" : span.IsComplete ? "Workbench:Performance:Complete" : "Workbench:Performance:Running"]</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>;
+
+    private RenderFragment Baseline(ModuleDiagnosticsComparison comparison) => @<div class="ms-panel-stack">
+        @{
+            var oldCosts = comparison.Baseline.Modules.ToDictionary(module => module.ModuleId,
+                module => module.SerialCallbackDurationMs + module.StartupWorkDurationMs, StringComparer.Ordinal);
+            var deltas = Snapshot.Modules.Where(module => oldCosts.ContainsKey(module.ModuleKey.Id))
+                .Select(module => (Module: module, Before: oldCosts[module.ModuleKey.Id], Delta: Cost(module) - oldCosts[module.ModuleKey.Id]))
+                .Where(row => row.Delta != 0).OrderByDescending(row => Math.Abs(row.Delta)).ToArray();
+        }
+        <dl class="ms-impact-stats ms-baseline-stats">
+            <div>
+                <dt>@L["Workbench:Overview:Startup"]</dt>
+                @if (comparison.ApplicationStartupDurationDeltaMs is { } startup)
+                {
+                    <dd class="@DeltaRole(startup).ToCssClass()" title="@ExactMilliseconds(startup)">@Signed(startup)</dd>
+                }
+                else { <dd>@L["Workbench:Unavailable"]</dd> }
+            </div>
+            <div>
+                <dt>@L["Workbench:Overview:Composition"]</dt>
+                <dd class="@DeltaRole(comparison.TotalDurationDeltaMs).ToCssClass()" title="@ExactMilliseconds(comparison.TotalDurationDeltaMs)">@Signed(comparison.TotalDurationDeltaMs)</dd>
+            </div>
+            <div>
+                <dt>@L["Sections:Discovery"]</dt>
+                <dd class="@DeltaRole(comparison.TypeDiscoveryDurationDeltaMs).ToCssClass()" title="@ExactMilliseconds(comparison.TypeDiscoveryDurationDeltaMs)">@Signed(comparison.TypeDiscoveryDurationDeltaMs)</dd>
+            </div>
+            <div><dt>@L["Sections:Modules"]</dt><dd>+@comparison.AddedModules.Count / −@comparison.RemovedModules.Count</dd></div>
+        </dl>
+        <div class="ms-delta-grid">
+            @foreach (var slower in new[] { true, false })
+            {
+                var changes = deltas.Where(row => (row.Delta > 0) == slower).Take(8).ToArray();
+                <section>
+                    <h3>@L[slower ? "Workbench:Baseline:Regressions" : "Workbench:Baseline:Improvements"]</h3>
+                    @if (changes.Length == 0)
+                    {
+                        <p class="ms-dim">@L["Workbench:Baseline:NoDeltas"]</p>
+                    }
+                    @foreach (var row in changes)
+                    {
+                        <a class="ms-diff-row" href="@Route.Inspect(row.Module.ModuleKey.Id, "timing")" @key="row.Module.ModuleKey">
+                            <strong>@row.Module.TypeName</strong>
+                            <span class="mo-vl-mono">@Fmt(row.Before) → @Fmt(Cost(row.Module))</span>
+                            <b class="ms-delta mo-vl-mono @DeltaRole(row.Delta).ToCssClass()" title="@ExactMilliseconds(row.Delta)">@Signed(row.Delta)</b>
+                        </a>
+                    }
+                </section>
+            }
+        </div>
+        @if (comparison.AddedModules.Count > 0)
+        {
+            <div class="ms-structural">@L["Workbench:Performance:Added", comparison.AddedModules.Count]
+                @foreach (var id in comparison.AddedModules)
+                {
+                    <a class="ms-cap-pill @MoVisualRole.Info.ToCssClass()" href="@Route.Inspect(id, "timing")">+ @id</a>
+                }
+            </div>
+        }
+        @if (comparison.RemovedModules.Count > 0)
+        {
+            <div class="ms-structural">@L["Workbench:Performance:Removed", comparison.RemovedModules.Count]
+                @foreach (var id in comparison.RemovedModules)
+                {
+                    <span class="ms-cap-pill @MoVisualRole.Neutral.ToCssClass()">− @id</span>
+                }
+            </div>
+        }
+    </div>;
+
+    private void SelectSpan(ModulePerformanceSpan row) => ModulePerformanceTrace.Select(Route, row);
     private string ModuleName(ModuleKey key) => Session.Evidence.Modules.TryGetValue(key, out var module) ? module.TypeName : key.Value;
     private static string Fmt(double value) => ModuleDiagnosticsDisplay.Duration(value);
-    private static MoVisualRole DeltaRole(double value) => value > 0 ? MoVisualRole.Warning : value < 0 ? MoVisualRole.Success : MoVisualRole.Neutral;
 }

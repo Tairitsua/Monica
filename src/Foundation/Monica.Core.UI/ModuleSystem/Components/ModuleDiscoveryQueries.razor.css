@@ -1,0 +1,44 @@
+.ms-query-tools, .ms-query-consumers, .ms-query-stats, .ms-query-row, .ms-consumer-card header, .ms-consumer-qrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    min-width: 0;
+}
+.ms-query-tools { margin-bottom: 16px; }
+.ms-query-tools ::deep .ms-search-field { flex: 1 1 230px; }
+.ms-query-list, .ms-consumer-list, .ms-query-main, .ms-consumer-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ms-query-row, .ms-consumer-card {
+    padding: 12px 14px;
+    border-radius: var(--mo-radius-tile, 10px);
+    background: var(--mo-color-background);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
+}
+.ms-query-row, .ms-consumer-card header, .ms-consumer-qrow { justify-content: space-between; }
+.ms-query-row { align-items: flex-start; gap: 10px 16px; }
+.ms-query-main { flex: 1 1 320px; }
+.ms-query-main code, .ms-consumer-qrow code { min-width: 0; font-size: 13px; font-weight: 560; color: var(--mo-color-text); overflow-wrap: anywhere; }
+.ms-query-consumers, .ms-query-stats { gap: 6px; }
+.ms-consumer-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--mo-color-text);
+    font-size: 12.5px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+}
+.ms-consumer-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ms-consumer-link:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: 2px; }
+.ms-query-consumers .ms-consumer-link {
+    padding: 3px 7px;
+    background: color-mix(in srgb, var(--mo-vl-role) 8%, var(--mo-color-surface));
+    border-radius: var(--mo-radius-control, 7px);
+    font-weight: 500;
+    font-size: 12px;
+}
+.ms-consumer-card header { padding-bottom: 7px; border-bottom: 1px dashed var(--mo-color-divider); }
+.ms-consumer-qrow code { flex: 1 1 320px; font-weight: 450; font-size: 12.5px; color: var(--mo-color-text-muted); }
+.ms-query-foot { display: grid; gap: 4px; padding-top: 14px; color: var(--mo-color-text-muted); font-size: 12px; }

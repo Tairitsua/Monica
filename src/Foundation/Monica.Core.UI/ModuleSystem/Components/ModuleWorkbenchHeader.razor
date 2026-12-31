@@ -1,10 +1,13 @@
+@implements IAsyncDisposable
+@using Monica.UI.Hosting
+@inject UIBrowserLifetime Browser
 @using Microsoft.AspNetCore.Components.Forms
 @using System.Globalization
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @inject IStringLocalizer<ModuleSystemResource> L
 
 <div class="ms-masthead">
-    <MoPageMasthead Icon="@SectionIcon" Crumb="@L["Page:Eyebrow"]" Title="@L[$"Workbench:Titles:{Route.Section}"]">
+    <MoPageMasthead Icon="@SectionIcon" Title="@L[$"Workbench:Titles:{Route.Section}"]">
         <Meta>
             <span class="mo-vl-status mo-vl-status--pill @OutcomeRole().ToCssClass() @(Snapshot is { IsFinal: false } ? "mo-vl-status--live" : null)">
                 <span class="mo-vl-status-dot" aria-hidden="true"></span>
@@ -12,43 +15,62 @@
             </span>
             @if (Snapshot is { } snapshot)
             {
-                <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">
-                    <MoIcon Icon="@MoIcons.Hash" Size="12px" /> @L["Workbench:Revision", snapshot.Revision]
+                <span class="ms-host">@snapshot.Host.ApplicationName
+                    @if (snapshot.Host.ApplicationVersion is { Length: > 0 } version)
+                    {
+                        <span class="mo-vl-mono" title="@version">v@(version.Split('+')[0])</span>
+                    }
                 </span>
-                <MoCopyButton Value="@snapshot.CompositionId" Label="@L["Actions:CopyCompositionId"]">
-                    <span class="mo-vl-mono">@ShortIdentity(snapshot.CompositionId)</span>
-                </MoCopyButton>
-                <span class="mo-vl-capsule mo-vl-capsule--outline" title="@snapshot.Host.ApplicationVersion">
-                    <MoIcon Icon="@MoIcons.Server" Size="13px" /> @snapshot.Host.ApplicationName · @EnvironmentLabel(snapshot.Host.EnvironmentName)
-                </span>
-                <span class="mo-vl-capsule @MoVisualRole.Third.ToCssClass()">@L["Workbench:HostSnapshot"]</span>
+                @if (snapshot.Host.DebugMode)
+                {
+                    <span class="mo-vl-capsule @MoVisualRole.Warning.ToCssClass()"><MoIcon Icon="@MoIcons.Bug" Size="13px" /> @L["Workbench:Capture:Debug"]</span>
+                }
+                <MoPopover Context="capture">
+                    <div @attributes="capture.Root" class="ms-capture-details">
+                        <button @attributes="capture.Trigger" class="ms-details-trigger" type="button" aria-haspopup="dialog">
+                            <MoIcon Icon="@MoIcons.Info" Size="13px" /> @L["Workbench:Capture:Title"]
+                        </button>
+                        <div @attributes="capture.Popup" popover="manual" class="ms-capture-card" role="dialog" tabindex="-1" aria-label="@L["Workbench:Capture:Title"]">
+                            <div class="ms-capture-heading">
+                                <strong>@L["Workbench:Capture:Title"]</strong>
+                                <button type="button" data-mo-popover-close class="mo-icon-button" data-size="small" aria-label="@L["Workbench:Close"]">
+                                    <MoIcon Icon="@MoIcons.Close" Size="14px" />
+                                </button>
+                            </div>
+                            <dl>
+                                <div><dt>@L["Workbench:Capture:Revision"]</dt><dd class="mo-vl-mono">#@snapshot.Revision</dd></div>
+                                <div><dt>@L["Workbench:Capture:CompositionId"]</dt><dd>
+                                    <code class="mo-vl-mono">@snapshot.CompositionId</code>
+                                    <MoCopyButton Value="@snapshot.CompositionId" Label="@L["Actions:CopyCompositionId"]" />
+                                </dd></div>
+                                <div><dt>@L["Workbench:Capture:Environment"]</dt><dd>@EnvironmentLabel(snapshot.Host.EnvironmentName)</dd></div>
+                                <div><dt>@L["Workbench:Capture:HostKind"]</dt><dd>@(snapshot.Host.HostKind ?? L["Common:Unknown"].Value)</dd></div>
+                                <div><dt>@L["Workbench:Capture:Debug"]</dt><dd>@L[snapshot.Host.DebugMode ? "Workbench:Capture:On" : "Workbench:Capture:Off"]</dd></div>
+                                <div><dt>@L["Workbench:Captured"]</dt><dd><time class="mo-vl-mono" datetime="@snapshot.CapturedAtUtc.ToString("O", CultureInfo.InvariantCulture)">@UiTime.Format(snapshot.CapturedAtUtc)</time></dd></div>
+                            </dl>
+                        </div>
+                    </div>
+                </MoPopover>
             }
         </Meta>
         <Actions>
-            <div class="ms-capture">
-                <span>@L["Workbench:Captured"]</span>
-                @if (Snapshot is { } current)
-                {
-                    <time class="mo-vl-mono" datetime="@current.CapturedAtUtc.ToString("O", CultureInfo.InvariantCulture)" title="@UiTime.Format(current.CapturedAtUtc)">
-                        @UiTime.FormatTime(current.CapturedAtUtc)
-                    </time>
-                }
-                else { <span>@L["Workbench:NotCaptured"]</span> }
-            </div>
             @if (Snapshot is not null)
             {
                 <MoPopover Menu="true" Context="comparison">
                     <div @attributes="comparison.Root" class="mo-menu">
                         <button @attributes="comparison.Trigger" type="button" class="mo-button" data-variant="outlined" data-size="small">
-                            <MoIcon Icon="@MoIcons.ArrowLeftRight" /> @L["Workbench:Baseline:Compare"]
+                            <MoIcon Icon="@MoIcons.ArrowLeftRight" /> @L["Workbench:Baseline:Tools"] <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
                         </button>
                         <div @attributes="comparison.Popup" class="mo-menu-list" popover="manual" tabindex="-1"
-                             aria-label="@L["Workbench:Baseline:Compare"]">
+                             aria-label="@L["Workbench:Baseline:Tools"]">
                             <button type="button" role="menuitem" tabindex="-1" @onclick="CaptureBaselineRequested">
                                 <MoIcon Icon="@MoIcons.Clock" /> @L["Workbench:Baseline:Capture"]
                             </button>
                             <button type="button" role="menuitem" tabindex="-1" @onclick="ImportBaseline">
                                 <MoIcon Icon="@MoIcons.Upload" /> @L["Actions:ImportBaseline"]
+                            </button>
+                            <button type="button" role="menuitem" tabindex="-1" @onclick="ExportRequested">
+                                <MoIcon Icon="@MoIcons.Download" /> @L["Actions:Export"]
                             </button>
                             @if (Session.Comparison is not null)
                             {
@@ -63,9 +85,6 @@
                     @L["Actions:ImportBaseline"]
                     <InputFile id="@_fileId" OnChange="BaselineSelected" accept="application/json,.json" @ref="_baselineFile" tabindex="-1" />
                 </label>
-                <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="ExportRequested">
-                    <MoIcon Icon="@MoIcons.Download" /> @L["Actions:Export"]
-                </button>
             }
             <button type="button" class="mo-button" data-variant="filled" data-tone="primary" data-size="small"
                     disabled="@(Session.LoadState == ModuleSystemWorkbenchLoadState.Refreshing)" @onclick="RefreshRequested">
@@ -94,25 +113,19 @@
     private InputFile? _baselineFile;
     private ModuleDiagnosticsSnapshot? Snapshot => Session.Snapshot;
 
-    private async Task ImportBaseline()
+    private MoElementModule? _picker;
+
+    private Task ImportBaseline()
     {
-        if (_baselineFile?.Element is not { } element) return;
-        try
-        {
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Core.UI/js/module-workbench-file.js");
-            await module.InvokeVoidAsync("selectFile", element);
-        }
-        catch (JSDisconnectedException)
-        {
-            // A disposed circuit no longer owns the picker.
-        }
+        if (_baselineFile?.Element is not { } element) return Task.CompletedTask;
+        _picker ??= new MoElementModule(JS, $"./{Assets["_content/Monica.Core.UI/js/module-workbench-file.js"]}", Browser.Closed);
+        return _picker.InvokeVoidAsync("selectFile", element);
     }
 
-    private void ClearBaseline() => Session.RemoveBaseline();
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _picker?.DisposeAsync() ?? ValueTask.CompletedTask;
 
-    private static string ShortIdentity(string identity) => identity.Length > 16
-        ? $"{identity[..8]}…{identity[^4..]}"
-        : identity;
+    private void ClearBaseline() => Session.RemoveBaseline();
 
     private string OutcomeLabel() => Session.LoadState == ModuleSystemWorkbenchLoadState.Failed ? L["Load:FailedTitle"]
         : Session.RefreshError is not null ? L["Workbench:Stale:Title"]

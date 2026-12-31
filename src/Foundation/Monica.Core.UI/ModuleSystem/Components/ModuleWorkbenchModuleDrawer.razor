@@ -2,7 +2,8 @@
 
 @if (Route.ModuleId is { } moduleId && Session.Snapshot is { } snapshot)
 {
-    var module = snapshot.Modules.FirstOrDefault(record => record.ModuleKey.Id == moduleId);
+    var module = Session.Evidence.ById.GetValueOrDefault(moduleId);
+    var explanation = Session.SelectedModuleExplanation?.ModuleId == moduleId ? Session.SelectedModuleExplanation : null;
     var findings = module is null ? [] : snapshot.Findings.Where(finding => finding.RelatedModules.Contains(module.ModuleKey)).ToArray();
     if (module is null)
     {
@@ -61,6 +62,18 @@
                         {
                             <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Enums:ModuleState:Disabled"]">@module.DisabledReason</MoSemanticCallout>
                         }
+                        @if (explanation is { DisabledChain.Length: > 1 })
+                        {
+                            <section class="ms-sheet-sec">
+                                <h3>@L["ModuleDrawer:Provenance:DisabledChain"]</h3>
+                                <ol class="ms-disable-chain">
+                                    @foreach (var step in explanation.DisabledChain)
+                                    {
+                                        <li>@ModuleLink(step.ModuleId) <span>@step.Reason</span></li>
+                                    }
+                                </ol>
+                            </section>
+                        }
                         <section class="ms-sheet-cost">
                             @{ var display = DisplayDuration(Cost(module)); }
                             <div class="ms-sheet-cost-top">
@@ -78,6 +91,44 @@
                             </div>
                         </section>
 
+                        @ExplanationStatus
+                        @if (explanation is not null)
+                        {
+                            <section class="ms-sheet-sec ms-provenance">
+                                <div class="ms-sheet-span-top">
+                                    <h3>@L["ModuleDrawer:Provenance:Title"]</h3>
+                                    @if (explanation.DeclaredAsRoot)
+                                    {
+                                        <span class="ms-cap-pill @MoVisualRole.Primary.ToCssClass()">@L["ModuleDrawer:Provenance:Root"]</span>
+                                    }
+                                </div>
+                                <div class="ms-provenance-row">
+                                    <span>@L["ModuleDrawer:Provenance:First"]</span>
+                                    <span class="ms-cap-pill @MoVisualRole.Info.ToCssClass()">@L[$"ModuleDrawer:Provenance:Kind:{explanation.FirstIntroduction.Kind}"]</span>
+                                    @if (explanation.FirstIntroduction.SourceModuleId is { } source) { @ModuleLink(source) }
+                                </div>
+                                @if (explanation.RootRegistrationOwnerTypeName is { } owner)
+                                {
+                                    <div class="ms-provenance-row"><span>@L["ModuleDrawer:Provenance:Owner"]</span><code class="mo-vl-mono">@owner</code></div>
+                                }
+                                @if (!explanation.InclusionPath.IsEmpty)
+                                {
+                                    <div class="ms-provenance-row">
+                                        <span>@L["ModuleDrawer:Provenance:Path"]</span>
+                                        @for (var i = 0; i < explanation.InclusionPath.Length; i++)
+                                        {
+                                            var step = explanation.InclusionPath[i];
+                                            @if (i > 0) { <MoIcon Icon="@MoIcons.ArrowRight" Size="12px" /> }
+                                            <a class="ms-chain-step" href="@Route.Inspect(step.ModuleId)" title="@L[$"ModuleDrawer:Provenance:Kind:{step.Kind}"]"
+                                               aria-current="@(step.ModuleId == moduleId ? "step" : null)">@Name(step.ModuleId)</a>
+                                        }
+                                    </div>
+                                }
+                                @Features(L["ModuleDrawer:Provenance:Required"], explanation.Required, MoVisualRole.Neutral)
+                                @Features(L["ModuleDrawer:Provenance:Satisfied"], explanation.Satisfied, MoVisualRole.Success)
+                                @Features(L["ModuleDrawer:Provenance:Missing"], explanation.Missing, MoVisualRole.Error)
+                            </section>
+                        }
                         <section class="ms-sheet-sec">
                             <h3>@L["ModuleDrawer:Identity"]</h3>
                             <dl class="ms-sheet-facts">
@@ -86,7 +137,7 @@
                                 <div><dt>@L["ModuleDrawer:Fields:Order"]</dt><dd class="mo-vl-mono">@(module.RegistrationOrder is { } order ? $"#{order}" : "—")</dd></div>
                                 <div><dt>@L["Workbench:Depth:Label"]</dt><dd class="mo-vl-mono">@(module.IsActive ? $"D{module.DependencyDepth}" : "—")</dd></div>
                                 <div><dt>@L["Workbench:Origins:Label"]</dt><dd>@L[$"Workbench:Origins:{module.Origin}"]</dd></div>
-                                <div><dt>@L["ModuleDrawer:Fields:Assembly"]</dt><dd><code class="mo-vl-mono">@module.AssemblyName</code></dd></div>
+                                <div><dt>@L["ModuleDrawer:Fields:Assembly"]</dt><dd><a class="ms-inline-link mo-vl-mono" href="@Route.To(ModuleSystemWorkbenchSection.Modules, ("asm", module.AssemblyName))">@module.AssemblyName</a></dd></div>
                                 <div><dt>@L["ModuleDrawer:Fields:FullType"]</dt><dd><code class="mo-vl-mono">@module.FullTypeName</code></dd></div>
                                 @if (module.WebHostRequirementReason is not null)
                                 {
@@ -103,7 +154,7 @@
                                     @foreach (var resource in resources)
                                     {
                                         <li class="ms-sheet-span"><div class="ms-sheet-span-top"><code class="mo-vl-mono">@resource.Key</code>
-                                            <span class="ms-cap-pill @(resource.Mode == ActivationMode.Automatic ? MoVisualRole.Success.ToCssClass() : MoVisualRole.Warning.ToCssClass())">
+                                            <span class="ms-cap-pill @(resource.Mode == ActivationMode.Automatic ? MoVisualRole.Success.ToCssClass() : MoVisualRole.Neutral.ToCssClass())">
                                                 @L[$"Workbench:Resources:Modes:{resource.Mode}"]</span>
                                             </div><p class="ms-dim">@ModuleDiagnosticsDisplay.ActivationReason(resource, L)</p>
                                         </li>
@@ -111,8 +162,6 @@
                                 </ul>
                             </section>
                         }
-                        <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:Requires"]" Items="@Session.Evidence.Requires(module.ModuleKey)" Href="id => Route.Inspect(id)" Chips="true" />
-                        <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:RequiredBy"]" Items="@Session.Evidence.Dependents(module.ModuleKey)" Href="id => Route.Inspect(id)" Chips="true" />
                     </div>
                 </MoTab>
                 <MoTab Label="@L["ModuleDrawer:Tabs:Timing"]">
@@ -136,18 +185,19 @@
                                 <li class="ms-sheet-span @((span.IsFailed ? MoVisualRole.Error : TimingRole(span.Kind)).ToCssClass())" @key="span.SpanId">
                                     <div class="ms-sheet-span-top">
                                         <span class="ms-sheet-span-title"><i class="ms-swatch"></i><b>@(span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork ? label.Primary : label.Secondary)</b></span>
-                                        <code class="mo-vl-mono">@Fmt(Duration(span))</code>
+                                        <a class="ms-inline-link mo-vl-mono" href="@Route.To(ModuleSystemWorkbenchSection.Performance, ("span", span.SpanId))"
+                                           title="@ModuleDiagnosticsDisplay.ExactMilliseconds(span.DurationMs)">@Fmt(span.DurationMs) <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
                                     </div>
                                     <div class="ms-sheet-span-track"><i class="ms-sheet-span-fill" style="width:@Percent(Duration(span), maximum)"></i></div>
                                     <div class="ms-sheet-span-meta mo-vl-mono">
-                                        <span>@L["Workbench:Waterfall:Range", Fmt(span.StartedOffsetMs), Fmt(span.EndedOffsetMs)]</span>
+                                        <span>@L["Workbench:Timeline:Range", Fmt(span.StartedOffsetMs), Fmt(span.EndedOffsetMs)]</span>
                                         @if (span.QueueDurationMs is { } queue) { <span>@L["Workbench:Performance:Queue", Fmt(queue)]</span> }
                                     </div>
                                 </li>
                             }
                             </ol>
                             <div class="ms-sheet-actions">
-                                <a class="ms-action" href="@Route.To(ModuleSystemWorkbenchSection.Performance, ("span", spans[0].SpanId))"><MoIcon Icon="@MoIcons.ChartLine" Size="14px" />@L["Workbench:Timeline:Waterfall"]</a>
+                                <a class="ms-action" href="@Route.To(ModuleSystemWorkbenchSection.Performance, ("span", spans[0].SpanId))"><MoIcon Icon="@MoIcons.ChartLine" Size="14px" />@L["Workbench:Overview:OpenPerformance"]</a>
                             </div>
                         }
                     </div>
@@ -162,9 +212,23 @@
                         </dl>
                         <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:Requires"]" Items="@Session.Evidence.Requires(module.ModuleKey)" Href='@(id => Route.Inspect(id, "dependencies"))' Chips="true" />
                         <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:RequiredBy"]" Items="@Session.Evidence.Dependents(module.ModuleKey)" Href='@(id => Route.Inspect(id, "dependencies"))' Chips="true" />
+                        @ExplanationStatus
+                        @if (explanation is { IncludedBy.Length: > 0 })
+                        {
+                            <div class="ms-companions">
+                                <ModuleWorkbenchRelationList Title="@L["Workbench:Topology:IncludedBy"]" Items="@explanation.IncludedBy.Select(id => Session.Evidence.ById[id])"
+                                                             Href='@(id => Route.Inspect(id, "dependencies"))' Chips="true" />
+                                <p class="ms-dim">@L["Workbench:Topology:IncludeNote"]</p>
+                            </div>
+                        }
                         @if (module.IsActive)
                         {
-                            <div class="ms-sheet-actions"><a class="ms-action ms-primary" href="@GraphLink(module)"><MoIcon Icon="@MoIcons.Workflow" Size="14px" /> @L["ModuleDrawer:Dependencies:OpenExplorer"]</a></div>
+                            <div class="ms-sheet-actions">
+                                <a class="ms-action ms-primary" href="@GraphLink(module)"><MoIcon Icon="@MoIcons.Workflow" Size="14px" /> @L["ModuleDrawer:Dependencies:OpenExplorer"]</a>
+                                <a class="ms-action" href="@Route.To(ModuleSystemWorkbenchSection.Dependencies, ("view", "paths"), (module.DirectDependencyCount > 0 ? "from" : "to", moduleId))">
+                                    <MoIcon Icon="@MoIcons.Route" Size="14px" /> @L["ModuleDrawer:Dependencies:Paths"]
+                                </a>
+                            </div>
                         }
                     </div>
                 </MoTab>
@@ -184,6 +248,31 @@
                             case ModuleSystemLazyLoadState.Ready when Session.SelectedModuleOptions is { } options:
                                 <ModuleWorkbenchOptions Diagnostics="options" Route="Route" />
                                 break;
+                        }
+                        @ExplanationStatus
+                        @if (explanation is { OptionContributions.Length: > 0 })
+                        {
+                            <details class="ms-contributions">
+                                <summary>@L["ModuleDrawer:Provenance:Contributions", explanation.OptionContributions.Length]</summary>
+                                @if (!module.IsActive) { <p class="ms-dim">@L["ModuleDrawer:Provenance:NotExecuted"]</p> }
+                                <ol class="ms-sheet-spans">
+                                    @foreach (var item in explanation.OptionContributions.OrderBy(entry => entry.ApplicationOrder))
+                                    {
+                                        <li class="ms-sheet-span">
+                                            <div class="ms-provenance-row">
+                                                <b class="mo-vl-mono">#@(item.ApplicationOrder + 1)</b>
+                                                <span class="ms-cap-pill @MoVisualRole.Neutral.ToCssClass()">@L[item.IsHostContribution ? "ModuleDrawer:Provenance:Host" : "ModuleDrawer:Provenance:Module"]</span>
+                                                @if (item.ConfiguredByModuleId is { } contributor) { @ModuleLink(contributor) }
+                                                <span>@(item.ProfileName is null ? L["ModuleDrawer:Provenance:Default"] : L["ModuleDrawer:Provenance:Profile", item.ProfileName])</span>
+                                            </div>
+                                            @if (item.RegistrationOwnerTypeName is { } owner)
+                                            {
+                                                <span class="ms-dim">@L["ModuleDrawer:Provenance:Owner"] <code class="mo-vl-mono">@owner</code></span>
+                                            }
+                                        </li>
+                                    }
+                                </ol>
+                            </details>
                         }
                     </div>
                 </MoTab>
@@ -228,6 +317,35 @@
     [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
     [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
     [Parameter] public EventCallback DismissRequested { get; set; }
+
+    private string Name(string id) => Session.Evidence.ById.GetValueOrDefault(id)?.TypeName ?? id;
+    private RenderFragment ModuleLink(string id) => @<a href="@Route.Inspect(id)" class="ms-inline-link">@Name(id)</a>;
+
+    private RenderFragment Features(string label, IReadOnlyList<string> items, MoVisualRole role) => @<text>
+        @if (items.Count > 0)
+        {
+            <div class="ms-provenance-row">
+                <span>@label</span>
+                @foreach (var feature in items)
+                {
+                    <span class="ms-cap-pill @role.ToCssClass()">@feature</span>
+                }
+            </div>
+        }
+    </text>;
+
+    private RenderFragment ExplanationStatus => @<text>
+        @if (Session.SelectedModuleExplanationState == ModuleSystemLazyLoadState.Loading)
+        {
+            <MoContentState Compact="true" Loading="true">@L["Load:Loading"]</MoContentState>
+        }
+        else if (Session.SelectedModuleExplanationState == ModuleSystemLazyLoadState.Failed)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["ModuleDrawer:Provenance:Failed"]">
+                <button type="button" class="ms-action" @onclick="() => Session.EnsureSelectedModuleExplanationLoadedAsync(retry: true)">@L["Actions:Retry"]</button>
+            </MoSemanticCallout>
+        }
+    </text>;
 
     private void ChangeTab(int index)
     {

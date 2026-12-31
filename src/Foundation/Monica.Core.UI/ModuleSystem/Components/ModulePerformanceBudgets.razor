@@ -1,0 +1,69 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+
+@{
+    var budgets = Session.Snapshot!.Summary.PerformanceBudgets.OrderByDescending(item => item.Utilization).ToArray();
+    var over = budgets.Count(item => item.IsExceeded);
+    var scale = Math.Max(1.2, budgets.Max(item => item.Utilization)) * 1.03;
+    var role = over > 0 ? MoVisualRole.Warning : MoVisualRole.Success;
+}
+<section class="ms-budgets-card @(Compact ? "is-compact" : null)" style="--ms-limit:@Percent(1, scale)" aria-label="@L["Workbench:Performance:Budgets"]">
+    @if (!Compact)
+    {
+        <header class="ms-instrument-head">
+            <h2><span class="mo-vl-tile @role.ToCssClass()"><MoIcon Icon="@MoIcons.Gauge" Size="15px" /></span>@L["Workbench:Performance:Budgets"]</h2>
+            <span class="mo-vl-capsule @role.ToCssClass()">@L[over > 0 ? "Workbench:Budget:Exceeded" : "Workbench:Budget:Normal", over]</span>
+        </header>
+    }
+    <div class="ms-budget-rows">
+        @foreach (var item in budgets)
+        {
+            var selected = Route.Get("budget") == item.Kind.ToString();
+            var label = L[$"Enums:Budget:{item.Kind}"];
+            <a class="ms-budget-row @(item.IsExceeded ? "is-over" : null) @(selected ? "is-selected" : null)"
+               aria-current="@(selected ? "true" : null)" href="@BudgetLink(Route, Session.Snapshot, item.Kind)"
+               title="@L["Workbench:Budget:Inspect", label, ModuleDiagnosticsDisplay.ExactMilliseconds(item.ActualDurationMs), ModuleDiagnosticsDisplay.ExactMilliseconds(item.LimitDurationMs)]">
+                <span class="ms-budget-label">@label</span>
+                <span class="ms-budget-vals mo-vl-mono"><b>@ModuleDiagnosticsDisplay.Duration(item.ActualDurationMs)</b> / @ModuleDiagnosticsDisplay.Duration(item.LimitDurationMs)</span>
+                <span class="ms-budget-track" aria-hidden="true">
+                    <span class="ms-budget-fill" style="width:@Percent(Math.Min(1, item.Utilization), scale)"></span>
+                    @if (item.IsExceeded)
+                    {
+                        <span class="ms-budget-excess" style="width:@Percent(item.Utilization - 1, scale)"></span>
+                    }
+                    <span class="ms-budget-rule"></span>
+                </span>
+                <span class="ms-budget-pct mo-vl-mono">@Math.Round(item.Utilization * 100)%</span>
+            </a>
+        }
+    </div>
+    <footer class="ms-instrument-foot ms-budget-legend">
+        <span><i class="ms-swatch @MoVisualRole.Primary.ToCssClass()"></i>@L["Workbench:Budget:Within"]</span>
+        <span><i class="ms-limit-swatch"></i>@L["Workbench:Budget:Threshold"]</span>
+        <span><i class="ms-budget-excess ms-excess-swatch"></i>@L["Workbench:Budget:Excess"]</span>
+    </footer>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    [Parameter] public bool Compact { get; set; }
+
+    internal static string BudgetLink(ModuleWorkbenchRoute route, ModuleDiagnosticsSnapshot snapshot, ModulePerformanceBudgetKind kind)
+    {
+        var spans = snapshot.TraceSpans;
+        var id = kind switch
+        {
+            ModulePerformanceBudgetKind.TotalComposition or ModulePerformanceBudgetKind.LongestModuleCallback =>
+                spans.Where(span => span.Kind == ModuleDiagnosticsTraceSpanKind.ModuleCallback).MaxBy(Duration)?.SpanId,
+            ModulePerformanceBudgetKind.TypeDiscovery => snapshot.TypeDiscovery.Stages.MaxBy(stage => stage.DurationMs)?.SpanId,
+            ModulePerformanceBudgetKind.AggregateBarrierWait =>
+                spans.Where(span => span.Kind == ModuleDiagnosticsTraceSpanKind.StartupBarrier).MaxBy(Duration)?.SpanId,
+            ModulePerformanceBudgetKind.LongestStartupQueue =>
+                spans.Where(span => span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork).MaxBy(span => span.QueueDurationMs)?.SpanId,
+            _ => null
+        };
+        var full = kind is ModulePerformanceBudgetKind.TotalComposition or ModulePerformanceBudgetKind.ServiceRegistration;
+        return route.To(ModuleSystemWorkbenchSection.Performance, ("panel", "budgets"), ("budget", kind.ToString()),
+            ("span", id), ("zoom", full ? "full" : null));
+    }
+}

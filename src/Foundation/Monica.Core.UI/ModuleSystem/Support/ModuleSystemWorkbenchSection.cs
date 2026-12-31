@@ -16,7 +16,7 @@ public enum ModuleSystemWorkbenchSection
     /// <summary>Searchable and faceted module catalog.</summary>
     Modules,
 
-    /// <summary>Selected-module dependency neighborhood.</summary>
+    /// <summary>Dependency graph, impact analysis, and hard dependency paths.</summary>
     Dependencies,
 
     /// <summary>Type-discovery stages, queries, and assembly inventory.</summary>
@@ -74,33 +74,4 @@ public enum ModuleSystemLazyLoadState
 
     /// <summary>The request failed.</summary>
     Failed
-}
-
-/// <summary>Filters the module catalog by participation state.</summary>
-public enum ModuleCatalogStateFilter
-{
-    /// <summary>Show every declared module.</summary>
-    All,
-
-    /// <summary>Show only active modules.</summary>
-    Active,
-
-    /// <summary>Show only intentionally disabled modules.</summary>
-    Disabled
-}
-
-/// <summary>Filters the module catalog by runtime capability.</summary>
-public enum ModuleCatalogCapabilityFilter
-{
-    /// <summary>Show modules with any capability.</summary>
-    All,
-
-    /// <summary>Show UI modules.</summary>
-    Ui,
-
-    /// <summary>Show web modules.</summary>
-    Web,
-
-    /// <summary>Show modules that require a web host.</summary>
-    WebHostRequired
 }

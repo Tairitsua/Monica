@@ -1,0 +1,8 @@
+.ms-commit-summary { display: grid; gap: 10px; }
+.ms-commit-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ms-commit-total { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 13.5px; color: var(--mo-color-text-muted); }
+.ms-commit-total b { font-size: 26px; font-weight: 450; color: var(--mo-color-text); }
+.ms-callbacks { margin-block: 20px 8px; }
+.ms-callbacks h3 { font-size: 13.5px; font-weight: 600; margin: 0; }
+.ms-commit-spans th.is-act, .ms-commit-spans td.mo-vl-mono { text-align: end; }
+.ms-commit-spans td:last-child::before { display: none; }

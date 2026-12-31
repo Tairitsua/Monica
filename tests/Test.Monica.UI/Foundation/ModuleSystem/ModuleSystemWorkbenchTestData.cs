@@ -17,7 +17,8 @@ internal static class ModuleSystemWorkbenchTestData
         IReadOnlyList<ModuleDiagnosticFinding>? findings = null,
         double? applicationStartupDurationMs = 36.125)
     {
-        var alpha = Module(AlphaKey, nameof(AlphaModule), "Test.Core", 0, callbackMs: 6, dependencyCount: 0);
+        var alpha = Module(AlphaKey, nameof(AlphaModule), "Test.Core", 0, callbackMs: 6, dependencyCount: 0)
+            with { DirectDependentCount = 1 };
         var beta = Module(
             BetaKey,
             nameof(BetaModule),
@@ -26,7 +27,7 @@ internal static class ModuleSystemWorkbenchTestData
             callbackMs: 2,
             startupMs: 12,
             dependencyCount: 1,
-            isWeb: true);
+            isWeb: true) with { DependencyDepth = 1 };
         return new ModuleDiagnosticsSnapshot
         {
             CompositionId = "test-composition",
@@ -85,6 +86,15 @@ internal static class ModuleSystemWorkbenchTestData
             Findings = findings?.ToImmutableArray() ?? []
         };
     }
+
+    internal static ModuleExplanation Explanation(ModuleKey key) => new()
+    {
+        ModuleId = key.Id,
+        TypeName = key.Value.Split('.')[^1],
+        FullTypeName = key.Value,
+        AssemblyName = "Test",
+        FirstIntroduction = new(ModuleIntroductionKind.HostRoot, null)
+    };
 
     internal static ModuleDiagnosticsCalls Calls(
         Func<Result<ModuleDiagnosticsSnapshot>>? snapshot = null,

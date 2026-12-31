@@ -1,0 +1,66 @@
+.ms-path-explorer { min-width: 0; }
+.ms-path-explorer ::deep .ms-path-body { padding: 0; }
+.ms-path-toolbar, .ms-path-subbar, .ms-path-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 11px 20px;
+    border-bottom: 1px solid var(--mo-color-divider);
+}
+.ms-path-toolbar { align-items: flex-end; padding-block: 16px; }
+.ms-path-select-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 210px; min-width: 0; }
+.ms-path-select-field select { width: 100%; min-width: 0; }
+.ms-path-select-field span { font-size: 11.5px; font-weight: 600; color: var(--mo-color-text-muted); }
+.ms-path-arrow-lbl { display: inline-flex; align-items: center; gap: 5px; height: 30px; font-size: 12px; color: var(--mo-color-text-muted); }
+.ms-path-btns, .ms-path-stepper { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.ms-path-stepper { margin-inline-start: auto; font-size: 12px; }
+.ms-path-subbar, .ms-path-scroll { background: var(--mo-color-background); }
+.ms-path-scroll { overflow: auto; max-height: min(620px, 68dvh); padding: 12px 10px; }
+.ms-path-canvas { position: relative; margin: 0 auto; }
+.ms-path-svg { position: absolute; inset: 0; pointer-events: none; }
+.ms-path-edge { fill: none; stroke-linecap: round; }
+.ms-path-edge.is-active { stroke: var(--mo-color-accent); stroke-width: 2.2; }
+.ms-path-edge.is-alt { stroke: var(--mo-color-input-border); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.ms-path-card {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    border-radius: var(--mo-radius-tile, 9px);
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border), var(--mo-shadow-rest);
+    overflow: hidden;
+}
+.ms-path-card.is-active { box-shadow: inset 0 0 0 1.5px var(--mo-color-accent), var(--mo-shadow-rest); }
+.ms-path-card.is-endpoint.is-active { background: color-mix(in srgb, var(--mo-color-accent) 7%, var(--mo-color-surface)); }
+.ms-path-card-main {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 8px 4px 8px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    text-align: start;
+    color: var(--mo-color-text);
+    text-decoration: none;
+}
+.ms-path-card-main:hover { background: color-mix(in srgb, var(--mo-color-accent) 7%, transparent); }
+.ms-path-card-main:focus-visible, .ms-path-scroll:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -3px; }
+.ms-path-card-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ms-path-card-name { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-path-card-meta { display: flex; align-items: center; gap: 8px; padding-inline-start: 13px; font-size: 11px; color: var(--mo-color-text-muted); }
+.ms-path-card-jump { margin-inline-end: 4px; }
+.ms-path-legend { gap: 8px 16px; font-size: 11.5px; color: var(--mo-color-text-muted); border-top: 1px solid var(--mo-color-divider); border-bottom: 0; }
+.ms-path-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.ms-path-sw { display: inline-block; width: 16px; height: 2px; border-radius: 2px; }
+.ms-path-sw.is-active { background: var(--mo-color-accent); }
+.ms-path-sw.is-alt { border-top: 2px dashed var(--mo-color-input-border); }
+.ms-path-chain-text { margin-inline-start: auto; overflow-wrap: anywhere; }
+.ms-path-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 20px; text-align: center; color: var(--mo-color-text-muted); }
+@container module-system (max-width: 620px) {
+    .ms-path-select-field { flex-basis: 100%; }
+    .ms-path-arrow-lbl { height: auto; }
+    .ms-path-arrow-lbl ::deep .mo-icon { transform: rotate(90deg); }
+}

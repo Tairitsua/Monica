@@ -27,11 +27,13 @@
         }
         @if (_state == GraphState.Ready)
         {
-            <div class="ms-d3-hud @(_hovered is null ? null : "is-live")" aria-live="polite">
-                @if (_hovered is { } module)
+            var hud = _hovered ?? Nodes.FirstOrDefault(node => node.ModuleKey.Id == FocusId);
+            <div class="ms-d3-hud @(hud is null ? null : "is-live")" aria-live="polite">
+                @if (hud is { } module)
                 {
                     <div class="ms-d3-hud-main">
                         <div class="ms-d3-hud-top"><i class="ms-swatch @Role(module)"></i><b>@module.TypeName</b><span class="ms-layer-tag mo-vl-mono">D@(module.DependencyDepth)</span>
+                            <ModuleWorkbenchCapabilityPills Module="module" />
                             @if (ShowOrigins) { <small>@L[$"Workbench:Origins:{module.Origin}"]</small> }
                             @if (module.RegistrationOrder is { } order) { <small class="mo-vl-mono">#@order</small> }
                         </div>
@@ -45,12 +47,15 @@
             </div>
         }
         <div class="ms-d3-zoom-bar" role="group" aria-label="@L["Workbench:Topology:Viewport"]" hidden="@(_state != GraphState.Ready)">
-            <button class="ms-action ms-icon-action ms-ghost" type="button" aria-label="@L["Workbench:Waterfall:ZoomIn"]" title="@L["Workbench:Waterfall:ZoomIn"]" @onclick='() => Command("zoomIn")'><MoIcon Icon="@MoIcons.ZoomIn" Size="15px" /></button>
+            <button class="ms-action ms-icon-action ms-ghost" type="button" aria-label="@L["Workbench:Timeline:ZoomOut"]" title="@L["Workbench:Timeline:ZoomOut"]" @onclick='() => Command("zoomOut")'><MoIcon Icon="@MoIcons.ZoomOut" Size="15px" /></button>
             <span class="ms-d3-zoom-pct mo-vl-mono" data-ms-zoom></span>
-            <button class="ms-action ms-icon-action ms-ghost" type="button" aria-label="@L["Workbench:Waterfall:ZoomOut"]" title="@L["Workbench:Waterfall:ZoomOut"]" @onclick='() => Command("zoomOut")'><MoIcon Icon="@MoIcons.ZoomOut" Size="15px" /></button>
+            <button class="ms-action ms-icon-action ms-ghost" type="button" aria-label="@L["Workbench:Timeline:ZoomIn"]" title="@L["Workbench:Timeline:ZoomIn"]" @onclick='() => Command("zoomIn")'><MoIcon Icon="@MoIcons.ZoomIn" Size="15px" /></button>
             <button class="ms-action ms-icon-action ms-ghost" type="button" aria-label="@L["Dependencies:Controls:Fit"]" title="@L["Dependencies:Controls:Fit"]" @onclick='() => Command("fit")'><MoIcon Icon="@MoIcons.Scan" Size="15px" /></button>
-            <button class="ms-action ms-icon-action ms-ghost" type="button" aria-label="@L["Dependencies:Controls:FocusSelected"]" title="@L["Dependencies:Controls:FocusSelected"]"
-                    disabled="@(FocusId is null)" @onclick='() => Command("focus", FocusId)'><MoIcon Icon="@MoIcons.Crosshair" Size="15px" /></button>
+            @if (FocusId is not null)
+            {
+                <button class="ms-action ms-icon-action ms-ghost" type="button" aria-label="@L["Dependencies:Controls:FocusSelected"]" title="@L["Dependencies:Controls:FocusSelected"]"
+                        @onclick='() => Command("focus", FocusId)'><MoIcon Icon="@MoIcons.Crosshair" Size="15px" /></button>
+            }
         </div>
     </div>
     <div class="ms-d3-legend">
@@ -94,8 +99,8 @@
 
     protected override void OnParametersSet()
     {
-        if (_hovered is { } hovered && !Nodes.Any(module => module.ModuleKey == hovered.ModuleKey))
-            _hovered = null;
+        if (_hovered is { } hovered)
+            _hovered = Nodes.FirstOrDefault(module => module.ModuleKey == hovered.ModuleKey);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -147,7 +152,7 @@
         focusId = FocusId,
         searchText = SearchText,
         capFilter = Capability,
-        originFilter = Origin,
+        originFilter = Origin?.ToString(),
         impactMode = Impact,
         upstreamSet = Upstream,
         downstreamSet = Downstream,
@@ -159,7 +164,8 @@
             id = module.ModuleKey.Id,
             module.TypeName,
             module.AssemblyName,
-            module.Origin,
+            origin = module.Origin.ToString(),
+            totalCostMs = Cost(module),
             module.DependencyDepth,
             module.DirectDependencyCount,
             module.DirectDependentCount,

@@ -1,0 +1,168 @@
+@implements IAsyncDisposable
+@using Monica.UI.Hosting
+@inject IStringLocalizer<ModuleSystemResource> L
+@inject IJSRuntime JS
+@inject UIBrowserLifetime Browser
+
+<section class="ms-cost-card" @onmouseleave="ClearHover" aria-label="@L["Workbench:Cost:Title"]">
+    <header class="ms-instrument-head">
+        <h2><span class="mo-vl-tile @MoVisualRole.Primary.ToCssClass()"><MoIcon Icon="@MoIcons.Package" Size="15px" /></span>@L["Workbench:Cost:Title"]</h2>
+        <div class="ms-segment" role="group" aria-label="@L["Workbench:Cost:Metric"]">
+            @foreach (var mode in Modes)
+            {
+                <button type="button" aria-pressed="@(_metric == mode ? "true" : "false")" @onclick="() => SetMode(mode)">
+                    @L[$"Workbench:Cost:{mode}"]
+                </button>
+            }
+        </div>
+    </header>
+    <div class="ms-mosaic" role="group" aria-label="@L["Workbench:Cost:Title"]" @ref="_canvas">
+        @if (_tiles.Length == 0)
+        {
+            <div class="ms-mosaic-empty"><MoIcon Icon="@MoIcons.Timer" Size="20px" /> @L["Workbench:Overview:NoCost"]</div>
+        }
+        @foreach (var tile in _tiles)
+        {
+            var module = tile.Module;
+            var hero = tile == _tiles[0];
+            var big = tile.Width >= 156 && tile.Height >= 112;
+            var name = module.TypeName.Length > 6 && module.TypeName.StartsWith("Module", StringComparison.Ordinal) ? module.TypeName[6..] : module.TypeName;
+            var labelFits = tile.Width >= 72 && tile.Height >= 42 || (tile.Width > 12 + name.Length * 6.8 && tile.Height > 25);
+            var title = $"{module.TypeName} · {ModuleDiagnosticsDisplay.ExactMilliseconds(tile.Value)}";
+            <a @key="module.ModuleKey" class="ms-cell @Role(module) @(hero ? "is-hero" : null) @(big ? "is-large" : null)"
+               style="@TileStyle(tile)" aria-label="@title" title="@title" tabindex="@(_focus == tile ? 0 : -1)"
+               href="@Route.Inspect(module.ModuleKey.Id, "timing")" @onmouseenter="() => _hover = tile"
+               @onfocus="() => FocusTile(tile)">
+                @if (big)
+                {
+                    var display = DisplayDuration(tile.Value);
+                    <span class="ms-cell-title"><MoIcon Icon="@MoIcons.Package" Size="17px" /><span>@name</span></span>
+                    <span class="ms-cell-hero-time">@display.Value<small>@display.Unit</small></span>
+                }
+                else
+                {
+                    @if (labelFits) { <span class="ms-cell-name">@name</span> }
+                    @if (tile.Width >= 60 && tile.Height >= (labelFits ? 42 : 24))
+                    {
+                        <span class="ms-cell-val mo-vl-mono">@ModuleDiagnosticsDisplay.Duration(tile.Value)</span>
+                    }
+                }
+                @if (hero && _metric == ModuleCostMetric.Total && tile.Height > 196 && tile.Width > 224)
+                {
+                    <span class="ms-cell-pair">
+                        <span class="ms-cell-pair-row">@L["Workbench:Cost:Serial"] <b class="mo-vl-mono">@ModuleDiagnosticsDisplay.Duration(module.SerialCallbackDurationMs)</b></span>
+                        <span class="ms-cell-pair-row">@L["Workbench:Cost:Parallel"] <b class="mo-vl-mono">@ModuleDiagnosticsDisplay.Duration(module.StartupWorkDurationMs)</b></span>
+                        <span class="ms-cell-split-bar" aria-hidden="true">
+                            <span class="ms-cell-split-serial" style="width:@Percent(module.SerialCallbackDurationMs, tile.Value)"></span>
+                            <span class="ms-cell-split-work" style="width:@Percent(module.StartupWorkDurationMs, tile.Value)"></span>
+                        </span>
+                    </span>
+                }
+                @if (module.ErrorCount > 0 && tile.Width > 38 && tile.Height > 38)
+                {
+                    <span class="ms-cell-err"><MoIcon Icon="@MoIcons.Warning" Size="14px" /></span>
+                }
+            </a>
+        }
+    </div>
+    @if ((_hover ?? _focus) is { } selected)
+    {
+        <div class="ms-mosaic-readout" aria-live="polite">
+            <a class="ms-inline-link" href="@Route.Inspect(selected.Module.ModuleKey.Id, "timing")">
+                @selected.Module.TypeName <MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" />
+            </a>
+            <div class="ms-mosaic-meta">
+                <span>@L["Workbench:Cost:Serial"] <b class="mo-vl-mono">@ModuleDiagnosticsDisplay.ExactMilliseconds(selected.Module.SerialCallbackDurationMs)</b></span>
+                <span>@L["Workbench:Cost:Parallel"] <b class="mo-vl-mono">@ModuleDiagnosticsDisplay.ExactMilliseconds(selected.Module.StartupWorkDurationMs)</b></span>
+                <span>@L["Workbench:Cost:Share"] <b class="mo-vl-mono">@Percent(selected.Value, _total)</b></span>
+            </div>
+        </div>
+    }
+    <footer class="ms-instrument-foot">
+        <span>@L[$"Workbench:Cost:Note{_metric}"]</span>
+        <a class="ms-inline-link" href="@Route.To(ModuleSystemWorkbenchSection.Modules, ("sort", "cost"))">@L["Workbench:Cost:List"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+    </footer>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ModuleDiagnosticsSnapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+
+    private static readonly ModuleCostMetric[] Modes = Enum.GetValues<ModuleCostMetric>();
+    private ModuleDiagnosticsSnapshot? _source;
+    private ModuleCostMetric _metric;
+    private ModuleCostTile[] _tiles = [];
+    private ModuleCostTile? _hover;
+    private ModuleCostTile? _focus;
+    private double _total;
+    private int _width = 840;
+    private int _height = 300;
+    private ElementReference _canvas;
+    private JsModuleSession? _interop;
+    private DotNetObjectReference<ModuleCostTreemap>? _receiver;
+    private bool _disposed;
+
+    protected override void OnParametersSet()
+    {
+        var metric = Route.Get("metric") switch
+        {
+            "serial" => ModuleCostMetric.Serial,
+            "work" => ModuleCostMetric.Parallel,
+            _ => ModuleCostMetric.Total
+        };
+        if (_metric == metric && ReferenceEquals(_source, Snapshot)) return;
+        _metric = metric;
+        _source = Snapshot;
+        Layout();
+    }
+
+    private void SetMode(ModuleCostMetric metric) =>
+        Route.Replace(("metric", metric switch { ModuleCostMetric.Serial => "serial", ModuleCostMetric.Parallel => "work", _ => null }));
+
+    private void Layout()
+    {
+        _tiles = ModuleCostTreemapLayout.Partition(Snapshot.Modules, _metric, _width, _height);
+        _total = _tiles.Sum(tile => tile.Value);
+        ClearHover();
+        _focus = _tiles.Length == 0 ? null : _tiles[0];
+    }
+
+    private void FocusTile(ModuleCostTile tile)
+    {
+        ClearHover();
+        _focus = tile;
+    }
+
+    private void ClearHover() => _hover = null;
+
+    private string TileStyle(ModuleCostTile tile) =>
+        $"left:{Percent(tile.X, _width)};top:{Percent(tile.Y, _height)};width:{Percent(tile.Width, _width)};height:{Percent(tile.Height, _height)};" +
+        $"--ms-tint:{Math.Round(9 + Math.Sqrt(tile.Value / _tiles[0].Value) * 24)}%";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _disposed) return;
+        _interop = new(JS, $"./{Assets["_content/Monica.Core.UI/js/module-cost-map.js"]}", Browser);
+        _receiver = DotNetObjectReference.Create(this);
+        try { await _interop.InvokeVoidAsync("mount", _canvas, _receiver); }
+        catch (JSDisconnectedException) { }
+        catch (ObjectDisposedException) when (_disposed) { }
+    }
+
+    /// <summary>Repartition only when the visible canvas has changed size.</summary>
+    [JSInvokable]
+    public Task Resize(int width, int height) => InvokeAsync(() =>
+    {
+        if (_disposed || width <= 0 || height <= 0 || (_width == width && _height == height)) return;
+        (_width, _height) = (width, height);
+        Layout();
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _receiver?.Dispose();
+        if (_interop is not null) await _interop.DisposeAsync();
+    }
+}

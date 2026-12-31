@@ -1,0 +1,163 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+
+@{
+    var queries = Session.Snapshot!.TypeDiscovery.Queries;
+    var byConsumer = Route.Get("qmode") == "consumer";
+    var facet = Route.Choice("qfacet", "all", "shared", "zero");
+    var search = Route.Get("queryQ") ?? string.Empty;
+    var needle = search.Trim();
+    var sharedCount = queries.Count(query => query.ConsumerModules.Length > 1);
+    var zeroCount = queries.Count(query => query.MatchCount == 0);
+    var consumerCount = queries.SelectMany(query => query.ConsumerModules).Distinct().Count();
+    var results = queries.Where(query => facet switch
+        {
+            "shared" => query.ConsumerModules.Length > 1,
+            "zero" => query.MatchCount == 0,
+            _ => true
+        })
+        .Select(query => Describe(query, needle))
+        .OrderByDescending(row => row.Query.MatchCount)
+        .ThenBy(row => row.Label, StringComparer.CurrentCulture)
+        .ToArray();
+}
+
+<div class="ms-query-tools">
+    <div class="ms-segment" role="group" aria-label="@L["Workbench:Discovery:Query:View"]">
+        <button type="button" aria-pressed="@(!byConsumer ? "true" : "false")" @onclick='() => Route.Replace(("qmode", null))'>
+            @L["Workbench:Discovery:Query:Distinct"] <span class="mo-vl-mono">@queries.Length</span>
+        </button>
+        <button type="button" aria-pressed="@(byConsumer ? "true" : "false")" @onclick='() => Route.Replace(("qmode", "consumer"))'>
+            @L["Workbench:Discovery:Query:Consumer"] <span class="mo-vl-mono">@consumerCount</span>
+        </button>
+    </div>
+    <div class="ms-filter-group" role="group" aria-label="@L["Workbench:Discovery:Query:Filter"]">
+        <MoFilterChip Pill="true" Role="MoVisualRole.Primary" Label="@L["Common:All"]" Count="queries.Length"
+                      Selected='@(facet == "all")' SelectedChanged='@(_ => SetFacet(null))' />
+        <MoFilterChip Pill="true" Role="MoVisualRole.Info" Label="@L["Workbench:Discovery:Query:Shared"]" Count="sharedCount"
+                      Selected='@(facet == "shared")' SelectedChanged='@(_ => SetFacet("shared"))' />
+        <MoFilterChip Pill="true" Role="MoVisualRole.Neutral" Label="@L["Workbench:Discovery:Query:Zero"]" Count="zeroCount"
+                      Selected='@(facet == "zero")' SelectedChanged='@(_ => SetFacet("zero"))' />
+    </div>
+    <ModuleWorkbenchSearch Label="@L["Workbench:Discovery:Query:Search"]" Value="@search" ValueChanged="Search" />
+    <button type="button" class="ms-action ms-ghost" @onclick="() => _fullNames = !_fullNames">
+        @L[_fullNames ? "Workbench:Discovery:Query:Short" : "Workbench:Discovery:Query:Full"]
+    </button>
+</div>
+
+@if (byConsumer)
+{
+    var groups = results.SelectMany(row => row.Query.ConsumerModules
+            .Where(key => row.PredicateMatches || MatchesConsumer(key, needle))
+            .Select(key => (Key: key, Row: row)))
+        .GroupBy(pair => pair.Key)
+        .Select(group => new
+        {
+            Consumer = group.Key,
+            Queries = group.Select(pair => pair.Row).ToArray(),
+            Matches = group.Sum(pair => (long)pair.Row.Query.MatchCount)
+        })
+        .OrderByDescending(group => group.Matches)
+        .ThenBy(group => group.Consumer.Value, StringComparer.Ordinal)
+        .ToArray();
+
+    if (groups.Length == 0)
+    {
+        <MoContentState Compact="true">@L[consumerCount == 0 ? "Workbench:Discovery:NoConsumers" : "Workbench:Discovery:Query:NoMatches"]</MoContentState>
+    }
+    <div class="ms-consumer-list">
+        @foreach (var group in groups)
+        {
+            <article @key="group.Consumer" class="ms-consumer-card">
+                <header>
+                    @ConsumerLink(group.Consumer)
+                    <span class="ms-query-stats">
+                        <span class="ms-count">@L["Workbench:Discovery:QueryCount", group.Queries.Length]</span>
+                        <span class="ms-cap-pill @MoVisualRole.Primary.ToCssClass()">@L["Workbench:Discovery:Matches", group.Matches]</span>
+                    </span>
+                </header>
+                @foreach (var row in group.Queries)
+                {
+                    <div @key="row.Query.QueryId" class="ms-consumer-qrow">
+                        <code class="mo-vl-mono">@row.Label</code>
+                        @QueryStats(row.Query)
+                    </div>
+                }
+            </article>
+        }
+    </div>
+}
+else
+{
+    var distinct = results.Where(row => row.PredicateMatches || row.Query.ConsumerModules.Any(key => MatchesConsumer(key, needle))).ToArray();
+    if (distinct.Length == 0)
+    {
+        <MoContentState Compact="true">@L["Workbench:Discovery:Query:NoMatches"]</MoContentState>
+    }
+    <div class="ms-query-list">
+        @foreach (var row in distinct)
+        {
+            <article @key="row.Query.QueryId" class="ms-query-row">
+                <div class="ms-query-main">
+                    <code class="mo-vl-mono">@row.Label</code>
+                    <div class="ms-query-consumers">
+                        @foreach (var key in row.Query.ConsumerModules)
+                        {
+                            @ConsumerLink(key)
+                        }
+                    </div>
+                </div>
+                @QueryStats(row.Query)
+            </article>
+        }
+    </div>
+}
+<footer class="ms-query-foot">
+    @if (sharedCount > 0) { <p>@L["Workbench:Discovery:ConsumersMeta"]</p> }
+    <p>@L["Workbench:Discovery:Query:Overlap"]</p>
+    @if (zeroCount > 0) { <p>@L["Workbench:Discovery:Query:ZeroNote"]</p> }
+</footer>
+
+@code {
+    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+
+    private bool _fullNames;
+
+    private (TypeDiscoveryQuerySummary Query, string Label, bool PredicateMatches) Describe(TypeDiscoveryQuerySummary query, string needle)
+    {
+        var label = query.Criteria is { } criteria
+            ? ModuleDiagnosticsDisplay.QueryScope(criteria, L, _fullNames)
+            : L["Workbench:Discovery:Query:NoCriteria", query.QueryId].Value;
+        var matches = needle.Length == 0 || label.Contains(needle, StringComparison.OrdinalIgnoreCase)
+            || query.Criteria is not null && ModuleDiagnosticsDisplay.QueryScope(query.Criteria, L, !_fullNames)
+                .Contains(needle, StringComparison.OrdinalIgnoreCase);
+        return (query, label, matches);
+    }
+
+    private bool MatchesConsumer(ModuleKey key, string needle) => key.Value.Contains(needle, StringComparison.OrdinalIgnoreCase)
+        || Session.Evidence.Modules.TryGetValue(key, out var module) && module.TypeName.Contains(needle, StringComparison.OrdinalIgnoreCase);
+
+    private RenderFragment ConsumerLink(ModuleKey key) => @<text>
+        @if (Session.Evidence.Modules.TryGetValue(key, out var module))
+        {
+            <a class="ms-consumer-link @Role(module)" href="@Route.Inspect(key.Id)">
+                <i class="ms-swatch" aria-hidden="true"></i>@module.TypeName<MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" />
+            </a>
+        }
+        else
+        {
+            <span class="ms-dim">@key.Value</span>
+        }
+    </text>;
+
+    private RenderFragment QueryStats(TypeDiscoveryQuerySummary query) => @<div class="ms-query-stats">
+        @if (query.ConsumerModules.Length > 1)
+        {
+            <span class="ms-cap-pill @MoVisualRole.Info.ToCssClass()">@L["Workbench:Discovery:Query:SharedCount", query.ConsumerModules.Length]</span>
+        }
+        <span class="ms-cap-pill @(query.MatchCount == 0 ? MoVisualRole.Neutral.ToCssClass() : MoVisualRole.Primary.ToCssClass())">@L["Workbench:Discovery:Matches", query.MatchCount]</span>
+    </div>;
+
+    private void SetFacet(string? facet) => Route.Replace(("qfacet", facet));
+    private void Search(string value) => Route.Replace(("queryQ", value.Length == 0 ? null : value));
+}

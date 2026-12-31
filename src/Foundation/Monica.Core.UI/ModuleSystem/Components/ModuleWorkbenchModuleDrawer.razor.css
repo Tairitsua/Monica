@@ -118,3 +118,17 @@
 .ms-sheet-stack ::deep .ms-rel-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ms-sheet-stack ::deep .ms-rel-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: var(--mo-radius-control, 7px); background: var(--mo-color-background); box-shadow: inset 0 0 0 1px var(--mo-color-divider); color: var(--mo-color-text); font-size: 12px; }
 .ms-sheet-stack ::deep .ms-rel-chip:hover { color: var(--mo-color-accent); }
+
+.ms-provenance { padding: 14px; background: var(--mo-color-surface-muted); border-radius: var(--mo-radius-tile); }
+.ms-provenance-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 12.5px; overflow-wrap: anywhere; }
+.ms-provenance-row > span:first-child, .ms-disable-chain li > span { color: var(--mo-color-text-muted); }
+.ms-sheet-stack .ms-provenance-row .ms-cap-pill { max-width: 100%; height: auto; min-height: 21px; white-space: normal; }
+.ms-sheet-stack .ms-provenance-row .ms-inline-link, .ms-sheet-span-top .ms-inline-link { margin: 0; }
+.ms-chain-step { padding: 4px 8px; background: var(--mo-color-surface); border: 1px solid var(--mo-color-border); border-radius: var(--mo-radius-control); color: var(--mo-color-text); overflow-wrap: anywhere; }
+.ms-chain-step[aria-current], .ms-chain-step:hover { border-color: var(--mo-color-accent); color: var(--mo-color-accent); }
+.ms-disable-chain { margin: 0; padding-inline-start: 20px; font-size: 12.5px; }
+.ms-disable-chain li > span { display: block; overflow-wrap: anywhere; }
+.ms-companions, .ms-contributions { border-top: 1px solid var(--mo-color-divider); padding-top: 12px; }
+.ms-companions p, .ms-contributions p { margin-block: 8px; }
+.ms-contributions summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.ms-contributions .ms-sheet-spans { margin-top: 10px; }

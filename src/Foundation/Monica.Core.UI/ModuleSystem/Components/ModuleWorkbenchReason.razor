@@ -1,10 +1,20 @@
-<span class="@(Zero ? "is-zero" : null)">
-    <i class="ms-swatch @Role.ToCssClass()" aria-hidden="true"></i>
-    <b>@ChildContent</b>
-</span>
+@if (Href is not null)
+{
+    <a href="@Href" class="@(Zero ? "is-zero" : null)">@Content</a>
+}
+else
+{
+    <span class="@(Zero ? "is-zero" : null)">@Content</span>
+}
 
 @code {
     [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Primary;
     [Parameter] public bool Zero { get; set; }
+    [Parameter] public string? Href { get; set; }
     [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+
+    private RenderFragment Content => @<text>
+        <i class="ms-swatch @Role.ToCssClass()" aria-hidden="true"></i>
+        <b>@ChildContent</b>
+    </text>;
 }

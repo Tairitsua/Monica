@@ -14,6 +14,118 @@ namespace Test.Monica.UI.ModuleSystem;
 public sealed class ModuleSystemWorkbenchSessionTests
 {
     [Fact]
+    public async Task Explanation_WhenReturningToAModule_ShouldReuseOnlyTheCurrentRevision()
+    {
+        var reads = 0;
+        var revision = 1;
+        await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls(
+            snapshot: () => Result.Success(ModuleSystemWorkbenchTestData.Snapshot(revision))) with
+        {
+            ExplainModule = (key, _) =>
+            {
+                reads++;
+                return Task.FromResult(Result.Success(ModuleSystemWorkbenchTestData.Explanation(key)));
+            }
+        });
+        await session.InitializeAsync();
+        var modules = session.Snapshot!.Modules;
+        session.SelectModule(modules[0]);
+        session.SelectedModuleExplanationState.Should().Be(ModuleSystemLazyLoadState.NotRequested);
+        reads.Should().Be(0);
+
+        await session.EnsureSelectedModuleExplanationLoadedAsync();
+        var original = session.SelectedModuleExplanation;
+        session.SelectedModuleExplanationState.Should().Be(ModuleSystemLazyLoadState.Ready);
+        session.SelectModule(modules[1], openDrawer: false);
+        session.SelectedModuleExplanation.Should().BeNull();
+        session.SelectModule(modules[0]);
+        await session.RefreshAsync();
+        await session.EnsureSelectedModuleExplanationLoadedAsync();
+        session.SelectedModuleExplanation.Should().BeSameAs(original);
+        reads.Should().Be(1);
+
+        revision++;
+        await session.RefreshAsync();
+        session.SelectedModuleExplanation.Should().BeNull();
+        await session.EnsureSelectedModuleExplanationLoadedAsync();
+        session.SelectedModuleExplanation.Should().NotBeSameAs(original);
+        reads.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Explanation_WhenAccessChanges_ShouldRecheckBeforeCallingAndAllowExplicitRetry()
+    {
+        var allowed = true;
+        var reads = 0;
+        await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls() with
+        {
+            ExplainModule = (key, _) => Task.FromResult(++reads == 1
+                ? Result.Failure<ModuleExplanation>("not available")
+                : Result.Success(ModuleSystemWorkbenchTestData.Explanation(key)))
+        }, () => Task.FromResult(allowed));
+        await session.InitializeAsync();
+        allowed = false;
+        await session.EnsureSelectedModuleExplanationLoadedAsync();
+        session.IsAccessDenied.Should().BeTrue();
+        session.SelectedModuleExplanationState.Should().Be(ModuleSystemLazyLoadState.Failed);
+        reads.Should().Be(0);
+
+        allowed = true;
+        await session.EnsureSelectedModuleExplanationLoadedAsync(retry: true);
+        session.SelectedModuleExplanationError.Should().Be("not available");
+        await session.EnsureSelectedModuleExplanationLoadedAsync(retry: true);
+        session.SelectedModuleExplanationError.Should().BeNull();
+        session.SelectedModuleExplanation!.ModuleId.Should().Be(session.SelectedModule!.ModuleKey.Id);
+        reads.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("selection")]
+    [InlineData("refresh")]
+    [InlineData("dispose")]
+    [InlineData("retry")]
+    public async Task Explanation_WhenRetired_ShouldCancelAndIgnoreALateSuccess(string action)
+    {
+        var response = new TaskCompletionSource<Result<ModuleExplanation>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = 0;
+        CancellationToken token = default;
+        await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls() with
+        {
+            ExplainModule = (key, cancellationToken) =>
+            {
+                if (++reads > 1) return Task.FromResult(Result.Success(ModuleSystemWorkbenchTestData.Explanation(key)));
+                token = cancellationToken;
+                return response.Task;
+            }
+        });
+        await session.InitializeAsync();
+        var selected = session.Snapshot!.Modules[0];
+        session.SelectModule(selected);
+        var pending = session.EnsureSelectedModuleExplanationLoadedAsync();
+        await session.EnsureSelectedModuleExplanationLoadedAsync();
+        reads.Should().Be(1);
+        session.SelectedModuleExplanationState.Should().Be(ModuleSystemLazyLoadState.Loading);
+        switch (action)
+        {
+            case "selection":
+                session.SelectModule(session.Snapshot.Modules[1]);
+                session.SelectModule(selected);
+                break;
+            case "refresh": await session.RefreshAsync(); break;
+            case "dispose": await session.DisposeAsync(); break;
+            case "retry": await session.EnsureSelectedModuleExplanationLoadedAsync(retry: true); break;
+        }
+        token.IsCancellationRequested.Should().BeTrue();
+        var accepted = session.SelectedModuleExplanation;
+        response.SetResult(Result.Success(ModuleSystemWorkbenchTestData.Explanation(selected.ModuleKey)));
+        await pending;
+        if (action == "retry") accepted.Should().NotBeNull();
+        else accepted.Should().BeNull();
+        session.SelectedModuleExplanation.Should().BeSameAs(accepted);
+        session.SelectedModuleExplanationError.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Refresh_failure_preserves_the_previous_immutable_snapshot()
     {
         var first = ModuleSystemWorkbenchTestData.Snapshot(revision: 7);
@@ -132,19 +244,12 @@ public sealed class ModuleSystemWorkbenchSessionTests
     }
 
     [Fact]
-    public async Task Filters_selection_drawer_and_lazy_diagnostics_share_one_session()
+    public async Task Selection_drawer_and_lazy_diagnostics_share_one_session()
     {
         await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls());
         await session.InitializeAsync();
 
-        session.SetModuleFilters(
-            "Beta",
-            ModuleCatalogStateFilter.Active,
-            ModuleCatalogCapabilityFilter.Web,
-            "Test.Web",
-            onlyWithDependencies: true,
-            minimumCostMs: 10);
-        var selected = session.PagedModules.Should().ContainSingle().Subject;
+        var selected = session.Evidence.ById[ModuleSystemWorkbenchTestData.BetaKey.Id];
         session.SelectModule(selected);
         session.IsModuleDrawerOpen.Should().BeTrue();
 
@@ -154,11 +259,11 @@ public sealed class ModuleSystemWorkbenchSessionTests
         session.SelectedModuleOptionsState.Should().Be(ModuleSystemLazyLoadState.Ready);
         session.SelectedModuleOptions!.Entries.Should().NotBeEmpty();
         session.AssemblyInventoryState.Should().Be(ModuleSystemLazyLoadState.Ready);
-        session.FilteredAssemblies.First().Outcome.Should().Be(TypeDiscoveryAssemblyOutcome.ResolutionFailed);
+        session.AssemblyAttentionCount.Should().Be(1);
     }
 
     [Fact]
-    public async Task Dependency_exploration_defaults_to_one_hop_and_full_host_remains_explicit()
+    public async Task Dependency_exploration_cannot_traverse_a_disabled_bridge_in_either_direction()
     {
         var firstKey = ModuleKey.FromModuleType(typeof(FirstGraphModule));
         var disabledBridgeKey = ModuleKey.FromModuleType(typeof(DisabledBridgeModule));
@@ -204,33 +309,12 @@ public sealed class ModuleSystemWorkbenchSessionTests
 
         await session.InitializeAsync();
 
-        session.ShowFullDependencyGraph.Should().BeFalse();
-        session.VisibleDependencyModules.Should().ContainSingle().Which.ModuleKey.Should().Be(firstKey);
-        session.VisibleDependencyEdges.Should().BeEmpty();
-
-        session.SetShowFullDependencyGraph(true);
-        session.VisibleDependencyModules.Select(static module => module.ModuleKey)
-            .Should().BeEquivalentTo(new[] { firstKey, isolatedKey });
-        session.VisibleDependencyEdges.Should().BeEmpty();
-
-        session.ResetDependencyNeighborhood();
-        session.ShowFullDependencyGraph.Should().BeFalse();
-        session.DependencyNeighborhoodDepth.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task Selecting_another_module_clears_trace_evidence_owned_by_the_previous_module()
-    {
-        await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls());
-        await session.InitializeAsync();
-        var alphaSpan = session.Snapshot!.TraceSpans.Single();
-        var beta = session.Snapshot.Modules.Single(module => module.ModuleKey == ModuleSystemWorkbenchTestData.BetaKey);
-
-        session.SelectTraceSpan(alphaSpan);
-        session.SelectModule(beta, openDrawer: false);
-
-        session.SelectedModule.Should().BeSameAs(beta);
-        session.SelectedTraceSpanId.Should().BeNull();
+        session.Evidence.Active.Select(module => module.ModuleKey).Should().BeEquivalentTo([firstKey, isolatedKey]);
+        session.Evidence.Neighborhood(firstKey, 1).Should().BeEmpty();
+        session.Evidence.Neighborhood(firstKey, 3).Should().BeEmpty();
+        session.Evidence.Upstream(firstKey).Should().BeEmpty();
+        session.Evidence.Downstream(isolatedKey).Should().BeEmpty();
+        new ModulePathSolver(session.Evidence.Active, snapshot.Topology).Find(firstKey, isolatedKey).Should().BeEmpty();
     }
 
     [Fact]
@@ -372,10 +456,10 @@ public sealed class ModuleSystemWorkbenchSessionTests
     [InlineData(OptionRequestInvalidation.CloseDrawer)]
     [InlineData(OptionRequestInvalidation.SwitchModule)]
     [InlineData(OptionRequestInvalidation.Refresh)]
-    [InlineData(OptionRequestInvalidation.OpenHelp)]
+    [InlineData(OptionRequestInvalidation.FocusDependency)]
     [InlineData(OptionRequestInvalidation.LeaveConfigurationTab)]
     [InlineData(OptionRequestInvalidation.SelectSameModuleSummary)]
-    [InlineData(OptionRequestInvalidation.SelectTraceSpan)]
+    [InlineData(OptionRequestInvalidation.InspectSpanOwner)]
     [InlineData(OptionRequestInvalidation.ReconcileSnapshot)]
     [InlineData(OptionRequestInvalidation.Dispose)]
     public async Task Pending_option_authorization_cannot_restore_configuration_after_lifetime_invalidation(
@@ -432,8 +516,8 @@ public sealed class ModuleSystemWorkbenchSessionTests
             case OptionRequestInvalidation.Refresh:
                 await session.RefreshAsync();
                 break;
-            case OptionRequestInvalidation.OpenHelp:
-                session.SetHelpDrawer(true);
+            case OptionRequestInvalidation.FocusDependency:
+                session.SelectModule(originalModule, openDrawer: false);
                 break;
             case OptionRequestInvalidation.LeaveConfigurationTab:
                 session.SetModuleDrawerTab(1);
@@ -441,8 +525,9 @@ public sealed class ModuleSystemWorkbenchSessionTests
             case OptionRequestInvalidation.SelectSameModuleSummary:
                 session.SelectModule(originalModule, drawerTabIndex: 0);
                 break;
-            case OptionRequestInvalidation.SelectTraceSpan:
-                session.SelectTraceSpan(session.Snapshot.TraceSpans.Single());
+            case OptionRequestInvalidation.InspectSpanOwner:
+                var owner = session.Snapshot.TraceSpans.Single().ModuleKey!.Value;
+                session.SelectModule(session.Evidence.Modules[owner], drawerTabIndex: 1);
                 break;
             case OptionRequestInvalidation.ReconcileSnapshot:
                 var requestVersion = session.BeginSnapshotRequest(isInitial: false);
@@ -519,10 +604,10 @@ public sealed class ModuleSystemWorkbenchSessionTests
         CloseDrawer,
         SwitchModule,
         Refresh,
-        OpenHelp,
+        FocusDependency,
         LeaveConfigurationTab,
         SelectSameModuleSummary,
-        SelectTraceSpan,
+        InspectSpanOwner,
         ReconcileSnapshot,
         Dispose
     }

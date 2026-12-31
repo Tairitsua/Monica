@@ -1,0 +1,176 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+
+@if (Session.AssemblyInventory is not { } inventory)
+{
+    if (Session.AssemblyInventoryState == ModuleSystemLazyLoadState.Failed)
+    {
+        <MoContentState role="alert" Compact="true">
+            <MoIcon Icon="@MoIcons.Error" Size="24px" />@L["Discovery:Assemblies:LoadFailed"]
+            <button class="ms-action" type="button" @onclick="Session.EnsureAssemblyInventoryLoadedAsync">@L["Actions:Retry"]</button>
+        </MoContentState>
+    }
+    else
+    {
+        <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>@L["Discovery:Assemblies:Loading"]</MoContentState>
+    }
+}
+else
+{
+    var records = inventory.Assemblies;
+    var scanned = inventory.ScannedCount + inventory.PartialTypeLoadCount;
+    var attention = Session.AssemblyAttentionCount;
+    var facets = new (string Value, int Count)[] { ("attention", attention), ("scanned", scanned), ("excluded", inventory.ExcludedCount), ("all", records.Length) };
+    var defaultFacet = attention > 0 ? "attention" : scanned > 0 ? "scanned" : "all";
+    var facet = Route.Choice("facet", defaultFacet, "attention", "scanned", "excluded", "all");
+    var search = Route.Get("q") ?? string.Empty;
+    var needle = search.Trim();
+    var results = records.Where(record => MatchesFacet(record, facet) && MatchesSearch(record, needle)).ToArray();
+    var selectedName = Route.Get("asm");
+    var selected = results.FirstOrDefault(record => record.Name == selectedName)
+        ?? results.FirstOrDefault(record => MatchesFacet(record, "attention")) ?? results.FirstOrDefault();
+    var outcomes = new (TypeDiscoveryAssemblyOutcome Outcome, int Count)[]
+    {
+        (TypeDiscoveryAssemblyOutcome.Scanned, inventory.ScannedCount),
+        (TypeDiscoveryAssemblyOutcome.ResolvedNotScanned, inventory.NotScannedCount),
+        (TypeDiscoveryAssemblyOutcome.PartialTypeLoad, inventory.PartialTypeLoadCount),
+        (TypeDiscoveryAssemblyOutcome.ResolutionFailed, inventory.ResolutionFailedCount),
+        (TypeDiscoveryAssemblyOutcome.Excluded, inventory.ExcludedCount)
+    };
+    <div class="ms-asm-summary">
+        <div class="ms-asm-summary-top">
+            <span>@L["Workbench:Discovery:ScanSummary", scanned, inventory.ExcludedCount, Session.Snapshot!.TypeDiscovery.Statistics.EnumeratedTypeCount]</span>
+            <button type="button" class="ms-action ms-rules-toggle" aria-expanded="@(_rulesOpen ? "true" : "false")" @onclick="() => _rulesOpen = !_rulesOpen">
+                <MoIcon Icon="@MoIcons.ListFilter" Size="14px" /> @L["Workbench:Discovery:ScanRules"]
+                <MoIcon Icon="@(_rulesOpen ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="13px" />
+            </button>
+        </div>
+        <ModuleDiscoveryOutcomes Items="@(outcomes.Where(item => item.Count > 0)
+            .Select(item => (L[$"Enums:AssemblyOutcome:{item.Outcome}"].Value, item.Count, OutcomeRole(item.Outcome))).ToArray())" />
+        @if (_rulesOpen)
+        {
+            <dl class="ms-rules-box">
+                <div>
+                    <dt>@L["Workbench:Discovery:EntryName"]</dt>
+                    <dd class="mo-vl-mono">@(records.FirstOrDefault(record => record.IsEntryAssembly)?.Name ?? "—")</dd>
+                </div>
+                <div>
+                    <dt>@L["Workbench:Discovery:DefaultAssemblies"]</dt>
+                    <dd>@L[inventory.UsesDefaultProjectAssemblies ? "Workbench:Enabled" : "Enums:ModuleState:Disabled"]</dd>
+                </div>
+                <div>
+                    <dt>@L["Workbench:Discovery:Include"]</dt>
+                    <dd>
+                        @foreach (var pattern in inventory.IncludePatterns) { <code class="mo-vl-mono">@pattern</code> }
+                        @if (inventory.IncludePatterns.IsEmpty) { <span>—</span> }
+                    </dd>
+                </div>
+                <div>
+                    <dt>@L["Workbench:Discovery:Exclude"]</dt>
+                    <dd>
+                        @foreach (var pattern in inventory.ExcludePatterns) { <code class="mo-vl-mono">@pattern</code> }
+                        @if (inventory.ExcludePatterns.IsEmpty) { <span>—</span> }
+                    </dd>
+                </div>
+            </dl>
+        }
+    </div>
+    <div class="ms-asm-split">
+        <div class="ms-asm-master">
+            <div class="ms-asm-tools">
+                <div class="ms-segment" role="group" aria-label="@L["Workbench:Discovery:Inventory"]">
+                    @foreach (var (value, count) in facets)
+                    {
+                        <button type="button" aria-pressed="@(facet == value ? "true" : "false")" @onclick='() => Route.Replace(("facet", value), ("asm", null))'>
+                            @L[$"Workbench:Discovery:Facets:{value}"] <span class="mo-vl-mono">@count</span>
+                        </button>
+                    }
+                </div>
+                <ModuleWorkbenchSearch Label="@L["Workbench:Discovery:Search"]" Value="@search" ValueChanged="Search" />
+            </div>
+            @if (results.Length == 0)
+            {
+                <MoContentState Compact="true"><MoIcon Icon="@MoIcons.SearchOff" Size="20px" />@L["Workbench:Discovery:NoAssemblies"]</MoContentState>
+            }
+            else
+            {
+                <div class="ms-asm-list" role="group" aria-label="@L["Workbench:Discovery:Inventory"]">
+                    @foreach (var record in results)
+                    {
+                        var role = OutcomeRole(record.Outcome);
+                        <button @key="record" type="button" class="ms-asm-row" aria-pressed="@(record == selected ? "true" : "false")"
+                                @onclick='() => Route.Replace(("asm", record.Name))'>
+                            <i class="ms-swatch @role.ToCssClass()" aria-hidden="true"></i>
+                            <span class="ms-asm-row-text">
+                                <span class="mo-vl-mono">@record.Name</span>
+                                @if (record.Failure is not null) { <small>@record.Failure</small> }
+                            </span>
+                            @if (record.IsEntryAssembly) { <span class="ms-cap-pill @MoVisualRole.Primary.ToCssClass()">@L["Workbench:Discovery:EntryBadge"]</span> }
+                            <span class="ms-cap-pill @role.ToCssClass()">@L[$"Enums:AssemblyOutcome:{record.Outcome}"]</span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+        @if (selected is not null)
+        {
+            var role = OutcomeRole(selected.Outcome);
+            var moduleCount = Session.Snapshot!.Modules.Count(module => module.AssemblyName == selected.Name);
+            <article class="ms-asm-detail" aria-live="polite">
+                <header>
+                    <strong class="mo-vl-mono">@selected.Name</strong>
+                    @if (selected.IsEntryAssembly) { <span class="ms-cap-pill @MoVisualRole.Primary.ToCssClass()">@L["Workbench:Discovery:EntryBadge"]</span> }
+                    <span class="ms-cap-pill @role.ToCssClass()">@L[$"Enums:AssemblyOutcome:{selected.Outcome}"]</span>
+                </header>
+                @if (selected.Failure is not null)
+                {
+                    <div class="ms-asm-failure @role.ToCssClass()">
+                        <strong><MoIcon Icon="@(selected.Outcome == TypeDiscoveryAssemblyOutcome.ResolutionFailed ? MoIcons.Error : MoIcons.Warning)" Size="15px" /> @L["Workbench:Discovery:LoadDiagnostic"]</strong>
+                        <p>@selected.Failure</p>
+                    </div>
+                }
+                <dl>
+                    <div><dt>@L["Workbench:Discovery:Version"]</dt><dd class="mo-vl-mono">@(selected.Version ?? "—")</dd></div>
+                    <div><dt>@L["Workbench:Discovery:Location"]</dt><dd class="mo-vl-mono">@(selected.Location ?? "—")</dd></div>
+                </dl>
+                @if (moduleCount > 0)
+                {
+                    <a class="ms-action" href="@Route.To(ModuleSystemWorkbenchSection.Modules, ("asm", selected.Name))">
+                        <MoIcon Icon="@MoIcons.Grid" Size="14px" />@L["Workbench:Discovery:OpenModules", moduleCount]<MoIcon Icon="@MoIcons.ArrowRight" Size="13px" />
+                    </a>
+                }
+            </article>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+
+    private bool _rulesOpen;
+
+    private static bool MatchesFacet(TypeDiscoveryAssemblyRecord record, string facet) => facet switch
+    {
+        "attention" => record.Outcome is TypeDiscoveryAssemblyOutcome.PartialTypeLoad or TypeDiscoveryAssemblyOutcome.ResolutionFailed,
+        "scanned" => record.Outcome is TypeDiscoveryAssemblyOutcome.Scanned or TypeDiscoveryAssemblyOutcome.PartialTypeLoad,
+        "excluded" => record.Outcome == TypeDiscoveryAssemblyOutcome.Excluded,
+        _ => true
+    };
+
+    private static bool MatchesSearch(TypeDiscoveryAssemblyRecord record, string needle) =>
+        needle.Length == 0 || record.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
+        || record.Location?.Contains(needle, StringComparison.OrdinalIgnoreCase) == true
+        || record.Version?.Contains(needle, StringComparison.OrdinalIgnoreCase) == true
+        || record.Failure?.Contains(needle, StringComparison.OrdinalIgnoreCase) == true;
+
+    private static MoVisualRole OutcomeRole(TypeDiscoveryAssemblyOutcome outcome) => outcome switch
+    {
+        TypeDiscoveryAssemblyOutcome.Scanned => MoVisualRole.Success,
+        TypeDiscoveryAssemblyOutcome.PartialTypeLoad => MoVisualRole.Warning,
+        TypeDiscoveryAssemblyOutcome.ResolutionFailed => MoVisualRole.Error,
+        TypeDiscoveryAssemblyOutcome.ResolvedNotScanned => MoVisualRole.Info,
+        _ => MoVisualRole.Neutral
+    };
+
+    private void Search(string value) => Route.Replace(("q", value.Length == 0 ? null : value), ("asm", null));
+}

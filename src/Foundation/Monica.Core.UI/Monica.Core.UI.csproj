@@ -25,6 +25,15 @@
     <StaticWebAssetFingerprintPattern Include="ObservableInstanceModule"
                                      Pattern="js/observable-instance.js"
                                      Expression="#[.{fingerprint}]" />
+    <StaticWebAssetFingerprintPattern Include="ModuleWorkbenchFileModule"
+                                     Pattern="js/module-workbench-file.js"
+                                     Expression="#[.{fingerprint}]" />
+    <StaticWebAssetFingerprintPattern Include="ModuleCostMapModule"
+                                     Pattern="js/module-cost-map.js"
+                                     Expression="#[.{fingerprint}]" />
+    <StaticWebAssetFingerprintPattern Include="ModuleTimelineBrushModule"
+                                     Pattern="js/module-timeline-brush.js"
+                                     Expression="#[.{fingerprint}]" />
     <StaticWebAssetFingerprintPattern Include="ModuleDependencyGraphCanvasModule"
                                      Pattern="js/module-dependency-graph.js"
                                      Expression="#[.{fingerprint}]" />
