@@ -851,6 +851,7 @@
     "Recheck": "无法获取原始 Store 版本。请查看变更路径或刷新配置定义。"
   },
   "HistoryDesign": {
+    "CopyIdentity": "复制{0}",
     "MorePaths": "{0} · 另有 {1} 个字段",
     "Selected": "已选 {0} 条变更",
     "RollbackBatch": "回滚本批（{0} 条）",
@@ -939,7 +940,9 @@
     }
   },
   "StorageDesign": {
-    "Summary": "存储类型为 {0}，变更通知器{1}。本机未注册的存储文档共 {2} 份。",
+    "Summary": "本机使用 {0} 存储，变更通知器{1}。本机未注册的文档 · {2}。",
+    "Documents": "{0} 份",
+    "ReloadEvidence": "{0} 次 · {1}",
     "Observation": "两个读数独立采集，仅反映本机上次观测。",
     "Snapshots": "快照",
     "Enabled": "宿主已启用",

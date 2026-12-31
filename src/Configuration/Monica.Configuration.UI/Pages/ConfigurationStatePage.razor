@@ -40,6 +40,9 @@
         @{
             var issues = Issues;
             var counts = IssueCounts;
+            var hasReloadEvidence = _reloadReport is { EffectiveValueStore: not null, Runtime.IsProviderActive: true };
+            var complete = _runtimeReport is not null && _startupCoverageComplete &&
+                (hasReloadEvidence || !Facade.HasManagedStore || _reloadReport is { EffectiveValueStore: null });
             var drifted = DriftedKeys;
             var attention = counts.Keys.Concat(_restartKeys).Concat(drifted).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var pending = Pending;
@@ -50,7 +53,7 @@
         <section class="cfg-sig">
             <div class="cfg-posture-main">
                 <div class="cfg-posture-kpi">
-                    <span class="cfg-posture-num">@(_observedAt is null ? "—" : (attention.Count > 0 ? attention.Count : _definitions.Count).ToString())</span>
+                    <span class="cfg-posture-num">@(_observedAt is null ? "—" : attention.Count > 0 ? EvidenceCount(attention.Count, complete) : _definitions.Count.ToString())</span>
                     <div class="cfg-posture-unit">
                         <strong>@L[attention.Count > 0 ? "Console:State:AttentionLabel" : "StateDesign:Definitions"]</strong>
                         <small>@L["Console:State:OfRegistered", _definitions.Count]</small>
@@ -67,9 +70,9 @@
                         }
                     </p>
                     <div class="cfg-reasons">
-                        <span class="mo-vl-role--error"><i></i>@L["Console:State:Validation"] <b>@issues.Count</b></span>
-                        <span class="mo-vl-role--warning"><i></i>@L["StateDesign:Drift"] <b>@drifted.Count</b></span>
-                        <span class="mo-vl-role--warning"><i></i>@L["Console:State:Restart"] <b>@_restartKeys.Count</b></span>
+                        <span class="mo-vl-role--error"><i></i>@L["Console:State:Validation"] <b>@EvidenceCount(issues.Count, _runtimeReport is not null)</b></span>
+                        <span class="mo-vl-role--warning"><i></i>@L["StateDesign:Drift"] <b>@EvidenceCount(drifted.Count, hasReloadEvidence)</b></span>
+                        <span class="mo-vl-role--warning"><i></i>@L["Console:State:Restart"] <b>@EvidenceCount(_restartKeys.Count, _startupCoverageComplete)</b></span>
                         <span class="mo-vl-role--primary"><i></i>@L["Console:State:Drafts"] <b>@pending.Count</b></span>
                     </div>
                 </div>
@@ -104,7 +107,7 @@
             <div class="configuration-state-grid @(Docked ? "cfg-is-docked" : null)">
                 <aside class="configuration-state-catalog @(_catalogOpen || _selected is null ? "is-mobile-open" : null)" aria-label="@L["Workbench:Catalog"]">
                     <ConfigurationDefinitionList Actions="@(Facade.HasManagedStore ? PackageActions : null)" Definitions="_definitions" SelectedDefinition="_selected"
-                        NodeSearchMatches="_nodeMatches"
+                        NodeSearchMatches="_nodeMatches" AttentionSummary="@EvidenceCount(attention.Count, complete)"
                         DefinitionDetails="_details" DriftedDefinitionKeys="@drifted" AttentionKeys="@attention" ReloadStatuses="@(_reloadReport?.Definitions ?? [])" RestartDefinitionKeys="_restartKeys"
                         IndexingSearch="@_activeIndexIncludesValues.HasValue" IndexedDefinitionCount="@_details.Count" TotalIndexableDefinitions="@_definitions.Count"
                         SearchText="@_search.Text"

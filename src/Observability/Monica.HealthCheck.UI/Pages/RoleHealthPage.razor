@@ -32,7 +32,7 @@ else
     <HealthPageHeader Roles="true" Posture="@Posture" Tone="@Tone" Host="@HostName" At="@_snapshot?.CheckedAt" Stale="@_failed"
                       Paused="@_paused" Busy="@_busy" Interval="@RefreshSeconds"
                       TogglePause="@(() => _paused = !_paused)" Refresh="Refresh" />
-    <MoRuntimeNavigation Current="@WorkbenchRoutes.RuntimeRoles" RoleAttention="@_attention" />
+    <MoRuntimeNavigation Current="@WorkbenchRoutes.RuntimeRoles" RoleAttention="@_attention" RoleTone="@Tone" />
     @if (_failed) { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Roles:Stale"]</div></div> }
     @if (_snapshot is { } current)
     {

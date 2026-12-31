@@ -1,12 +1,23 @@
-<button type="button" class="cfg-gate" aria-label="@($"{Label} · {Summary}")" @onclick="OnClick">
-    <span class="cfg-gate-label"><MoIcon Icon="@Icon" Size="16px" />@Label</span>
-    <span class="cfg-gate-val"><span class="cfg-verdict @Role.ToCssClass()"><i></i>@Summary</span><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></span>
+<button type="button" class="cfg-gate @(Detail is not null ? "is-detailed" : null)" aria-label="@(Detail is null ? $"{Label} · {Summary}" : $"{Label} · {Summary} · {Detail}")" @onclick="OnClick">
+    <span class="cfg-gate-label">
+        @if (Detail is null) { <MoIcon Icon="@Icon" Size="16px" /> }
+        else { <i class="@Role.ToCssClass()" aria-hidden="true"></i> }
+        @Label
+    </span>
+    <span class="cfg-gate-val">
+        @if (Detail is not null) { <strong>@Summary</strong> }
+        else { <span class="cfg-verdict @Role.ToCssClass()"><i></i>@Summary</span> }
+        <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
+    </span>
+    @if (Detail is not null) { <small>@Detail</small> }
 </button>
 
 @code {
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string Summary { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+    /// <summary>Supporting evidence for the expanded storage summary. Omit in compact workbench rows.</summary>
+    [Parameter] public string? Detail { get; set; }
     [Parameter] public MoVisualRole Role { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
 }

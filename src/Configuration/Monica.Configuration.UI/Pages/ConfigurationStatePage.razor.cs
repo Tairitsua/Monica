@@ -36,6 +36,7 @@ public partial class ConfigurationStatePage
     private readonly Dictionary<string, ConfigurationDefinition> _details = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, IReadOnlyList<ConfigurationEffectiveValue>> _searchValues = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, IReadOnlyList<ConfigurationNodeSearchMatch>> _nodeMatches = new(StringComparer.OrdinalIgnoreCase);
+    private bool _startupCoverageComplete;
     private IReadOnlySet<string> _restartKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     private ConfigurationDefinitionSummary? _selected;
     private ConfigurationDefinitionState? _state;
@@ -65,6 +66,10 @@ public partial class ConfigurationStatePage
         .GroupBy(issue => issue.DefinitionKey!, StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
     private IReadOnlySet<string> DriftedKeys => (_reloadReport?.Definitions ?? []).Where(definition => definition.HasVersionDrift)
         .Select(definition => definition.DefinitionKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    // Draft issues may still be known while runtime diagnostics are unavailable.
+    private static string EvidenceCount(int observed, bool complete) =>
+        complete ? observed.ToString() : observed > 0 ? $"≥ {observed}" : "—";
+
     private string ValidationSummary => _runtimeReport is null ? L["Validation:Unavailable"]
         : _runtimeReport.IsValid ? L["Console:State:GateValid"] : L["Console:State:IssueCount", _runtimeReport.IssueCount];
     private IReadOnlyList<ConfigurationNodeDefinition> _sections = [];
@@ -130,6 +135,7 @@ public partial class ConfigurationStatePage
                 .Select(async definition => (definition.DefinitionKey, State: (await Facade.GetDefinitionStateAsync(definition.DefinitionKey)).Data)));
             await Task.WhenAll(selection, validation, startup);
             if (_operations.IsRetired || generation != _catalogGeneration) return;
+            _startupCoverageComplete = startup.Result.All(item => item.State?.StartupCandidate is not null);
             _restartKeys = startup.Result.Where(item => item.State?.StartupCandidate?.RequiresRestart == true)
                 .Select(item => item.DefinitionKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
             await IndexAsync();
@@ -202,7 +208,7 @@ public partial class ConfigurationStatePage
     {
         var result = await Diagnostics.GetRuntimeValidationReportAsync(token);
         if (_operations.IsRetired) return;
-        _runtimeReport = result.Data;
+        _runtimeReport = result.IsFailure() ? null : result.Data;
         _validationError = result.IsFailure() ? result.Message : null;
     }
 

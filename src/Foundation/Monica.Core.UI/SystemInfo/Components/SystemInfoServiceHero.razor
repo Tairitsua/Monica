@@ -58,7 +58,7 @@
     private string Describe(IGrouping<RoleHealthStatus, SystemInfoRole> group) =>
         $"{L[$"Page:Roles:{group.Key}"]} · {group.Count()}";
 
-    private static MoVisualRole Tone(RoleHealthStatus state) => state switch
+    internal static MoVisualRole Tone(RoleHealthStatus state) => state switch
     {
         RoleHealthStatus.Unhealthy => MoVisualRole.Error,
         RoleHealthStatus.Degraded => MoVisualRole.Warning,

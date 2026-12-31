@@ -5,4 +5,11 @@
 .configuration-audit-identity summary code { color: var(--mo-color-text); font-size: 12px; }
 .configuration-audit-identity summary ::deep .mo-icon { flex-shrink: 0; }
 .configuration-audit-identity[open] summary ::deep .mo-icon { transform: rotate(180deg); }
-.configuration-audit-identity-full { display: block; padding-top: 8px; font-size: 12px; line-height: 1.7; color: var(--mo-color-text-muted); white-space: normal; overflow-wrap: anywhere; }
+.is-compact summary { flex-wrap: nowrap; gap: 4px; min-height: 23px; }
+.is-compact summary :is(code, span) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.configuration-audit-identity-full { display: flex; align-items: center; gap: 5px; padding: 5px 0; }
+.configuration-audit-identity-full code { min-width: 0; user-select: all; white-space: normal; overflow-wrap: anywhere; color: var(--mo-color-text); font-size: 12px; line-height: 1.5; }
+.configuration-audit-identity-full ::deep button { flex: none; }
+@container page (max-width: 720px) {
+    .configuration-audit-identity summary, .configuration-audit-identity-full ::deep button { min-height: 36px; }
+}

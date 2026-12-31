@@ -139,7 +139,7 @@
                             }
                             <div class="configuration-history-table">
                                 <table class="mo-table">
-                                    <colgroup><col style="width:40px" /><col style="width:16%" /><col style="width:29%" /><col style="width:10%" /><col style="width:22%" /><col /></colgroup>
+                                    <colgroup><col style="width:40px" /><col style="width:17%" /><col style="width:26%" /><col style="width:8%" /><col style="width:27%" /><col /></colgroup>
                                     <thead>
                                         <tr>
                                             <th scope="col"></th>
@@ -196,9 +196,9 @@
                                                 </td>
                                                 <td data-label="@L["Console:History:RevisionAudit"]">
                                                     <div class="configuration-history-audit">
-                                                        <div class="cfg-audit-revision">
-                                                            <code>@L["History:Dialog:Version", context.Version]</code><span aria-hidden="true">·</span>
-                                                            <span>@AuditOperator(context.Representative.ModifierName, context.Representative.ModifierId)</span>
+                                                        <div class="cfg-revision-operator">
+                                                            <code class="cfg-audit-version">@L["History:Dialog:Version", context.Version]</code>
+                                                            @AuditOperator(context.Representative.ModifierName, context.Representative.ModifierId)
                                                         </div>
                                                         @if (!string.IsNullOrWhiteSpace(context.Representative.MutationGroupId)) { <strong>@GroupLabel(context.Representative.MutationGroupId)</strong> }
                                                         @if (!string.IsNullOrWhiteSpace(context.Representative.Reason)) { <p>@context.Representative.Reason</p> }
@@ -260,11 +260,8 @@
                                                 <td data-label="@L["Group:Label"]">
                                                     <div class="configuration-history-audit">
                                                         <strong>@context.Label</strong>
-                                                        <div class="cfg-audit-revision">
-                                                            <code>@context.GroupId</code>
-                                                            <MoCopyButton Value="@context.GroupId" Label="@L["Console:Snapshots:CopyGroup"]" />
-                                                            <span>@AuditOperator(context.ModifierName, context.ModifierId)</span>
-                                                        </div>
+                                                        <ConfigurationAuditIdentity Compact="true" Label="@L["History:Dialog:MutationGroup"]" Value="@context.GroupId" />
+                                                        @AuditOperator(context.ModifierName, context.ModifierId)
                                                         @if (!string.IsNullOrWhiteSpace(context.Reason)) { <p>@context.Reason</p> }
                                                     </div>
                                                 </td>
@@ -323,6 +320,17 @@
     [SupplyParameterFromQuery(Name = "targetId")] private long? SnapshotTarget { get; set; }
 
     private bool ShowingSnapshots => ModuleOptions.Value.Snapshots is not null && Ledger == "snapshots";
+
+    private RenderFragment AuditOperator(string? name, string? id) => @<text>
+        @if (string.IsNullOrWhiteSpace(id))
+        {
+            <span>@(string.IsNullOrWhiteSpace(name) ? L["History:Workbench:UnknownOperator"].Value : name)</span>
+        }
+        else
+        {
+            <ConfigurationAuditIdentity Compact="true" Label="@L["Snapshots:Workbench:OperatorId"]" DisplayName="@name" Value="@id" />
+        }
+    </text>;
 
     private RenderFragment LedgerTabs => @<div class="cfg-view-switch" role="group" aria-label="@L["History:Workbench:Records"]">
         <button type="button" aria-pressed="@(!ShowingSnapshots && _selectedTab == 0 ? "true" : "false")" @onclick="() => SelectLedger(0)">@L["History:Tabs:Mutations"]</button>

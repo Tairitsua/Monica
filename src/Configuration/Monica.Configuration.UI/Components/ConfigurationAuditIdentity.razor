@@ -1,6 +1,16 @@
-<details class="configuration-audit-identity">
-    <summary><span>@Label</span>@if (ShowPreview) { <code>@AbbreviatedValue</code> }<MoIcon Icon="@MoIcons.ChevronDown" Size=".875rem" /></summary>
-    <code class="configuration-audit-identity-full">@Value</code>
+@inject IStringLocalizer<ConfigurationUIResource> L
+
+<details class="configuration-audit-identity @(Compact ? "is-compact" : null)">
+    <summary aria-label="@AccessibleName" title="@Value">
+        @if (!Compact) { <span>@Label</span> }
+        @if (Compact && !string.IsNullOrWhiteSpace(DisplayName) && DisplayName != Value) { <span>@DisplayName</span> }
+        else if (ShowPreview) { <code>@AbbreviatedValue</code> }
+        <MoIcon Icon="@MoIcons.ChevronDown" Size=".875rem" />
+    </summary>
+    <div class="configuration-audit-identity-full">
+        <code>@Value</code>
+        <MoCopyButton Value="@Value" Label="@L["HistoryDesign:CopyIdentity", Label]" />
+    </div>
 </details>
 
 @code {
@@ -12,6 +22,15 @@
 
     /// <summary>Gets or sets whether the collapsed control includes a shortened identity preview.</summary>
     [Parameter] public bool ShowPreview { get; set; } = true;
+
+    /// <summary>Use a single-line disclosure in audit tables, keeping the identity label accessible.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>Optional operator name to display instead of the shortened identifier in compact rows.</summary>
+    [Parameter] public string? DisplayName { get; set; }
+
+    private string AccessibleName => Compact && !string.IsNullOrWhiteSpace(DisplayName) && DisplayName != Value
+        ? $"{DisplayName} · {Label} · {Value}" : $"{Label} · {Value}";
 
     private string AbbreviatedValue => Value.Length > 16 ? $"{Value[..8]}…{Value[^4..]}" : Value;
 }

@@ -23,7 +23,7 @@ For peer routes, `Monica.UI.Shared.Components.Navigation.MoWorkbenchNavigation` 
 
 For the built-in runtime diagnostics, `MoRuntimeWorkbench` wraps the masthead, `MoRuntimeNavigation` and content. Give the navigation component the current route in `Current` without its query. Set `Role` to preserve exact ownership between instances and exceptions. Authorize any custom `Actions` separately.
 
-Populate `HealthStatusCode`, `RoleAttention`, `InstanceAttention` and `RetainedExceptions` only from an authorized capture in the current scope. Leave unavailable signals null. A zero count means the page observed none. Navigation must never run a probe or load another page’s evidence. Hide the capture and its signals if read access is revoked.
+Use only the current authorized capture for `MoRuntimeNavigation`. Pair `HealthStatusCode` with `HealthAttention` (all non-healthy checks), `RoleAttention` with `RoleTone`, and `InstanceAttention` with `InstanceTone` from the same role scope. Use `MoVisualRole.Error` if any affected role or resource is unhealthy. A successful probe can still have degraded checks. Pass zero for an observed empty count. Leave unavailable signals null, including `RetainedExceptions` when retention is disabled. Navigation must never run a probe or load another page’s evidence. Hide the capture and its signals if read access is revoked.
 
 For abbreviated values, supply a complete localized reading once in `<span class="mo-visually-hidden">…</span>`. Hide only the duplicate visual text with `aria-hidden="true"`. Assistive technology can ignore `aria-label` on a generic span.
 

@@ -56,11 +56,23 @@
                     <dl class="cfg-history-facts">
                         <div><dt>@L["History:Columns:Time"]</dt><dd><time datetime="@focused.ModifiedTime.ToString("O")">@TimeDisplay.Format(focused.ModifiedTime)</time></dd></div>
                         <div><dt>@L["HistoryDesign:StoreVersion"]</dt><dd><code>@L["History:Dialog:Version", focused.Version]</code></dd></div>
-                        <div><dt>@L["History:Dialog:Operator"]</dt><dd>@(focused.ModifierName ?? focused.ModifierId ?? L["History:Workbench:UnknownOperator"].Value)
-                            @if (focused.ModifierName is not null && focused.ModifierId is not null) { <code>@focused.ModifierId</code> }
+                        <div><dt>@L["History:Dialog:Operator"]</dt><dd>
+                            @if (!string.IsNullOrWhiteSpace(focused.ModifierName) && focused.ModifierName != focused.ModifierId)
+                            {
+                                <span>@focused.ModifierName</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(focused.ModifierId))
+                            {
+                                @Identity(focused.ModifierId, L["Snapshots:Workbench:OperatorId"])
+                            }
+                            else if (string.IsNullOrWhiteSpace(focused.ModifierName)) { @L["History:Workbench:UnknownOperator"] }
                         </dd></div>
-                        <div><dt>@L["History:Dialog:MutationGroup"]</dt><dd><code>@focused.MutationGroupId</code>
-                            <MoCopyButton Value="@focused.MutationGroupId" Label="@L["Console:Snapshots:CopyGroup"]" />
+                        <div><dt>@L["History:Dialog:MutationGroup"]</dt><dd>
+                            @if (!string.IsNullOrWhiteSpace(focused.MutationGroupId))
+                            {
+                                @Identity(focused.MutationGroupId, L["History:Dialog:MutationGroup"])
+                            }
+                            else { @L["Common:States:Empty"] }
                         </dd></div>
                         @if (!string.IsNullOrWhiteSpace(focused.Reason))
                         {
@@ -88,6 +100,11 @@
 </MoSideSheet>
 
 @code {
+    private RenderFragment Identity(string value, string label) => @<span class="cfg-full-identity">
+        <code>@value</code>
+        <MoCopyButton Value="@value" Label="@L["HistoryDesign:CopyIdentity", label]" />
+    </span>;
+
     [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter] public IReadOnlyList<ConfigurationValueHistory> Rows { get; set; } = [];
     [Parameter] public IReadOnlyList<ConfigurationDefinitionSummary> Definitions { get; set; } = [];

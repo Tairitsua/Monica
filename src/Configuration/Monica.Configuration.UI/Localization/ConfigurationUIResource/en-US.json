@@ -851,6 +851,7 @@
     "Recheck": "The original Store version is unavailable. Review the changed paths or refresh the definition."
   },
   "HistoryDesign": {
+    "CopyIdentity": "Copy {0}",
     "MorePaths": "{0} · {1} more",
     "Selected": "{0} changes selected",
     "RollbackBatch": "Roll back batch ({0})",
@@ -939,7 +940,9 @@
     }
   },
   "StorageDesign": {
-    "Summary": "Store type · {0} · Notifier · {1} · Documents unknown to this host · {2}",
+    "Summary": "This host uses {0} storage. Change notifier · {1}. Documents unregistered on this host · {2}.",
+    "Documents": "{0}",
+    "ReloadEvidence": "{0}× · {1}",
     "Observation": "Each reading reflects a separate observation on this host.",
     "Snapshots": "Snapshots",
     "Enabled": "Enabled on host",

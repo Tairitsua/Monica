@@ -81,7 +81,11 @@ else
                                             <MoCopyButton Value="@context.MutationGroupId" Label="@L["Console:Snapshots:CopyGroup"]" />
                                         </div>
                                     }
-                                    <strong title="@context.ModifierId">@ConfigurationSnapshotDisplayFormatter.OperatorText(context, L["Common:States:Empty"])</strong>
+                                    @if (!string.IsNullOrWhiteSpace(context.ModifierId))
+                                    {
+                                        <ConfigurationAuditIdentity Compact="true" Label="@L["Snapshots:Workbench:OperatorId"]" Value="@context.ModifierId" DisplayName="@context.ModifierName" />
+                                    }
+                                    else { <strong>@ConfigurationSnapshotDisplayFormatter.OperatorText(context, L["Common:States:Empty"])</strong> }
                                     @if (!string.IsNullOrWhiteSpace(context.Reason))
                                     {
                                         <p class="cfg-snapshot-reason">@context.Reason</p>

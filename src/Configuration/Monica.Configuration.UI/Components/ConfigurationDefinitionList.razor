@@ -235,6 +235,8 @@
     [SupplyParameterFromQuery(Name = "values")] private string? Values { get; set; }
     private bool MatchValues => Values == "1" || string.Equals(Values, "true", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Localized count or lower bound for the attention filter when diagnostics are incomplete.</summary>
+    [Parameter] public string? AttentionSummary { get; set; }
     /// <summary>Definition keys affected by validation, drift or a pending Startup restart.</summary>
     [Parameter] public IReadOnlySet<string> AttentionKeys { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     /// <summary>Observed runtime and Store versions. An unknown version is not displayed as zero.</summary>
@@ -247,7 +249,7 @@
 
     private RenderFragment FacetButton(CatalogFacet facet, string label, int count) =>
         @<button type="button" aria-pressed="@(_facet == facet ? "true" : "false")" @onclick="() => ChangeFacet(facet)">
-            @label <b>@count</b>
+            @label <b>@(facet == CatalogFacet.Attention && AttentionSummary is not null ? AttentionSummary : count.ToString())</b>
         </button>;
 
     private void ChangeFacet(CatalogFacet facet)

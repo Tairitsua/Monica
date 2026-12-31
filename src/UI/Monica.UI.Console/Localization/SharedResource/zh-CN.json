@@ -325,6 +325,9 @@
     "ShortInstances": "实例",
     "Exceptions": "留存异常",
     "ShortExceptions": "异常",
+    "Healthy": "健康",
+    "Attention": "{0} 项需关注",
+    "UnhealthyIncluded": "{0} 项需关注，含不健康项",
     "LastCapture": "上次采集",
     "Captured": "采集于"
   }
