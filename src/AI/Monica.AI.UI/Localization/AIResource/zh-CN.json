@@ -49,12 +49,6 @@
     }
   },
   "Chat": {
-    "Connection": {
-      "Connecting": "正在连接…",
-      "Lost": "连接已断开",
-      "Failed": "连接出错",
-      "Reconnect": "重新连接"
-    },
     "History": {
       "Loading": "正在加载会话历史...",
       "Warnings": {

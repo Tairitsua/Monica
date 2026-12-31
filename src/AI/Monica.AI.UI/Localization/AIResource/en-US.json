@@ -49,12 +49,6 @@
     }
   },
   "Chat": {
-    "Connection": {
-      "Connecting": "Connecting…",
-      "Lost": "Connection lost",
-      "Failed": "Connection error",
-      "Reconnect": "Reconnect"
-    },
     "History": {
       "Loading": "Loading conversation history...",
       "Warnings": {
