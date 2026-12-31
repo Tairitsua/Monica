@@ -47,11 +47,6 @@ internal sealed class ScopedTool(AIFunction target, string endpoint, string id, 
             outcome = "completed";
             return result;
         }
-        catch (OperationHttpFailure failure) when (server is null)
-        {
-            activity?.SetStatus(ActivityStatusCode.Error);
-            return failure.Payload;
-        }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             outcome = "cancelled";

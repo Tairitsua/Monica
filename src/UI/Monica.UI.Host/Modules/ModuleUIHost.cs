@@ -108,6 +108,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         context.Services.AddScoped<PermissionViewState>();
         context.Services.AddScoped<IPageAccess, PageAccessEvaluator>();
         context.Services.AddScoped<DraftNavigationGuard>();
+        context.Services.AddScoped<UIDestinationNavigator>();
     }
 
     /// <inheritdoc />
@@ -184,6 +185,19 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
 /// <summary>Configures page discovery and Interactive Server hosting independently of navigation.</summary>
 public class ModuleUIHostOption : ModuleOptions<ModuleUIHost>
 {
+    internal Dictionary<UISurface, List<Type>> Overlays { get; } = [];
+    internal Dictionary<string, UIDestination> Destinations { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Mounts a document-owned component beside the interactive router, independent of page and layout changes.</summary>
+    public void AddOverlay<TComponent>(UISurface surface) where TComponent : IComponent
+    {
+        if (!Overlays.TryGetValue(surface, out var items)) Overlays.Add(surface, items = []);
+        if (!items.Contains(typeof(TComponent))) items.Add(typeof(TComponent));
+    }
+
+    /// <summary>Registers an application-owned, typed deep link. Duplicate names fail during composition.</summary>
+    public void AddDestination(UIDestination destination) => Destinations.Add(destination.Id, destination);
+
     internal List<PathString> NotFoundExclusions { get; } = ["/api", "/_blazor", "/_content", "/_framework"];
 
     /// <summary>Leaves missing paths under a custom API or asset prefix to the application's HTTP error handling.</summary>

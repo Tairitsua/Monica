@@ -38,6 +38,10 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleJobScheduler>();
+        module.Require<ModuleUIHost, ModuleUIHostOption>(static options => options.AddDestination(
+            UIDestination.Create<JobExecutionsPage, ExecutionView>("jobs.executions", "Job executions",
+                view => SchedulerRouteBuilder.Ledger(view), view => view.InstanceId,
+                "Filter job execution history by owner, job, states and half-open time range or inspect one execution.")));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<JobSchedulerResource>());
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(

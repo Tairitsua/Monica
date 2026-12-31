@@ -8,13 +8,20 @@
 <MoDialog FocusSelector="[data-ai-reject]">
     <ChildContent>
         <div class="approval-content">
-            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title="@L["Chat:Approval:PendingTitle"]">
-                @L["Chat:Approval:Warning"]
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title='@L[Request.Source == "Tool" ? "Chat:Approval:ToolTitle" : "Chat:Approval:PendingTitle"]' >
+                @L[Request.Source == "Tool" ? "Chat:Approval:ToolWarning" : "Chat:Approval:Warning"]
             </MoSemanticCallout>
             <dl>
-                <dt>@L["Chat:Approval:Skill"]</dt><dd>@Request.SkillName</dd>
-                <dt>@L["Chat:Approval:Script"]</dt><dd>@Request.ScriptName</dd>
-                <dt>@L["Chat:Approval:Source"]</dt><dd>@Request.Source</dd>
+                @if (Request.Source == "Tool")
+                {
+                    <dt>@L["Chat:Approval:ToolName"]</dt><dd>@Request.ScriptName</dd>
+                }
+                else
+                {
+                    <dt>@L["Chat:Approval:Skill"]</dt><dd>@Request.SkillName</dd>
+                    <dt>@L["Chat:Approval:Script"]</dt><dd>@Request.ScriptName</dd>
+                    <dt>@L["Chat:Approval:Source"]</dt><dd>@Request.Source</dd>
+                }
             </dl>
             <div class="approval-arguments"><strong>@L["Chat:Approval:Arguments"]</strong><MoJson Value="@Request.Arguments" AllowPlainText="true" /></div>
         </div>

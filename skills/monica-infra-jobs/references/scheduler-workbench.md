@@ -74,6 +74,8 @@ Save policy and schedule changes separately. Both require `JobSchedulerPermissio
 
 ## Reading workbench evidence accurately
 
+The `jobs.executions` destination takes an owner, job, states, search text, absolute half-open bounds and an optional `instanceId`. A detail link confirms the loaded execution or reports the missing record. A retained summary does not include exception text.
+
 Overview returns up to 500 definitions. `JobSchedulerOverview.TotalDefinitionCount` includes unpublished definitions. `Queue.Queued` and `Queue.Running` cover the scope. Read the ledger with `QueryExecutionsAsync`. Pulse samples up to 2,000 executions and shows partial definition coverage beside the attention count. A truncated sample hides the navigation badge.
 
 Catalog filters and totals cover at most 2,000 definitions. Ledger pages hold at most 200 rows.

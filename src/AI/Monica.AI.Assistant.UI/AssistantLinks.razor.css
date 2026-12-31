@@ -1,0 +1,15 @@
+.ma-link {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-block: .55rem;
+    color: var(--mo-color-text-muted, inherit);
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+}
+.ma-link button, .ma-link summary { cursor: pointer; font: inherit; color: var(--mo-color-accent, var(--ma-accent, LinkText)); }
+.ma-link button { padding: .35rem .65rem; background: transparent; border: 1px solid currentColor; border-radius: .65rem; }
+.ma-link details { min-width: 0; max-width: 100%; }
+.ma-link details[open] { flex: 1 0 100%; }
+.ma-link pre { max-height: 14rem; overflow: auto; white-space: pre-wrap; }

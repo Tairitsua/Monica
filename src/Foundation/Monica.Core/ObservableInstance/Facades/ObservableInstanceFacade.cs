@@ -3,17 +3,24 @@ using Monica.Core.Authorization;
 using Monica.Core.ObservableInstance.Models;
 using Monica.Core.ObservableInstance.Services;
 using Monica.Core.Results;
+using Monica.Core.Skills.Annotations;
 using Monica.Modules;
 
 namespace Monica.Core.ObservableInstance.Facades;
 
 /// <summary>Authorized, passive queries shared by the instance workbench and diagnostic clients.</summary>
+[SkillSource("runtime")]
 public sealed class ObservableInstanceFacade(
     IPermissionAuthorizer authorizer,
     IEnumerable<IRuntimeResourceSource> sources,
     ILogger<ObservableInstanceFacade> logger,
     IExceptionMonitor? monitor = null)
 {
+    /// <summary>Lists current owner-reported state and progress, with both instance and registration identity.</summary>
+    [SkillTool(Permission = ObservableInstancePermissions.View)]
+    public Task<Result<IReadOnlyList<RuntimeResource>>> CaptureResourcesAsync(CancellationToken cancellationToken = default) =>
+        ReadAsync<IReadOnlyList<RuntimeResource>>(() => Enumerate(cancellationToken).ToArray(), cancellationToken);
+
     /// <summary>Returns current resources, including those with no evidence. By default only counters are read.</summary>
     /// <param name="cancellationToken">Cancels between resources.</param>
     /// <param name="includeDetails">Select only for the explicit cross-instance exception search.</param>

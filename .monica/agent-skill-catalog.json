@@ -704,6 +704,7 @@
           "src/AI/Monica.AI",
           "src/AI/Monica.AI.Mcp",
           "src/AI/Monica.AI.Skills",
+          "src/AI/Monica.AI.Assistant.UI",
           "src/AI/Monica.AI.UI"
         ]
       }

@@ -3,6 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Monica.Core.Results;
+using Monica.Core.Results.Abstractions;
 using Monica.Core.Skills.Annotations;
 using Monica.Core.XmlDocumentation.Abstractions;
 
@@ -43,6 +45,12 @@ internal sealed record ToolMethod(MethodInfo Method, string Name, string? Permis
         SerializerOptions = serializer is { TypeInfoResolver: null }
             ? new JsonSerializerOptions(serializer) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() }
             : serializer ?? JsonSerializerOptions.Web,
+        MarshalResult = (result, type, _) =>
+        {
+            if (result is IResultEnvelope envelope && envelope.IsFailure())
+                throw new InvalidOperationException(envelope.Message ?? envelope.Status.ToString());
+            return ValueTask.FromResult<object?>(result is null ? null : JsonSerializer.SerializeToElement(result, type ?? result.GetType(), serializer ?? JsonSerializerOptions.Web));
+        },
         JsonSchemaCreateOptions = new AIJsonSchemaCreateOptions
         {
             ParameterDescriptionProvider = p => SkillDescriptionResolver.ResolveParameter(p, docs)

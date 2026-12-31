@@ -1,3 +1,4 @@
+using Monica.AI.Chat.Services;
 using Microsoft.AspNetCore.Components;
 using Monica.AI.Chat.Models;
 using Monica.AI.Configuration.Models;
@@ -94,7 +95,7 @@ public partial class ProviderManagePage
             _conversation = Chats.CurrentSession;
             if (_conversation is { } session)
                 _match = ChatModelMatch.Create(session.ContextUsage, session.Settings.MaxOutputTokens, session.Settings.ContextWindow,
-                    Chats.Draft?.Text ?? string.Empty, Chats.Draft?.Attachments ?? []);
+                    Monica.AI.UI.Chat.Models.ChatComposerDraft.For(Chats.CurrentSession)?.Text ?? string.Empty, Monica.AI.UI.Chat.Models.ChatComposerDraft.For(Chats.CurrentSession)?.Attachments ?? []);
             _matching = true;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }

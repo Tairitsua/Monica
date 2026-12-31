@@ -116,10 +116,12 @@ public class ModuleAI : MonicaModule<ModuleAIOption>
 
         // Register chat service
         services.AddSingleton<AIChatService>();
+        services.TryAddScoped<Monica.AI.Chat.Services.ChatSessionWorkspace>();
+        services.TryAddScoped<Monica.AI.Chat.Services.ChatConversationRunner>();
         services.AddHttpContextAccessor();
         services.TryAddSingleton<AIFileStore>();
         services.TryAddSingleton<IChatHistoryProvider, FileChatHistoryProvider>();
-        services.TryAddScoped<IChatUserIdentityAccessor, HttpChatUserIdentityAccessor>();
+        services.TryAddScoped<IChatUserIdentityAccessor, CallerChatUserIdentityAccessor>();
         services.TryAddScoped<IChatHistoryPartitionResolver, ChatHistoryPartitionResolver>();
         services.TryAddSingleton<IChatDocumentExtractor, ChatDocumentExtractor>();
         services.TryAddSingleton<IChatAttachmentStore, FileChatAttachmentStore>();

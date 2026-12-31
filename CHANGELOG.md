@@ -8,6 +8,8 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Added
 
+- [Embedded Assistant](skills/monica-infra-ai/references/assistant.md) shares scoped chat execution across Product and Console views. Applications can expose typed destinations, report object selection, cite original observations and publish native tools through the application invoker.
+
 - [Replica diagnostics](skills/monica-infra-coordination/references/service-discovery.md#share-runtime-evidence-across-replicas) shares bounded run snapshots through the discovery store. Operators can compare registration, role coverage, actual probe results and bidirectional delivery progress across current and retained runs.
 - [Tool publication](skills/monica-infra-ai/references/tool-publication.md) shares typed application operations, JobScheduler and Configuration tools, and class skills between MCP and the built-in assistant. Hosts can compare publication manifests and trace scoped invocations.
 
@@ -18,6 +20,8 @@ This project follows semantic versioning for public NuGet packages. Release cand
 - [Task-oriented Skills](skills/monica-application/SKILL.md) and [building block templates](skills/monica-application-building-blocks/references/templates) describe application roles, invocation, testing and hosting. The release exports a checksummed knowledge snapshot for Monica Docs.
 
 ### Breaking Changes
+
+- Chat now owns `ChatSessionWorkspace` in `Monica.AI.Chat.Services` and its warning types in `Monica.AI.Chat.Models`. Resolve UI state from DI. The default history identity uses `ICallerPrincipalResolver` in place of `BlazorChatUserIdentityAccessor`. Native chat tools require approval by default for writes and unclassified calls, and failed result envelopes now fail tool execution.
 
 - Link to `/files/policy` for the FileOps editor and use `view` for [configuration history](skills/monica-infra-configuration/references/configuration-workbench.md). Remove `policy=edit` and `tab` from old links. A snapshot link with an unavailable ID now reports the problem.
 - Read `DomainNames` on discovery registrations and services. Upgrade publishers together so standalone domains remain visible. Use `ServiceDiscoveryFacade.CaptureServicesAsync`, `CaptureDomainsAsync` and `CaptureCurrentInstanceAsync` for merged services, domains and the local host. Disappearance history belongs to the UI circuit. Copy individual registrations with `ServiceDiscoverySnapshot.Copy`.

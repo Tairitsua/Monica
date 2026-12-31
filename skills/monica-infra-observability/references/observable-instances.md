@@ -26,6 +26,8 @@ These are separate channel and hosted worker examples. Use the matching one. `Ch
 
 ## Console links
 
+The `runtime.instances` destination takes an instance ID and registration ID, with optional role, tab and search. The `runtime_capture_resources` framework tool returns current owner-reported facts without exception windows. Match both identifiers to distinguish a replacement from the original observation.
+
 Both routes require `ObservableInstance.View`. Append `?role=flight` to select an exact role.
 
 - `/runtime/instances` opens instances. Use `?section=registry` for the directory or `?section=registry&grouping=group` for groups. Directory filters leave the attention list unchanged. Use `span=60` for a one-hour window instead of the default 15 minutes. The three markers show the last reported progress, exception and heartbeat. A missing marker alone cannot establish a stall. Pair `inspect` (instance ID) with `registration` to reject stale links.

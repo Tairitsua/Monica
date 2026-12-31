@@ -1,0 +1,43 @@
+{
+  "Assistant": {
+    "Title": "Monica 助手",
+    "New": "新建对话",
+    "Resize": "调整对话宽度",
+    "Hide": "收起",
+    "Current": "当前",
+    "Pinned": "已固定",
+    "Pin": "固定",
+    "Unpin": "取消固定",
+    "Remove": "移除页面上下文",
+    "Follow": "使用当前页面",
+    "Conversation": "对话",
+    "Loading": "正在加载对话…",
+    "Welcome": "想了解什么？",
+    "Hint": "可以询问当前选中的记录、排查问题，或者让我带你找到某个页面。",
+    "Explain": "这个页面有哪些功能？",
+    "Find": "我可以从这里打开哪些页面？",
+    "Approval": "请确认这项操作",
+    "Approve": "确认执行",
+    "Reject": "拒绝",
+    "Prompt": "向 Monica 提问…",
+    "Full": "完整对话",
+    "Copy": "复制排查摘要",
+    "Copied": "已复制",
+    "Stop": "停止",
+    "Send": "发送",
+    "Thinking": "正在处理…",
+    "Conflict": "请重新加载对话后再继续。",
+    "CopyError": "无法复制排查摘要。",
+    "Evidence": "证据 · 第 {0} 步 · {1}"
+  },
+  "Outcome": {
+    "Navigated": "已打开页面",
+    "Located": "已定位到记录",
+    "TargetMissing": "未找到记录",
+    "TargetReplaced": "已有新的运行实例",
+    "Denied": "无法访问目标",
+    "Cancelled": "已取消跳转",
+    "CrossDocument": "请在本轮回答结束后打开",
+    "Unconfirmed": "尚未确认定位结果"
+  }
+}

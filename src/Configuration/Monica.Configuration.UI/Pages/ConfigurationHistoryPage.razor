@@ -8,6 +8,7 @@
 @inject MoNotifications Notifications
 @inject IStringLocalizer<ConfigurationUIResource> L
 
+<MoPageContext Value='@UIPageContext.For("configuration.history", L["Pages:ConfigurationHistory:Title"], new { GroupId, From, To })' />
 <PageTitle>@L["Pages:ConfigurationHistory:Title"]</PageTitle>
 
 <div class="mo-workbench-container">

@@ -130,8 +130,13 @@ public sealed class ChatFacade
     /// <summary>Continues the original run after an approval decision; opaque SDK objects remain private.</summary>
     public IAsyncEnumerable<Result<ChatStreamEvent>> ContinueApprovalAsync(ChatSession session, string approvalId,
         bool approved, string? reason = null, CancellationToken ct = default)
+        => ContinueApprovalsAsync(session, [new(approvalId, approved, reason)], ct);
+
+    /// <summary>Resumes a batch of parallel calls only after every pending request has a decision.</summary>
+    public IAsyncEnumerable<Result<ChatStreamEvent>> ContinueApprovalsAsync(ChatSession session,
+        IReadOnlyCollection<ChatApprovalDecision> decisions, CancellationToken ct = default)
         => ProcessAsync(session, () => _chatService.ContinueApprovalStreamingAsync(session,
-            session.TakePendingApproval(approvalId).CreateResponse(approved, reason), ct), ct);
+            session.TakeApprovals(decisions), ct), ct);
 
     /// <summary>Summarizes complete older turns while retaining the original transcript and execution ledger.</summary>
     public async Task<Result<ChatCompactionResult>> CompactAsync(ChatSession session, CancellationToken ct = default)

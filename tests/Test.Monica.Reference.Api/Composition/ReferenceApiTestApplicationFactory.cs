@@ -80,6 +80,7 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
                     tools.IncludeFrameworkTools();
                     tools.Exclude(global::Monica.Core.Authorization.Models.PermissionTraits.Sensitive);
                 })
+                .Publish("contracts", tools => tools.IncludeApplicationOperations(operation => operation.DomainId == "Ordering"))
                 .Publish("reports", tools =>
                 {
                     tools.IncludePublicOperations("reference", op => op.Intent == global::Monica.Core.Execution.OperationIntent.Query);

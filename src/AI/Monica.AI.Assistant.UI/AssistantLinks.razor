@@ -1,0 +1,51 @@
+@using System.Text.Json
+@inject UIDestinationNavigator Navigator
+@inject ChatConversationRunner Runner
+@inject IStringLocalizer<AssistantResource> L
+
+@foreach (var step in Turn.Steps)
+{
+    if (step.Tool?.Link is not { } link) continue;
+    var source = link.SourceStepId is null ? null : Session.ExecutionSteps.FirstOrDefault(s => s.Id == link.SourceStepId);
+    <div class="ma-link" @key="step.Id">
+        <button type="button" disabled="@(Runner.IsRunning && link.Outcome == nameof(NavigationOutcome.CrossDocument))" @onclick="() => VisitAsync(link, step.Id)">@link.Label ↗</button>
+        @if (source is not null)
+        {
+            <details>
+                <summary>@L["Assistant:Evidence", source.Sequence, source.CompletedAt?.ToString("u") ?? ""]</summary>
+                <strong>@source.Tool?.Name</strong>
+                <pre>@source.Tool?.Result</pre>
+            </details>
+        }
+        @if ((_outcomes.GetValueOrDefault(step.Id) ?? link.Outcome) is { } status)
+        {
+            <span role="status">@L[$"Outcome:{status}"]</span>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Conversation whose tool evidence can be inspected.</summary>
+    [Parameter, EditorRequired] public required ChatSession Session { get; set; }
+    /// <summary>Original turn containing the links.</summary>
+    [Parameter, EditorRequired] public required ChatTurn Turn { get; set; }
+    private readonly Dictionary<string, string> _outcomes = [];
+
+    private async Task VisitAsync(ChatDestinationLink link, string step)
+    {
+        try
+        {
+            if (Runner.IsRunning && await Navigator.FindAsync(link.Destination) is { } target && Navigator.CrossesDocument(target))
+            {
+                _outcomes[step] = nameof(NavigationOutcome.CrossDocument);
+                return;
+            }
+            using var json = JsonDocument.Parse(link.Parameters);
+            _outcomes[step] = (await Navigator.OpenAsync(link.Destination, json.RootElement)).ToString();
+        }
+        catch (Exception ex) when (ex is ArgumentException or JsonException or InvalidOperationException)
+        {
+            _outcomes[step] = nameof(NavigationOutcome.Unconfirmed);
+        }
+    }
+}

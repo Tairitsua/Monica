@@ -20,6 +20,18 @@
     var attention = !IsExceptions && assigned?.Unhealthy.Length > 0;
     var path = IsExceptions ? WorkbenchRoutes.RuntimeExceptions : WorkbenchRoutes.RuntimeInstances;
 }
+@if (!IsExceptions && !_busy)
+{
+    var inspectedId = _query.Inspector;
+    var snapshot = inspectedId is null ? null : assigned?.ById.GetValueOrDefault(inspectedId)?.Snapshot;
+    NavigationOutcome? outcome = inspectedId is null ? null : _denied ? NavigationOutcome.Denied :
+        _readError is not null ? NavigationOutcome.Unconfirmed : snapshot is null ? NavigationOutcome.TargetMissing :
+        _query.Registration is { } expected && snapshot.Identity.RegistrationId != expected
+            ? NavigationOutcome.TargetReplaced : NavigationOutcome.Located;
+    <MoPageContext Value='@UIPageContext.For("runtime.instances", inspectedId ?? pageTitle.Value,
+        new { instanceId = inspectedId, registrationId = _query.Registration, role = _query.Role, tab = _query.Timeline, search = _query.Search })'
+        Outcome="@outcome" />
+}
 <PageTitle>@pageTitle</PageTitle>
 <MoPageModule Asset="@CHART_ASSET" />
 <MoRuntimeWorkbench>

@@ -1,4 +1,4 @@
-namespace Monica.AI.UI.Chat.State;
+namespace Monica.AI.Chat.Services;
 
 public sealed partial class ChatSessionWorkspace
 {

@@ -28,9 +28,17 @@ public static class ModuleServiceDiscoveryUIBuilderExtensions
 
 public class ModuleServiceDiscoveryUI : MonicaModule<ModuleServiceDiscoveryUIOption>, IUIModule
 {
+    private sealed record ReplicaView(string AppId, string? Role = null, Guid? RunId = null, string? Tab = null);
+
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleServiceDiscovery>();
+        module.Require<ModuleUIHost, ModuleUIHostOption>(static options => options.AddDestination(
+            UIDestination.Create<ServiceDiscoveryPage, ReplicaView>("discovery.replicas", "Service replicas",
+                view => UIDestination.Query(WorkbenchRoutes.Discovery, ("view", "replicas"), ("app", view.AppId),
+                    ("role", view.Role), ("lens", view.Role is null ? null : "role"),
+                    ("run", view.RunId?.ToString("N")), ("tab", view.Tab)),
+                view => view.RunId is { } run ? $"{view.AppId}/{run:N}" : null, "Compare replicas of an application or inspect one exact run. Tabs: resources, evidence.")));
         module.Require<ModuleServiceEndpointDiscoveryUI>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<ServiceDiscoveryUIResource>());

@@ -35,3 +35,7 @@ th, td { padding: .75rem .5rem; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-size: .88rem; }
 .list-heading button, td button { font-size: .9rem; }
 @media (max-width: 48rem) { form { grid-template-columns: 100%; } }
+
+tr[data-selected="true"] { background: color-mix(in srgb, var(--brand) 12%, var(--paper)); }
+tr[data-selected="true"] td:first-child { box-shadow: inset 3px 0 var(--brand); }
+td a { color: var(--brand); text-underline-offset: .2em; }

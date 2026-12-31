@@ -1,0 +1,43 @@
+{
+  "Assistant": {
+    "Title": "Monica Assistant",
+    "New": "New conversation",
+    "Resize": "Resize conversation",
+    "Hide": "Minimize",
+    "Current": "Current",
+    "Pinned": "Pinned",
+    "Pin": "Pin",
+    "Unpin": "Unpin",
+    "Remove": "Remove page context",
+    "Follow": "Use current page",
+    "Conversation": "Conversation",
+    "Loading": "Loading conversation…",
+    "Welcome": "How can I help?",
+    "Hint": "Ask about the current selection, investigate a problem or find a page.",
+    "Explain": "What can I do on this page?",
+    "Find": "Which pages can I open from here?",
+    "Approval": "Review this action",
+    "Approve": "Approve",
+    "Reject": "Reject",
+    "Prompt": "Ask Monica…",
+    "Full": "Full chat",
+    "Copy": "Copy brief",
+    "Copied": "Copied",
+    "Stop": "Stop",
+    "Send": "Send",
+    "Thinking": "Working…",
+    "Conflict": "Reload the conversation before continuing.",
+    "CopyError": "Could not copy the investigation brief.",
+    "Evidence": "Evidence · Step {0} · {1}"
+  },
+  "Outcome": {
+    "Navigated": "Page opened",
+    "Located": "Selection located",
+    "TargetMissing": "Record not found",
+    "TargetReplaced": "A newer run replaced this one",
+    "Denied": "Destination unavailable",
+    "Cancelled": "Navigation cancelled",
+    "CrossDocument": "Open after the current response finishes",
+    "Unconfirmed": "Selection could not be confirmed"
+  }
+}

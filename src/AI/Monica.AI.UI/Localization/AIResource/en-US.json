@@ -83,6 +83,10 @@
       "Title": "Generation failed"
     },
     "Approval": {
+      "ToolTitle": "Action awaiting approval",
+      "ToolDescription": "Review the arguments before allowing {0} to run.",
+      "ToolName": "Tool",
+      "ToolWarning": "Verify the target and arguments before allowing this action under the active identity.",
       "PendingTitle": "External script awaiting approval",
       "PendingDescription": "Skill \"{0}\" is requesting permission to run subprocess script {1}. Review its source and arguments before continuing.",
       "Review": "Review & decide",
@@ -93,9 +97,7 @@
       "Source": "Source",
       "Arguments": "Arguments",
       "Approve": "Approve",
-      "Reject": "Reject",
-      "ApprovedReason": "Approved by the user.",
-      "RejectedReason": "Rejected by the user."
+      "Reject": "Reject"
     },
     "Reasoning": {}
   },

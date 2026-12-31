@@ -1,3 +1,4 @@
+using Monica.AI.Chat.Services;
 using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.Localization;
@@ -21,11 +22,12 @@ namespace Monica.AI.UI.Chat.State;
 
 /// <summary>
 /// Component-owned orchestration for one workbench visit. The circuit workspace owns restored
-/// sessions; this owner cancels and drains its own requests before it is disposed.
+/// sessions and the runner owns streaming, checkpoints and approval across route changes.
 /// </summary>
 public sealed partial class ChatPageState(
     ChatFacade chatFacade,
     ChatSessionWorkspace workspace,
+    ChatConversationRunner runner,
     AgentCapabilityFacade capabilityFacade,
     ChatAttachmentFacade attachmentFacade,
     IOptions<ModuleAIUIOption> options,
@@ -37,10 +39,8 @@ public sealed partial class ChatPageState(
     private readonly CancellationTokenSource _lifetime = new();
     private readonly OperationLifetime _operations = new();
     private readonly ModuleAIUIOption _options = options.Value;
-    internal ChatComposerDraft? Draft => workspace.Draft;
+    internal ChatComposerDraft? Draft => ChatComposerDraft.For(CurrentSession);
     private List<ChatAttachmentReference> _attachments => Draft?.Attachments ?? [];
-    private CancellationTokenSource? _requestCancellation;
-    private ChatSession? _operationSession;
     private Task? _initialization;
     private Task? _disposeTask;
     private bool _disposed;
@@ -91,7 +91,7 @@ public sealed partial class ChatPageState(
     /// <summary>Selected model capability metadata; null means unavailable.</summary>
     public LLMModelInfo? CurrentModel => ChatProviderResolver.ResolveLLMModel(CurrentProviderModels, CurrentModelName);
     /// <summary>Whether a request, upload, or compaction is running.</summary>
-    public bool IsSending { get; private set; }
+    public bool IsSending => runner.IsRunning;
     /// <summary>Whether attachment upload is running.</summary>
     public bool IsUploading { get; private set; }
     /// <summary>Whether local edits conflict with a newer durable conversation revision.</summary>
@@ -99,12 +99,12 @@ public sealed partial class ChatPageState(
     /// <summary>Whether history must be explicitly reloaded after an unreadable catalog.</summary>
     public bool HasHistoryLoadFailure => workspace.HasLoadFailure;
     /// <summary>Last actionable error for this page visit.</summary>
-    public string? ErrorMessage { get; private set; }
+    public string? ErrorMessage { get => runner.Error; private set => runner.Error = value; }
     /// <summary>Current attachments that have been persisted but not submitted.</summary>
     public IReadOnlyList<ChatAttachmentReference> Attachments => _attachments;
     /// <summary>Skill and MCP reference completion candidates.</summary>
     public IReadOnlyList<AgentCapabilityReferenceCandidate> CapabilityCandidates { get; private set; } = [];
-    internal ChatApprovalRequestEvent? PendingExternalApproval { get; private set; }
+    internal ChatApprovalRequestEvent? PendingExternalApproval => runner.PendingApproval;
     /// <summary>Step selected for the shared trajectory inspector.</summary>
     public ChatExecutionStep? InspectedStep { get; private set; }
     private AIProviderInfo? CurrentProvider => ChatProviderResolver.FindProvider(Providers, CurrentProviderId);
@@ -136,6 +136,7 @@ public sealed partial class ChatPageState(
     private async Task InitializeCoreAsync()
     {
         workspace.StateChanged += NotifyStateChanged;
+        runner.Changed += NotifyStateChanged;
         workspace.WarningRaised += OnWorkspaceWarning;
         _attached = true;
         try
@@ -193,11 +194,12 @@ public sealed partial class ChatPageState(
         if (_attached)
         {
             workspace.StateChanged -= NotifyStateChanged;
+            runner.Changed -= NotifyStateChanged;
             workspace.WarningRaised -= OnWorkspaceWarning;
             _attached = false;
         }
         StateChanged = null;
         try { await Task.WhenAll(_lifetime.CancelAsync(), _operations.RetireAsync().AsTask()); }
-        finally { _requestCancellation?.Dispose(); _lifetime.Dispose(); }
+        finally { _lifetime.Dispose(); }
     }
 }

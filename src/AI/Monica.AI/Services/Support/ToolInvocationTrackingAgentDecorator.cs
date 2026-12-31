@@ -78,7 +78,7 @@ internal sealed class ToolInvocationTrackingAgentDecorator(
                     Status = toolError is null ? ChatExecutionStatus.Completed : ChatExecutionStatus.Failed,
                     CompletedAt = DateTimeOffset.UtcNow,
                     Error = toolError?.Message,
-                    Tool = step.Tool! with { Result = run.Redact(ToolCallContentSerializer.SerializeResult(result)) }
+                    Tool = step.Tool! with { Result = run.Redact(ToolCallContentSerializer.SerializeResult(result)), Link = result as ChatDestinationLink }
                 });
             }
 

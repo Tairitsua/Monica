@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.AspNetCore.Components.Forms;
 using Monica.AI.Chat.Models;
 using Monica.AI.Models;
@@ -19,7 +18,6 @@ public sealed partial class ChatPageState
             if (string.IsNullOrWhiteSpace(request.Message) && _attachments.Count == 0) return;
             var session = CurrentSession ?? await TryCreateSessionAsync();
             if (session is null) return;
-            _operationSession = session;
             ct.ThrowIfCancellationRequested();
             if (_attachments.Any(item => item.Kind == ChatAttachmentKind.Image) && CurrentModel?.SupportsImage != true)
             {
@@ -39,7 +37,7 @@ public sealed partial class ChatPageState
             parts.AddRange(_attachments.Select(ChatContentPart.FromAttachment));
             request.Accepted = true;
             _attachments.Clear();
-            await ConsumeStreamAsync(session, chatFacade.SendMessageStreamingAsync(session, new ChatUserInput { Parts = parts }, ct), ct);
+            await runner.StartStreamAsync(session, chatFacade.SendMessageStreamingAsync(session, new ChatUserInput { Parts = parts }, ct), ct);
         });
 
     /// <summary>Edits a user turn and regenerates from that point.</summary>
@@ -47,7 +45,7 @@ public sealed partial class ChatPageState
         => RunOperationAsync(async ct =>
         {
             if (CurrentSession is { } session)
-                await ConsumeStreamAsync(session, chatFacade.EditMessageAsync(session, edit.Message.Id, edit.NewContent, ct), ct);
+                await runner.StartStreamAsync(session, chatFacade.EditMessageAsync(session, edit.Message.Id, edit.NewContent, ct), ct);
         });
 
     /// <summary>Regenerates the selected assistant turn using current settings.</summary>
@@ -55,7 +53,7 @@ public sealed partial class ChatPageState
         => RunOperationAsync(async ct =>
         {
             if (CurrentSession is { } session)
-                await ConsumeStreamAsync(session, chatFacade.RetryMessageAsync(session, message.Id, ct), ct);
+                await runner.StartStreamAsync(session, chatFacade.RetryMessageAsync(session, message.Id, ct), ct);
         });
 
     /// <summary>Compacts context while preserving the transcript and execution records.</summary>
@@ -74,129 +72,32 @@ public sealed partial class ChatPageState
     }
 
     /// <summary>Requests cancellation; the recorded interrupted work remains inspectable.</summary>
-    public async Task CancelAsync()
-    {
-        if (_requestCancellation is not null) await _requestCancellation.CancelAsync();
-    }
+    public Task CancelAsync() => runner.CancelAsync();
 
-    private Task RunOperationAsync(Func<CancellationToken, Task> operation)
-    {
-        if (IsHistoryBusy || _disposed || HasHistoryConflict || HasHistoryLoadFailure) return Task.CompletedTask;
-        IsSending = true;
-        return _operations.RunAsync(_ => RunOperationCoreAsync(operation));
-    }
+    private Task RunOperationAsync(Func<CancellationToken, Task> operation) =>
+        IsHistoryBusy || _disposed || HasHistoryConflict || HasHistoryLoadFailure
+            ? Task.CompletedTask : RunOperationCoreAsync(operation);
 
-    private async Task RunOperationCoreAsync(Func<CancellationToken, Task> operation)
-    {
-        IsSending = true;
-        _operationSession = CurrentSession;
-        ErrorMessage = null;
-        _requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
-        if (_options.RequestTimeoutMs > 0) _requestCancellation.CancelAfter(_options.RequestTimeoutMs);
-        NotifyStateChanged();
-        try { await operation(_requestCancellation.Token); }
-        catch (OperationCanceledException)
-        {
-            if (_operationSession is { } session) _ = await chatFacade.CancelAsync(session, CancellationToken.None);
-        }
-        catch (Exception exception) { SetError(exception.Message); }
-        finally
-        {
-            // Cancellation stops generation, but saving its terminal state must still complete.
-            try
-            {
-                if (_operationSession is { } session) await workspace.SaveSessionAsync(session);
-            }
-            catch (Exception exception) { SetError(exception.Message); }
-            finally
-            {
-                IsSending = false;
-                _requestCancellation.Dispose();
-                _requestCancellation = null;
-                _operationSession = null;
-                NotifyStateChanged();
-            }
-        }
-    }
+    private Task RunOperationCoreAsync(Func<CancellationToken, Task> operation) =>
+        runner.RunAsync(operation, _options.RequestTimeoutMs);
 
-    private async Task ConsumeStreamAsync(ChatSession session, IAsyncEnumerable<Result<ChatStreamEvent>> stream, CancellationToken ct)
-    {
-        ChatApprovalRequestEvent? approval = null;
-        var paintClock = Stopwatch.StartNew();
-        var checkpointClock = Stopwatch.StartNew();
-        var checkpointed = false;
-        var stepStatuses = new Dictionary<string, ChatExecutionStatus>(StringComparer.Ordinal);
-        await foreach (var result in stream.WithCancellation(ct))
-        {
-            var error = result.WithoutData();
-            var update = result.Data;
-            if (result.IsFailure()) { SetError(error.Message); return; }
-            approval = update as ChatApprovalRequestEvent ?? approval;
-            var boundary = update is ChatApprovalRequestEvent;
-            if (update is ChatStepChangedEvent changed)
-            {
-                boundary |= !stepStatuses.TryGetValue(changed.Step.Id, out var previous) || previous != changed.Step.Status;
-                stepStatuses[changed.Step.Id] = changed.Step.Status;
-            }
-            // Await each checkpoint in the single stream consumer. Repeated partial events are coalesced,
-            // while request/tool starts and terminal states become durable before presentation continues.
-            if (!checkpointed || boundary || checkpointClock.ElapsedMilliseconds >= 1500)
-            {
-                await workspace.SaveSessionAsync(session, ct);
-                checkpointed = true;
-                checkpointClock.Restart();
-                if (workspace.IsConflicted) await CancelAsync();
-                ct.ThrowIfCancellationRequested();
-            }
-            // Stream facts are already owned by the session. Batch only presentation invalidation.
-            if (paintClock.ElapsedMilliseconds >= 40 || update is ChatCompletedEvent or ChatApprovalRequestEvent)
-            {
-                NotifyStateChanged();
-                paintClock.Restart();
-            }
-        }
-        ct.ThrowIfCancellationRequested();
-        if (approval is null || _disposed) return;
-        var decision = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _externalApprovalDecision = decision;
-        PendingExternalApproval = approval;
-        NotifyStateChanged();
-
-        bool approved;
-        try { approved = await decision.Task.WaitAsync(ct); }
-        finally
-        {
-            _externalApprovalDecision = null;
-            PendingExternalApproval = null;
-            NotifyStateChanged();
-        }
-        ct.ThrowIfCancellationRequested();
-        if (_disposed) return;
-        await ConsumeStreamAsync(session, chatFacade.ContinueApprovalAsync(session, approval.ApprovalId, approved,
-            approved ? localizer["Chat:Approval:ApprovedReason"] : localizer["Chat:Approval:RejectedReason"], ct), ct);
-    }
-
-    private TaskCompletionSource<bool>? _externalApprovalDecision;
     private bool _reviewingExternalApproval;
 
-    internal void DecideExternalApproval(ChatApprovalRequestEvent approval, bool approved)
-    {
-        if (!_disposed && ReferenceEquals(PendingExternalApproval, approval))
-            _externalApprovalDecision?.TrySetResult(approved);
-    }
+    internal void DecideExternalApproval(ChatApprovalRequestEvent approval, bool approved) =>
+        runner.Decide(approval, approved);
 
     internal Task ReviewExternalApprovalAsync(ChatApprovalRequestEvent approval)
     {
         if (_disposed || _reviewingExternalApproval || !ReferenceEquals(PendingExternalApproval, approval)
-            || _requestCancellation is not { } request) return Task.CompletedTask;
+            || !runner.IsRunning) return Task.CompletedTask;
 
         _reviewingExternalApproval = true;
-        var token = request.Token;
+        var token = runner.RequestToken;
         return _operations.RunAsync(async _ =>
         {
             try
             {
-                var result = await ShowDialogAsync<ExternalScriptApprovalDialog>(localizer["Chat:Approval:Title"],
+                var result = await ShowDialogAsync<ExternalScriptApprovalDialog>(localizer[approval.Source == "Tool" ? "Chat:Approval:ToolTitle" : "Chat:Approval:Title"],
                     new Dictionary<string, object?> { [nameof(ExternalScriptApprovalDialog.Request)] = approval },
                     new MoDialogOptions { Width = "58rem" }, token);
                 if (result is { Accepted: true, Value: bool approved })

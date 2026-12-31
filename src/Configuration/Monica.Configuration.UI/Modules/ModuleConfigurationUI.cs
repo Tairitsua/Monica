@@ -42,11 +42,26 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleConfiguration>();
+        module.Require<ModuleUIHost, ModuleUIHostOption>(static options =>
+        {
+            options.AddDestination(UIDestination.Create<ConfigurationHistoryPage, HistoryView>("configuration.history",
+                "Configuration history", view => UIDestination.Query(WorkbenchRoutes.ConfigurationHistory,
+                    ("groupId", view.GroupId), ("from", view.From?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)),
+                    ("to", view.To?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))),
+                description: "Change history by group and inclusive calendar dates."));
+            options.AddDestination(UIDestination.Create<ConfigurationStatePage, FieldView>("configuration.state",
+                "Configuration state", view => UIDestination.Query(WorkbenchRoutes.ConfigurationState,
+                    ("definitionKey", view.DefinitionKey), ("path", view.Path), ("q", view.Search)),
+                view => view.DefinitionKey is null ? null : $"{view.DefinitionKey}/{view.Path}"));
+        });
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<ConfigurationUIResource>());
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
             static option => option.ConfigureNavigation(RegisterNavigation));
     }
+
+    private sealed record HistoryView(string? GroupId = null, DateOnly? From = null, DateOnly? To = null);
+    private sealed record FieldView(string? DefinitionKey = null, string? Path = null, string? Search = null);
 
     private static void RegisterNavigation(INavigationRegistryBuilder registry)
     {

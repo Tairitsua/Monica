@@ -123,6 +123,7 @@
     <Project Path="src/AI/Monica.AI/Monica.AI.csproj" />
     <Project Path="src/AI/Monica.AI.Mcp/Monica.AI.Mcp.csproj" />
     <Project Path="src/AI/Monica.AI.Skills/Monica.AI.Skills.csproj" />
+    <Project Path="src/AI/Monica.AI.Assistant.UI/Monica.AI.Assistant.UI.csproj" />
     <Project Path="src/AI/Monica.AI.UI/Monica.AI.UI.csproj" />
   </Folder>
   <Folder Name="/src/DevOps/">

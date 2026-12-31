@@ -37,6 +37,14 @@ internal sealed class DocumentStyleSheets
                 styles[surface].Add(bundle);
         }
 
+        foreach (var (surface, overlays) in host.Overlays)
+        {
+            foreach (var assembly in overlays.Select(component => component.Assembly).Distinct())
+                if (Metadata(assembly, "Monica.UI.ScopedCss") is { } bundle &&
+                    !styles[surface].Contains(bundle, StringComparer.Ordinal))
+                    styles[surface].Add(bundle);
+        }
+
         if (mixed)
         {
             foreach (var path in styles.Values.SelectMany(list => list))

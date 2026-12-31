@@ -70,6 +70,64 @@ public sealed class ToolPublicationTests
             await queries.CallToolAsync(create.Name, payload, cancellationToken: ct));
     }
 
+    [Fact]
+    public async Task ApplicationContracts_ShouldInvokeTheRealPipelineWithoutAnHttpClient()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new ReferenceApiTestApplicationFactory { PublishTools = true };
+        await using var app = await factory.CreateAsync(cancellationToken: ct);
+        await using var scope = app.CreateScope(ct);
+        var manifest = (await scope.Resolve<McpFacade>().GetToolManifestAsync("contracts", ct)).Data!;
+        var create = Assert.Single(manifest.Entries, e => e.Method == "CreateOrderAsync");
+        Assert.Equal(ToolDisposition.Published, create.Disposition);
+        Assert.Null(create.Client);
+        Assert.Null(create.Route);
+        Assert.False(create.ReadOnly);
+        Assert.DoesNotContain("cancellationToken", create.InputSchema!.Value.GetRawText());
+        using var http = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
+        await using var client = await ConnectAsync(http, "contracts", ct);
+        var protectedQuery = Assert.Single(manifest.Entries, e => e.Id == "Ordering.Query.GetOrderBacklog");
+        var denied = await client.CallToolAsync(protectedQuery.Name, cancellationToken: ct);
+        Assert.True(denied.IsError);
+        var invalid = await client.CallToolAsync(create.Name, new Dictionary<string, object?>
+        {
+            ["request"] = new { orderNumber = "", customerName = "", total = -1m }
+        }, cancellationToken: ct);
+        Assert.True(invalid.IsError);
+        var created = await client.CallToolAsync(create.Name, new Dictionary<string, object?>
+        {
+            ["request"] = new { orderNumber = "CONTRACT-1", customerName = "Sample", total = 11m }
+        }, cancellationToken: ct);
+        Assert.False(created.IsError is true, JsonSerializer.Serialize(created.Content));
+        var query = Assert.Single(manifest.Entries, e => e.Id == "Ordering.Query.GetOrders");
+        var list = await client.CallToolAsync(query.Name, cancellationToken: ct);
+        Assert.Contains("CONTRACT-1", list.StructuredContent!.Value.GetRawText());
+    }
+
+    [Fact]
+    public async Task ApplicationContracts_UseTheConfiguredRemoteRoleAndCredentials()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var reports = new ReferenceApiTestApplicationFactory { SplitAppId = "reports", AdmitPeer = true };
+        await using var target = await reports.CreateAsync(cancellationToken: ct);
+        using var orders = new ReferenceApiTestApplicationFactory
+        {
+            SplitAppId = "orders",
+            Peer = (TestServer)target.Services.GetRequiredService<IServer>(),
+            UseServiceCredential = true,
+            PublishTools = true
+        };
+        await using var source = await orders.CreateAsync(cancellationToken: ct);
+        using var http = ((TestServer)source.Services.GetRequiredService<IServer>()).CreateClient();
+        await using var client = await ConnectAsync(http, "contracts", ct);
+        var response = await client.CallToolAsync("ordering_query_get_order_backlog", cancellationToken: ct);
+        Assert.False(response.IsError is true, JsonSerializer.Serialize(response.Content));
+        var call = Assert.Single(orders.Calls);
+        Assert.Equal("/_monica/internal/v1/Ordering.Query.GetOrderBacklog", call.Path);
+        Assert.StartsWith("Bearer ", call.Authorization);
+        Assert.Single(reports.Logs.Entries, entry => entry.Message.StartsWith("Read the reporting backlog"));
+    }
+
     private static Task<McpClient> ConnectAsync(HttpClient http, string name, CancellationToken ct) =>
         McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
         {

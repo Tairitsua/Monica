@@ -1,6 +1,8 @@
 # AI operator workbench
 
-`monica.AddAIUI()` adds the AI Assistant chat interface and administration pages to the Console document with skill, MCP and localization services. Add `monica.AddUIShell()` only when the host needs shared navigation. Complete a Web host with `app.UseMonica()` and `app.MapMonica()`, and configure at least one provider via [chat and providers](chat-and-providers.md).
+`monica.AddAIUI()` adds full chat and administration pages to the Console document with skill, MCP and localization services. Add `monica.AddUIShell()` only when the host needs shared navigation. Complete a Web host with `app.UseMonica()` and `app.MapMonica()`, and configure at least one provider via [chat and providers](chat-and-providers.md).
+
+For an application-wide launcher, register [Embedded Assistant](assistant.md) separately. Both views share conversation history, execution and pending decisions in the same interactive document.
 
 ## Routes and authorization
 

@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using Microsoft.AspNetCore.Http;
+using Monica.Core.Identity;
 using Microsoft.Extensions.Options;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.Chat.Models;
@@ -15,11 +15,11 @@ internal sealed class ChatHistoryPartitionResolver(
         => ChatHistoryPartition.ForIdentity(options.Value.WorkspaceId, await identityAccessor.GetUserAsync(ct));
 }
 
-internal sealed class HttpChatUserIdentityAccessor(IHttpContextAccessor contextAccessor) : IChatUserIdentityAccessor
+internal sealed class CallerChatUserIdentityAccessor(ICallerPrincipalResolver caller) : IChatUserIdentityAccessor
 {
-    public ValueTask<ClaimsPrincipal?> GetUserAsync(CancellationToken ct = default)
+    public async ValueTask<ClaimsPrincipal?> GetUserAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        return ValueTask.FromResult(contextAccessor.HttpContext?.User);
+        return await caller.GetPrincipalAsync(ct);
     }
 }

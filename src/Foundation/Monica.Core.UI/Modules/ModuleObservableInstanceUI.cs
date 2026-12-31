@@ -29,9 +29,18 @@ public static class ModuleObservableInstanceUIBuilderExtensions
 /// </summary>
 public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceUIOption>, IUIModule
 {
+    private sealed record ResourceView(string? InstanceId = null, string? RegistrationId = null, string? Role = null,
+        string? Tab = null, string? Search = null);
+
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleObservableInstance>();
+        module.Require<ModuleUIHost, ModuleUIHostOption>(static options => options.AddDestination(
+            UIDestination.Create<ObservableInstanceMonitorPage, ResourceView>("runtime.instances", "Runtime instances",
+                view => UIDestination.Query(WorkbenchRoutes.RuntimeInstances, ("inspect", view.InstanceId),
+                    ("registration", view.RegistrationId), ("role", view.Role), ("tab", view.Tab), ("q", view.Search)),
+                view => view.InstanceId is null ? null : $"{view.InstanceId}/{view.RegistrationId}",
+                "Inspect runtime progress. Include both instanceId and registrationId to locate a specific registration.")));
         // Exception panes render StackTraceViewer, which needs the parser registered by the stack trace UI module.
         module.Require<ModuleStackTraceUI>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(

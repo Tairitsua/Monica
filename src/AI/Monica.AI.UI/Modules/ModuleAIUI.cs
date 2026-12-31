@@ -98,8 +98,6 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
         context.Services.AddScoped<Monica.AI.UI.Shared.Support.AIWorkspaceProbeJournal>();
         context.Services.AddScoped<Monica.AI.UI.Shared.Support.AIWorkspacePublications>();
         context.Services.AddScoped<ChatPageStateFactory>();
-        context.Services.Replace(ServiceDescriptor.Scoped<IChatUserIdentityAccessor, BlazorChatUserIdentityAccessor>());
-        context.Services.AddScoped<ChatSessionWorkspace>();
     }
 }
 

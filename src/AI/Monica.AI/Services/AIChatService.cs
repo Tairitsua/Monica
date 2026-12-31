@@ -76,10 +76,10 @@ internal sealed class AIChatService(
         => RunAsync(session, input, null, ct);
 
     internal IAsyncEnumerable<ChatStreamEvent> ContinueApprovalStreamingAsync(ChatSession session,
-        ToolApprovalResponseContent response, CancellationToken ct = default) => RunAsync(session, null, response, ct);
+        ToolApprovalResponseContent[] responses, CancellationToken ct = default) => RunAsync(session, null, responses, ct);
 
     private async IAsyncEnumerable<ChatStreamEvent> RunAsync(ChatSession session, ChatUserInput? input,
-        ToolApprovalResponseContent? approval, [EnumeratorCancellation] CancellationToken ct)
+        ToolApprovalResponseContent[]? approvals, [EnumeratorCancellation] CancellationToken ct)
     {
         using var operation = session.BeginOperation();
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct, session.LifetimeCancellation, session.OperationCancellation);
@@ -108,7 +108,7 @@ internal sealed class AIChatService(
                     var run = session.RunContext ?? throw new InvalidOperationException("The approval runtime is no longer available; retry the turn.");
                     channel = new AgentResponseUpdateChannel { RunContext = run };
                     run.Channel = channel;
-                    sdkInput = new ChatMessage(ChatRole.User, [approval!]);
+                    sdkInput = new ChatMessage(ChatRole.User, [.. approvals!]);
                 }
             }
             catch (Exception ex) { failure = ex; }
@@ -183,7 +183,8 @@ internal sealed class AIChatService(
             var capabilityState = await capabilityStateStore.LoadAsync(ct);
             var runtime = await agentFactory.CreateAsync(new RecordingChatClient(client, run), new AIChatAgentCreateContext
             {
-                Instructions = settings.SystemPrompt, CapabilityState = capabilityState
+                Instructions = settings.SystemPrompt, CapabilityState = capabilityState,
+                RuntimeContext = session.RuntimeContext, Menu = run.Menu
             }, ct);
             try
             {

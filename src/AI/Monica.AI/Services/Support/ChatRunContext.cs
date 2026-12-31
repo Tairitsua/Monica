@@ -9,6 +9,7 @@ namespace Monica.AI.Services.Support;
 /// <summary>Run-owned request settings and event publication shared by provider and tool instrumentation.</summary>
 internal sealed class ChatRunContext(ChatSession session, ChatTurn? turn, ChatSessionSettings settings, long configurationRevision)
 {
+    internal ChatToolMenu Menu { get; } = new();
     internal ChatSession Session { get; } = session;
     internal ChatTurn? Turn { get; } = turn;
     internal ChatSessionSettings Settings { get; } = settings;

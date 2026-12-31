@@ -1,4 +1,5 @@
 using Monica.UI.Hosting;
+using Monica.UI.Routing;
 using Monica.UI.Shared.Components.Visual;
 using Monica.Configuration.UI.Components;
 using Microsoft.AspNetCore.Components;
@@ -186,6 +187,20 @@ public partial class ConfigurationStatePage
             ApplyRoutePath();
         }
         finally { if (!_operations.IsRetired && generation == _selectionGeneration) _loadingDefinition = false; }
+    }
+
+    private NavigationOutcome? SelectionOutcome()
+    {
+        if (RouteDefinitionKey is null) return null;
+        if (_catalogError is not null) return NavigationOutcome.Unconfirmed;
+        if (_selected is null) return NavigationOutcome.TargetMissing;
+        if (_state is null) return NavigationOutcome.Unconfirmed;
+        if (string.IsNullOrEmpty(RoutePath)) return NavigationOutcome.Located;
+        if (_state.EffectiveValues.Any(value => value.LogicalPath.ToString() == RoutePath ||
+            string.Equals(value.ConfigurationPath, RoutePath, StringComparison.OrdinalIgnoreCase)) ||
+            _sections.Concat(_fields).Any(node => node.RelativePath.ToString() == RoutePath))
+            return NavigationOutcome.Located;
+        return NavigationOutcome.TargetMissing;
     }
 
     private void ApplyRoutePath()

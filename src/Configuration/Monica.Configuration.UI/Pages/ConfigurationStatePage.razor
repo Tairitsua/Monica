@@ -11,6 +11,12 @@
 @inject MoNotifications Notifications
 @inject IStringLocalizer<ConfigurationUIResource> L
 
+@if (_catalogStarted && !_loadingCatalog && !_loadingDefinition)
+{
+    var key = RouteDefinitionKey ?? _selected?.DefinitionKey;
+    <MoPageContext Value='@UIPageContext.For("configuration.state", key ?? L["Pages:ConfigurationState:Title"].Value,
+        new { definitionKey = key, path = RoutePath, search = Search })' Outcome="@SelectionOutcome()" />
+}
 <PageTitle>@L["Pages:ConfigurationState:Title"]</PageTitle>
 
 <div class="mo-workbench-container">

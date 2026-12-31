@@ -38,6 +38,10 @@
                                          Steps="@turn.Steps" Latest="@(turn.Id == Session.Turns[^1].Id)" Status="@turn.Status" Running="@(turn.Status is ChatExecutionStatus.Running or ChatExecutionStatus.AwaitingApproval)"
                                          Disabled="@(!CanSend || IsSending)" OnRetry="@OnRetryMessage" OnInspect="@OnInspect" SystemChanges="@_systemChanges" OnInspectSystem="OnInspectSystem" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel" />
                     }
+                    @if (turn.Steps.Any(step => step.Tool?.Link is not null))
+                    {
+                        <Monica.AI.Assistant.UI.AssistantLinks Session="@Session" Turn="@turn" />
+                    }
                     @foreach (var error in turn.ErrorMessages)
                     {
                         <ChatErrorMessageItem Message="@error" Disabled="@(!CanSend || IsSending)" OnRetry="@OnRetryMessage" />

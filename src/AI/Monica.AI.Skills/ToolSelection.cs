@@ -11,6 +11,7 @@ namespace Monica.AI.Skills;
 public sealed class ToolSelection
 {
     internal List<(string Client, Func<ApplicationOperationDefinition, bool> Match)> Operations { get; } = [];
+    internal List<Func<ApplicationOperationDefinition, bool>> Application { get; } = [];
     internal List<Func<PermissionDefinition, bool>> Framework { get; } = [];
     internal List<Func<Skill, bool>> Skills { get; } = [];
     internal HashSet<string> Excluded { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -25,6 +26,14 @@ public sealed class ToolSelection
         ArgumentException.ThrowIfNullOrWhiteSpace(clientName);
         Operations.Add((clientName, where ?? (_ => true)));
     }
+
+    /// <summary>
+    /// Includes generated application contracts through AddApplicationInvocation. The application owns
+    /// routing, local caller identity and remote authorization. Includes non-HTTP contracts by default.
+    /// Do not select the same operation through both this and a named HTTP client.
+    /// </summary>
+    public void IncludeApplicationOperations(Func<ApplicationOperationDefinition, bool>? where = null) =>
+        Application.Add(where ?? (_ => true));
 
     /// <summary>Includes explicitly annotated services by their registered permission metadata.</summary>
     public void IncludeFrameworkTools(Func<PermissionDefinition, bool>? where = null) =>

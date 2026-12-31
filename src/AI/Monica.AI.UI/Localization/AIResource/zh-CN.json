@@ -83,6 +83,10 @@
       "Title": "生成失败"
     },
     "Approval": {
+      "ToolTitle": "操作等待确认",
+      "ToolDescription": "工具 {0} 请求执行操作，请检查参数。",
+      "ToolName": "工具",
+      "ToolWarning": "请核对目标和参数，确认后将以当前调用身份执行。",
       "PendingTitle": "等待操作员审批外部脚本",
       "PendingDescription": "技能「{0}」请求运行外部子进程脚本 {1}。请核验参数后再决定是否放行。",
       "Review": "审查并决定",
@@ -93,9 +97,7 @@
       "Source": "来源",
       "Arguments": "参数",
       "Approve": "批准",
-      "Reject": "拒绝",
-      "ApprovedReason": "用户已批准。",
-      "RejectedReason": "用户已拒绝。"
+      "Reject": "拒绝"
     },
     "Reasoning": {}
   },

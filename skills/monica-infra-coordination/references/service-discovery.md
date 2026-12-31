@@ -57,6 +57,8 @@ Election uses `IExclusiveLeaseStore` and `LeaseCoordinator` rather than StateSto
 
 ## Captured diagnostics and provider reads
 
+Hosts can publish `discovery_capture_services` and `discovery_read` as framework tools. The latter also checks instance access. The `discovery.replicas` destination takes an app ID, optional role, run ID and tab. Keep the original run ID when a successor appears.
+
 `CaptureServicesAsync`, `CaptureDomainsAsync`, `CaptureTopologyAsync`, and `CaptureCurrentInstanceAsync` return detached `Result<T>` snapshots. A failed provider read returns an error. Only the UI circuit tracks disappearances between successful captures.
 
 - Unexpired `reg:{AppId}:{InstanceId}` entries map to `Running` (presence only, **not** a health probe); predefined services without registrations report `Offline`.

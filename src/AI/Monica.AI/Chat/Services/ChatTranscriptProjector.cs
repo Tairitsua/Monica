@@ -24,8 +24,10 @@ internal sealed class ChatTranscriptProjector(ChatSession session, ChatTurn turn
             if (content is ToolApprovalRequestContent approval && approval.ToolCall is FunctionCallContent call)
             {
                 var id = session.StorePendingApproval(approval);
-                yield return new ChatApprovalRequestEvent(id, GetArgument(call, "skillName", "skill_name") ?? "Skill",
-                    GetArgument(call, "scriptName", "script_name") ?? call.Name, "External script",
+                var external = call.Name == AgentSkillsProvider.RunSkillScriptToolName;
+                var owner = external ? GetArgument(call, "skillName", "skill_name") ?? "Skill" : "Tool";
+                var subject = external ? GetArgument(call, "scriptName", "script_name") ?? call.Name : call.Name;
+                yield return new ChatApprovalRequestEvent(id, owner, subject, external ? "External script" : "Tool",
                     session.RunContext?.Redact(ToolCallContentSerializer.SerializeArguments(call.Arguments))
                         ?? ChatInspectionRedactor.Redact(ToolCallContentSerializer.SerializeArguments(call.Arguments)) ?? "{}");
                 continue;

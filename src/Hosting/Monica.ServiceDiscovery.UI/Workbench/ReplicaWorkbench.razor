@@ -1,5 +1,14 @@
 @using Monica.Core.ObservableInstance.Models
 @inherits DiscoveryComponent
+@using Monica.UI.Routing
+
+@if (_app is not null && !_loading)
+{
+    NavigationOutcome? outcome = _requested is null ? null : _failed ? NavigationOutcome.Unconfirmed :
+        _frozen is null ? NavigationOutcome.TargetMissing : _frozen.Successor.HasValue ? NavigationOutcome.TargetReplaced : NavigationOutcome.Located;
+    <MoPageContext Value='@UIPageContext.For("discovery.replicas", _frozen?.InstanceId ?? _app,
+        new { appId = _app, runId = _requested, role = Workbench.Param("role"), tab = Workbench.Param("tab") })' Outcome="@outcome" />
+}
 
 @if (_board is not { } board)
 {

@@ -1,4 +1,4 @@
-namespace Monica.AI.UI.Chat.Models;
+namespace Monica.AI.Chat.Models;
 
 /// <summary>Identifies a non-destructive durable-history warning raised by the UI workspace.</summary>
 public enum ChatHistoryWorkspaceWarningKind

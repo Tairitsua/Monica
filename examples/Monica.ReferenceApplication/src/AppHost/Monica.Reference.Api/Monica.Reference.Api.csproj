@@ -4,6 +4,7 @@
     <IsPackable>false</IsPackable>
     <IncludeDiagnostics Condition="'$(IncludeDiagnostics)' == ''">true</IncludeDiagnostics>
     <DefineConstants Condition="'$(IncludeDiagnostics)' == 'true'">$(DefineConstants);REFERENCE_DIAGNOSTICS</DefineConstants>
+    <DefineConstants Condition="'$(IncludeAssistant)' == 'true'">$(DefineConstants);REFERENCE_ASSISTANT</DefineConstants>
     <!-- The document and pages live in Razor libraries, so explicitly include the Blazor runtime. -->
     <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
@@ -32,6 +33,11 @@
     <ProjectReference Include="../../../../../src/UI/Monica.UI.Console/Monica.UI.Console.csproj" />
     <ProjectReference Include="../../../../../src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
     <ProjectReference Include="../../../../../src/Web/Monica.WebApi.UI/Monica.WebApi.UI.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IncludeAssistant)' == 'true'">
+    <ProjectReference Include="../../../../../src/AI/Monica.AI.Assistant.UI/Monica.AI.Assistant.UI.csproj" />
+    <ProjectReference Include="../../../../../src/AI/Monica.AI.UI/Monica.AI.UI.csproj" Condition="'$(IncludeDiagnostics)' == 'true'" />
+    <ProjectReference Include="../../../../../src/Jobs/Monica.JobScheduler.UI/Monica.JobScheduler.UI.csproj" Condition="'$(IncludeDiagnostics)' == 'true'" />
   </ItemGroup>
   <PropertyGroup>
     <MonicaExportOperationManifest>true</MonicaExportOperationManifest>

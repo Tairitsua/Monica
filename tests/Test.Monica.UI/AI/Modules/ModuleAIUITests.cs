@@ -1,3 +1,4 @@
+using Monica.AI.Chat.Services;
 using Xunit;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;

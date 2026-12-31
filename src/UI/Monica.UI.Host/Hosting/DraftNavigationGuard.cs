@@ -5,7 +5,7 @@ using Microsoft.JSInterop;
 namespace Monica.UI.Hosting;
 
 // A layout and a modal editor can overlap. Both observe the same document's complete set of dirty regions.
-internal sealed class DraftNavigationGuard(NavigationManager navigation, IJSRuntime js, UIBrowserLifetime lifetime)
+internal sealed class DraftNavigationGuard(NavigationManager navigation, IJSRuntime js, UIBrowserLifetime lifetime, Monica.UI.Routing.UIDestinationNavigator? destinations = null)
 {
     private int _owners;
     private IDisposable? _registration;
@@ -41,7 +41,11 @@ internal sealed class DraftNavigationGuard(NavigationManager navigation, IJSRunt
                 _confirmation = _drafts.InvokeAsync<bool>("confirmDeparture", navigation.Uri, _destination).AsTask();
             }
 
-            if (!await _confirmation) context.PreventNavigation();
+            if (!await _confirmation)
+            {
+                context.PreventNavigation();
+                destinations?.Cancel(context.TargetLocation);
+            }
         }
         catch (OperationCanceledException)
         {

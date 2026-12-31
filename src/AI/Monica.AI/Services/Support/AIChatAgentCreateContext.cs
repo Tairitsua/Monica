@@ -12,6 +12,11 @@ public sealed class AIChatAgentCreateContext
     /// </summary>
     public string? Instructions { get; init; }
 
+    /// <summary>Turn-scoped host inputs captured before agent composition.</summary>
+    public AIChatRuntimeContext RuntimeContext { get; init; } = AIChatRuntimeContext.Empty;
+
+    internal ChatToolMenu? Menu { get; init; }
+
     /// <summary>
     /// Persisted capability state used when the agent is created.
     /// </summary>

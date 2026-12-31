@@ -5,8 +5,8 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="chat-approval-card">
-    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title="@L["Chat:Approval:PendingTitle"]">
-        <p>@L["Chat:Approval:PendingDescription", Request.SkillName, Request.ScriptName]</p>
+    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title='@L[Request.Source == "Tool" ? "Chat:Approval:ToolTitle" : "Chat:Approval:PendingTitle"]' >
+        <p>@(Request.Source == "Tool" ? L["Chat:Approval:ToolDescription", Request.ScriptName] : L["Chat:Approval:PendingDescription", Request.SkillName, Request.ScriptName])</p>
         <MoJson Value="@Request.Arguments" AllowPlainText="true" WrapLines="true" MaxHeight="200px"
                 ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false" Label="@L["Chat:Approval:Arguments"]" />
         <div class="mo-vl-actions approval-card-actions">
@@ -21,7 +21,7 @@
 </div>
 
 @code {
-    /// <summary>The pending external script and its captured arguments.</summary>
+    /// <summary>The pending function or script and its captured arguments.</summary>
     [Parameter, EditorRequired] public required ChatApprovalRequestEvent Request { get; set; }
 
     /// <summary>Applies the operator's explicit approval or rejection.</summary>

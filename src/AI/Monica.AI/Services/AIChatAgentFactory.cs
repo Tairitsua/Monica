@@ -32,7 +32,7 @@ internal sealed class AIChatAgentFactory(
         ct.ThrowIfCancellationRequested();
 
         var builder = new AIChatAgentBuilder(context.Instructions);
-        var contributionContext = new AIChatAgentContributionContext(builder, context.CapabilityState);
+        var contributionContext = new AIChatAgentContributionContext(builder, context.CapabilityState, context.RuntimeContext, context.Menu);
         foreach (var contributor in _contributors)
         {
             await contributor.ContributeAsync(contributionContext, ct);

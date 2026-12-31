@@ -7,9 +7,11 @@ using Monica.ServiceDiscovery.Localization;
 using Monica.ServiceDiscovery.Models;
 using Monica.ServiceDiscovery.Services;
 using Monica.Core.Results;
+using Monica.Core.Skills.Annotations;
 
 namespace Monica.ServiceDiscovery.Facades;
 
+[SkillSource("discovery")]
 public sealed class ServiceDiscoveryFacade(
     IPermissionAuthorizer authorizer,
     ServiceDiscoveryQueryService queryService,
@@ -23,6 +25,7 @@ public sealed class ServiceDiscoveryFacade(
     /// Captures detached current registrations and predefined services. Failed reads return an error,
     /// rather than a successful empty registry. Cancellation prevents the UI from adopting retired work.
     /// </summary>
+    [SkillTool(Permission = ServiceDiscoveryPermissions.View)]
     public Task<Result<List<RegisteredServiceStatus>>> CaptureServicesAsync(CancellationToken cancellationToken = default)
         => CaptureAsync(() => queryService.GetMergedServicesStatusAsync(cancellationToken), cancellationToken);
 

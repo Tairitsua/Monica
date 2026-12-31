@@ -108,14 +108,31 @@ internal sealed class ToolCatalog(
             Add(entry, () => method.Function);
         }
 
-        if (selection.Operations.Count > 0 && model is null)
-            throw new InvalidOperationException($"'{endpoint}' includes public operations but no application model is registered.");
+        if (selection.Application.Count > 0 &&
+            !services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IApplicationApiInvoker)))
+            throw new InvalidOperationException($"'{endpoint}' requires AddApplicationInvocation for application tools.");
+        if ((selection.Operations.Count > 0 || selection.Application.Count > 0) && model is null)
+            throw new InvalidOperationException($"'{endpoint}' includes operations but no application model is registered.");
         if (model is not null)
         {
             foreach (var op in model.Operations.Values)
             {
                 var clients = selection.Operations.Where(rule => rule.Match(op)).Select(rule => rule.Client)
                     .Distinct(StringComparer.Ordinal).ToArray();
+                if (selection.Application.Any(match => match(op)))
+                {
+                    if (clients.Length > 0)
+                        throw new InvalidOperationException($"'{op.OperationId}' selects both application and HTTP invocation at '{endpoint}'.");
+                    var alias = Alias(op.OperationId);
+                    var status = op.ContractMethod is null ? ToolDisposition.NoApplicationContract
+                        : op.InternalRpcBinding is null && (op.Binding is null ||
+                            op.RequiredRole is not null && !model.IsRoleActive(op.RoleId)) ? ToolDisposition.InactiveRole
+                        : ApplicationOperationTool.Classify(op);
+                    Add(new ToolManifestEntry(op.OperationId, alias, ToolOrigin.Operation, op.DomainId,
+                        op.MethodName, status, op.RoleId, ReadOnly: op.Intent == OperationIntent.Query),
+                        () => ApplicationOperationTool.Create(op, alias, _serializer, docs));
+                    continue;
+                }
                 var binding = op.PublicHttpBinding;
                 var disposition = clients.Length == 0 ? ToolDisposition.NotSelected
                     : binding is null ? ToolDisposition.NoPublicBinding

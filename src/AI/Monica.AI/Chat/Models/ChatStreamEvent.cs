@@ -27,7 +27,10 @@ public sealed record ChatToolEvent(
     string? Result,
     string? Error) : ChatStreamEvent;
 
-/// <summary>Approval required before an external script can execute.</summary>
+/// <summary>A decision for one pending function call. Supply one decision per request in the batch.</summary>
+public sealed record ChatApprovalDecision(string ApprovalId, bool Approved, string? Reason = null);
+
+/// <summary>Approval required before a tool or external script can execute.</summary>
 public sealed record ChatApprovalRequestEvent(
     string ApprovalId,
     string SkillName,

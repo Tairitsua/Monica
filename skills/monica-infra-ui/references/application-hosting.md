@@ -60,6 +60,22 @@ The Console document loads URL filters and same-page detail navigation with or w
 
 Use `ExcludeFromNotFoundPage("/custom-api")` for a custom API prefix. The host only serves missing-page content for unmatched HTML document visits. Configure local redirects through `AddUIHost().AddRouteRedirect(...)`. For diagnostics follow [application debug policy](../../monica-infra-hosting/references/debug-mode.md).
 
+## Link a page and its selection
+
+Register a typed destination inside `AddUIHost`. The host resolves the owning page and checks access at discovery and on each open. Use `Monica.UI.Routing`. Build a local path and encode opaque values with `UIDestination.Query`.
+
+```csharp
+options.AddDestination(UIDestination.Create<OrdersPage, OrderView>("ordering.orders", "Orders",
+    view => UIDestination.Query("orders", ("orderId", view.OrderId?.ToString("D"))),
+    view => view.OrderId?.ToString("D")));
+```
+
+Here `OrderView` is a record with a nullable `Guid? OrderId`. Restore the selection from the query string. For a filter-only link, omit the selection key. For a specific object, return the same key from requested and rendered parameters. Preserve any run or registration identity.
+
+Publish a small `UIPageContext.For("ordering.orders", title, new { orderId })` through `<MoPageContext Value="@context" Outcome="@outcome" />` after loading. For a missing record, keep the requested identity and report `NavigationOutcome.TargetMissing`. Use `Located` only after matching data is visible. Omit the outcome for page context alone. Exclude drafts and private details. The registered page title is the fallback when no component contributes a selection.
+
+Use scoped `UIDestinationNavigator` on the circuit dispatcher to list, resolve or open a destination. Cross-document navigation starts a new circuit. To register a document-wide component that survives route changes, use `options.AddOverlay<TComponent>(surface)`. Overlay libraries with Monica scoped CSS metadata contribute their styles to that surface.
+
 ## Protect unsaved changes
 
 Render `<DraftNavigation />` in the interactive layout or only while an editor is open. Overlapping owners share one internal navigation handler. Set `data-mo-draft` on each stable region to its localized confirmation question. The first `input` marks that region dirty locally. For an edit controlled by a button, dispatch a bubbling `mo-draft-edit` event from the region. Replace the keyed region after save or discard. An unrelated navigation veto leaves protection in place.

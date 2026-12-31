@@ -107,6 +107,9 @@ else
         if (_disposed == 0) StateHasChanged();
     });
 
+    /// <summary>Document owning this render.</summary>
+    [Parameter] public UISurface Surface { get; set; }
+
     protected override Task OnParametersSetAsync() => EvaluateRouteAsync();
 
     private async Task EvaluateRouteAsync()
@@ -175,6 +178,7 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_accessState is { } status) Services.GetService<UIDestinationNavigator>()?.PageReady(RouteData.PageType, status, Surface);
         if (Volatile.Read(ref _disposed) != 0 || !Denied ||
             ReferenceEquals(_announcedRouteData, RouteData) || _accessPageState is not { } accessPageState)
         {

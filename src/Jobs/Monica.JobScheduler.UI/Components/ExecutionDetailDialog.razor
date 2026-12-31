@@ -1,5 +1,12 @@
 @using Monica.JobScheduler.UI.Localization
 
+@using Monica.UI.Routing
+@if (_state is { AccessChecked: true, IsLoading: false } loaded)
+{
+    var outcome = !loaded.IsAuthorized ? NavigationOutcome.Denied : loaded.IsQueryFailed ? NavigationOutcome.Unconfirmed
+        : loaded.IsNotFound ? NavigationOutcome.TargetMissing : NavigationOutcome.Located;
+    <MoPageContext Value='@UIPageContext.For("jobs.executions", InstanceId, new { InstanceId })' Outcome="@outcome" />
+}
 <MoSideSheet FocusSelector=".execution-detail__identity .mo-dialog-heading">
     <TitleContent>
         <div class="execution-detail__dialog-title" data-state="@_state?.Execution?.State.ToString().ToLowerInvariant()">

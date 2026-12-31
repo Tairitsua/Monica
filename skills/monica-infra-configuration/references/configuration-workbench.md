@@ -44,4 +44,6 @@ See [runtime changes](runtime-changes.md) for Facade APIs and [bootstrap and sto
 
 ## Agent access
 
+The `configuration.state` destination accepts a definition key, path and search. For `configuration.history`, pass a mutation group ID and optional inclusive calendar dates. A change group identifies historical evidence. Read definition state separately for the effective value.
+
 When using `$monica-infra-ai`, select framework tools with `tools.IncludeFrameworkTools(ConfigurationPermissions.Group)`. The `configuration` source covers inspection, history, diagnostics and reload. The same facade checks apply to an agent. Decide whether the caller should have `Configuration.ViewSensitive` before exposing results. Excluding tools classified as sensitive leaves the original return policy of other methods intact.

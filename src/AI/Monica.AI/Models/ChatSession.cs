@@ -335,8 +335,19 @@ public sealed class ChatSession : IAsyncDisposable
         return id;
     }
 
-    internal ToolApprovalRequestContent TakePendingApproval(string id)
-        => _approvals.Remove(id, out var request) ? request : throw new KeyNotFoundException("The approval is no longer active.");
+    internal ToolApprovalResponseContent[] TakeApprovals(IReadOnlyCollection<ChatApprovalDecision> decisions)
+    {
+        var byId = decisions.ToDictionary(decision => decision.ApprovalId, StringComparer.Ordinal);
+        if (byId.Count == 0 || byId.Count != _approvals.Count || !_approvals.Keys.All(byId.ContainsKey))
+            throw new InvalidOperationException("Resolve every pending approval in this turn exactly once.");
+        var responses = _approvals.Select(item =>
+        {
+            var decision = byId[item.Key];
+            return item.Value.CreateResponse(decision.Approved, decision.Reason);
+        }).ToArray();
+        _approvals.Clear();
+        return responses;
+    }
 
     internal void ClearPendingApprovals() => _approvals.Clear();
 

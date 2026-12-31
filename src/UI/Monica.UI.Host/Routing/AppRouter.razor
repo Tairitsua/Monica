@@ -13,10 +13,18 @@
         NotFoundPage="@typeof(NotFoundPage)">
     <Found Context="routeData">
         <DocumentBoundary Surface="Surface" Page="routeData.PageType">
-            <PageRouteView RouteData="routeData" DefaultLayout="@(DefaultLayout ?? Options.Value.DefaultLayout)" />
+            <PageRouteView Surface="@Surface" RouteData="routeData" DefaultLayout="@(DefaultLayout ?? Options.Value.DefaultLayout)" />
         </DocumentBoundary>
     </Found>
 </Router>
+
+@if (Options.Value.Overlays.TryGetValue(Surface, out var overlays))
+{
+    foreach (var overlay in overlays)
+    {
+        <DynamicComponent @key="overlay" Type="@overlay" />
+    }
+}
 
 @if (_missed is not null && _sampled == Navigation.Uri)
 {

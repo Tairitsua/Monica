@@ -77,6 +77,13 @@ public sealed class ModuleSkillSystem : MonicaModule<ModuleSkillSystemOption>
 /// </summary>
 public sealed class ModuleSkillSystemOption : ModuleOptions<ModuleSkillSystem>
 {
+    /// <summary>
+    /// Decides whether a selected native chat tool is available and requires approval. By default
+    /// reads are immediate and writes or unclassified operations require confirmation. MCP publication is independent.
+    /// </summary>
+    public Func<ToolManifestEntry, ChatToolDecision> ChatToolPolicy { get; set; } =
+        static tool => tool.ReadOnly == true ? ChatToolDecision.Allow : ChatToolDecision.Confirm;
+
     internal ToolSelection? Tools { get; set; }
     internal List<ExternalFileSkillRegistration> ExternalFileSkillRegistrations { get; } = [];
     internal List<ReadOnlyFileAccessRootRegistration> ReadOnlyFileAccessRoots { get; } = [];

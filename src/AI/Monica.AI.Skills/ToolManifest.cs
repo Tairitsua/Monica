@@ -13,7 +13,7 @@ public enum ToolOrigin { Skill, Facade, Operation, Server }
 public enum ToolDisposition
 {
     Published, NotSelected, Excluded, ExcludedByTrait, Disabled, MissingModule,
-    NoPublicBinding, InactiveRole, UnsupportedInput, UnsupportedOutput
+    NoPublicBinding, InactiveRole, UnsupportedInput, UnsupportedOutput, NoApplicationContract
 }
 
 /// <summary>A diagnostic row. Schemas are materialized only for published tools.</summary>

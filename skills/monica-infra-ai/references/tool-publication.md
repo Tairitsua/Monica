@@ -35,6 +35,12 @@ For a development endpoint, `tools.IncludePublicOperations("orders")` selects su
 - The model needs a public HTTP binding on an active role. Local-only and internal RPC methods, forms, file downloads, streaming and HTTP result types are outside automatic publication. Use a class skill to provide a different contract where needed.
 - A category or read hint carries no data policy. The application chooses what its agents can receive. Give the client downstream credentials appropriate for the selected operations.
 
+## Call application contracts
+
+For an integrated host with `AddApplicationModel()` and `AddApplicationInvocation()`, select typed contracts with `tools.IncludeApplicationOperations(op => op.DomainId == "Ordering")`. The generated contract supplies parameter and result schemas. The application invoker dispatches under the current caller using the same local or remote routing as application clients. It owns validation, authorization and execution. A failed result marks the tool step failed.
+
+This selector includes eligible non-public contracts. Add `op.PublicHttpBinding is not null` to limit it to publicly routed contracts, or select by intent and exclude individual IDs. Use the HTTP selector for Resource methods without application contracts. Select only one transport per operation per publication. An application controls which arguments and results may reach the model.
+
 ## Combine framework tools and class skills
 
 Use the same selector for a dedicated MCP endpoint and direct typed tools in a chat host. Register the corresponding framework modules in that host. Omit `AddAISkillSystem` for MCP-only applications.
@@ -60,6 +66,10 @@ monica.AddAISkillSystem().UseTools(SelectSupport);
 
 `UseTools` adds direct functions to chat. Its selection is independent of the [class and file skill provider](runtime-skills.md), which supplies contextual instructions, resources and scripts. Select a single class with `IncludeSkill<T>()`. Class skills share the endpoint's instructions and expose resources through `resources/list` and `resources/read`. File skills stay in the chat host. [Independent MCP servers](mcp.md) retain their own transport and tool names.
 
+Native chat hides denied permissions and checks availability again at invocation. The default `ChatToolPolicy` allows reads and asks for confirmation for writes and unclassified tools. Configure the policy on `AddAISkillSystem` using `ChatToolDecision.Allow`, `Confirm` or `Deny` from `Monica.AI.Skills.Services`. This policy applies to native chat tools. MCP clients have their own interaction model.
+
+Large catalogs expose `search_tools` and prioritize the domain of the current page. Search activates matching typed functions for subsequent model requests in this turn. The next turn starts with a fresh selection. Search never expands the host publication.
+
 For an existing facade, register its concrete type with DI, put `[SkillSource("jobs")]` on the type and `[SkillTool(Permission = JobSchedulerPermissions.View)]` on each intended method. Use `Monica.Core.Skills.Annotations`. Register the permission in the module and keep the actual authorization check in the method. The annotation describes the existing check for selection and visibility. Only annotated methods participate. Excluding a trait affects declared permissions carrying that trait. It has no effect on unclassified operations.
 
 `Mcp.Invoke` admits the transport. The server filters clearly denied permissions from `tools/list`. A decision that needs a particular resource is deferred to the facade. Each invocation resolves scoped services under the caller identity. Runtime capability switches can disable a published tool, including functions already retained by a client. Changing the host selection requires recomposing the host.
@@ -73,7 +83,7 @@ With `Mcp.Manage`, call `McpFacade.GetToolManifestAsync("support", ct)` from a s
 | `Published` | Stable ID, alias, method, role or permission, client, route and input/output schemas |
 | `NotSelected`, `Excluded`, `ExcludedByTrait` | Include predicates and exclusions |
 | `MissingModule`, `Disabled` | Skill prerequisites and implementation settings |
-| `NoPublicBinding`, `InactiveRole` | Generated exposure and the roles hosted here |
+| `NoPublicBinding`, `NoApplicationContract`, `InactiveRole` | Generated exposure and the roles hosted here |
 | `UnsupportedInput`, `UnsupportedOutput` | Signature and transport shape |
 
 Use [skill-pack export](mcp.md) to share published contracts with external clients. Keep the management manifest private to the host. Follow `agent.tool.invoke` on the `Monica.Skills` activity source for execution evidence. The invocation log records endpoint, tool ID, caller ID when available, elapsed time, outcome and trace ID without logging arguments or response bodies.

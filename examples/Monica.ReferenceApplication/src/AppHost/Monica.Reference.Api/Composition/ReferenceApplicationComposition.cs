@@ -10,6 +10,8 @@ using Monica.Modules;
 using Monica.Reference.Api.Configurations;
 using Monica.Reference.UI.Layout;
 using Monica.UI.Hosting;
+using Monica.UI.Routing;
+using Monica.Reference.UI.Features.Orders.Pages;
 using Monica.Reference.UI.Localization;
 
 namespace Monica.Reference.Api.Composition;
@@ -63,6 +65,9 @@ public static class ReferenceApplicationComposition
         {
             options.DefaultLayout = typeof(OrderingLayout);
             options.AddPageAssembly(typeof(OrderingLayout).Assembly);
+            options.AddDestination(UIDestination.Create<OrdersPage, OrderView>("ordering.orders", "Orders",
+                view => UIDestination.Query("orders", ("orderId", view.OrderId?.ToString("D"))),
+                view => view.OrderId?.ToString("D"), "Browse orders and select an order by its ID."));
             options.AddStyleSheet(UISurface.Product, "_content/Monica.Reference.UI/ordering-palette.css");
         });
         monica.AddLocalization(options => options.AddResource<OrderingUIResource>());
@@ -86,6 +91,8 @@ public static class ReferenceApplicationComposition
         });
         monica.AddOpenTelemetry();
     }
+
+    private sealed record OrderView(Guid? OrderId = null);
 
     /// <summary>Maps the executable's informational endpoint after native middleware configuration.</summary>
     public static void MapReferenceOverview(this IEndpointRouteBuilder endpoints)

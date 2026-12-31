@@ -33,16 +33,23 @@ public sealed class AIChatAgentContributionContext
 
     internal AIChatAgentContributionContext(
         AIChatAgentBuilder builder,
-        AgentCapabilityState capabilityState)
+        AgentCapabilityState capabilityState, AIChatRuntimeContext? runtimeContext = null, ChatToolMenu? menu = null)
     {
         _builder = builder;
         CapabilityState = capabilityState;
+        RuntimeContext = runtimeContext ?? AIChatRuntimeContext.Empty;
+        Menu = menu;
     }
 
     /// <summary>
     /// Gets the persisted capability state used for this agent instance.
     /// </summary>
     public AgentCapabilityState CapabilityState { get; }
+
+    /// <summary>Immutable host inputs for this composition only. Never retain them in the contributor.</summary>
+    public AIChatRuntimeContext RuntimeContext { get; }
+
+    internal ChatToolMenu? Menu { get; }
 
     /// <summary>
     /// Adds a context provider and transfers its lifetime to the composed agent runtime.

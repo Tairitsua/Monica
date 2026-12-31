@@ -1,0 +1,18 @@
+@implements IDisposable
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+@code {
+    /// <summary>The visible object or filtered view, captured after the component has rendered.</summary>
+    [Parameter, EditorRequired] public required UIPageContext Value { get; set; }
+    /// <summary>Report a selection only after its matching data has loaded.</summary>
+    [Parameter] public NavigationOutcome? Outcome { get; set; }
+
+    private UIDestinationNavigator? _navigator;
+
+    protected override void OnInitialized() => _navigator = Services.GetService<UIDestinationNavigator>();
+
+    protected override void OnAfterRender(bool firstRender) => _navigator?.Publish(this, Value, Outcome);
+
+    public void Dispose() => _navigator?.Clear(this);
+}

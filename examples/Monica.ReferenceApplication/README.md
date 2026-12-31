@@ -56,6 +56,16 @@ This check packs the public projects, uses the restored package cache as the thi
 
 `Program.cs` keeps `AddMonica`, `Build`, `UseMonica`, `MapMonica` and `Run`. Its `Composition/ReferenceApplicationComposition.cs` owns the executable's module/provider choices and is reused by the host tests. Monica selects `Application:AppId`, validates the complete `Deployment:Applications` map and projects the selected `AppName`. The reporting assembly's `RoleRegistration.ConfigureActive` contributes JobScheduler before the module graph closes. No host role-registration table is maintained. Scheduler scope defaults to `Deployment:Scope`; the issued workload owner remains `ordering.reporting` when placement changes.
 
+## Try the embedded assistant locally
+
+In Development, set `AI__ApiKey` in the process environment. Set `AI__BaseUrl` and `AI__Model` to use a different OpenAI-compatible chat endpoint and model. The sample grants anonymous access to local demonstration data and stores conversation history under the build output. Use it only on a local development host.
+
+```sh
+dotnet run --project src/AppHost/Monica.Reference.Api -p:IncludeAssistant=true -p:IncludeDiagnostics=false -- --ReferenceUI:EnableDiagnostics=false
+```
+
+Open `/orders`, select an order and ask the assistant to look it up and cite it. Ask it to approve a draft, review the arguments, and refresh the list to verify the result. For full chat and workbench destinations, use `dotnet run --project src/AppHost/Monica.Reference.Api -p:IncludeAssistant=true` with the Manual launch profile. The normal build omits the assistant.
+
 ## Startup and Managed configuration
 
 `OptionsReferenceUI` is Startup configuration under `ReferenceUI`. `EnableDiagnostics` selects Swagger, module diagnostics and configuration diagnostics before service registration. Changing it requires restart; its value never enters the managed store. The Manual and Automatic launch profiles enable it equally in Debug and Release. Without a launch profile, use `--ReferenceUI:EnableDiagnostics=true` when diagnostics are wanted.

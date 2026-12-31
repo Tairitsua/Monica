@@ -5,11 +5,13 @@ using Monica.Modules;
 using Monica.ServiceDiscovery.Models;
 using Monica.ServiceDiscovery.Services.Support;
 using Monica.StateStore.Abstractions;
+using Monica.Core.Skills.Annotations;
 
 namespace Monica.ServiceDiscovery.Facades;
 
 /// <summary>Passive, scope-bound replica reads. Requires discovery and observable instance view permissions.
 /// Role health and readiness additionally require HealthCheck.View. Never contacts another process.</summary>
+[SkillSource("discovery")]
 public sealed class ReplicaDiagnosticsFacade
 {
     private const int HistoryLimit = 64;
@@ -31,6 +33,7 @@ public sealed class ReplicaDiagnosticsFacade
 
     /// <summary>Reads the requested full run IDs in one application. An empty collection reads nothing.
     /// Only an explicit history request scans keys. History reads at most 64 additional payloads.</summary>
+    [SkillTool(Permission = ServiceDiscoveryPermissions.View)]
     public async Task<Result<ReplicaSummaries>> ReadAsync(string appId, IReadOnlyCollection<Guid> runIds,
         bool includeHistory = false, CancellationToken cancellationToken = default)
     {

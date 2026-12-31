@@ -121,6 +121,8 @@ public sealed record ChatToolExecution
     public required string Name { get; init; }
     /// <summary>Redacted serialized invocation arguments.</summary>
     public string? Arguments { get; init; }
+    /// <summary>Optional host-issued navigation suggestion or citation. Never populated from model text.</summary>
+    public ChatDestinationLink? Link { get; init; }
     /// <summary>Redacted serialized result.</summary>
     public string? Result { get; init; }
 }

@@ -264,10 +264,11 @@ internal sealed class RecordingChatClient(IChatClient inner, ChatRunContext cont
         return output.ToArray();
     }
 
-    private static ChatOptions WithoutRemoteHistory(ChatOptions? options)
+    private ChatOptions WithoutRemoteHistory(ChatOptions? options)
     {
         var copy = options?.Clone() ?? new ChatOptions();
         copy.ConversationId = null;
+        context.Menu.SelectSchemas(copy);
         return copy;
     }
 
