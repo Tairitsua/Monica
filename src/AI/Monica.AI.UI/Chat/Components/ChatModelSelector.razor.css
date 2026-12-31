@@ -87,7 +87,7 @@
 
 .fit-header, .fit-header label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .fit-header { padding: 0 10px; }
-.fit-header input { accent-color: var(--mo-color-primary); }
+.fit-header input { accent-color: var(--mo-color-accent); }
 .fit-detail { padding: 2px 10px 6px; color: var(--mo-color-text-muted); font-size: 12px; }
 .fit-label[data-ok=yes] { color: var(--mo-color-success); }
 .fit-label[data-ok=no] { color: var(--mo-color-warning); }
