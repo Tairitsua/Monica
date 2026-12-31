@@ -5,19 +5,35 @@ namespace Monica.AI.Mcp.Models;
 /// <summary>Transport metadata for a local endpoint or external MCP connection.</summary>
 public sealed record McpCapabilityEntry : AgentCapabilityEntryInfo
 {
-    /// <summary>Creates the management view from a credential-free catalog entry.</summary>
-    public McpCapabilityEntry(McpCatalogEntryInfo entry, IReadOnlyList<AgentCapabilityToolInfo> tools)
-        : base(AgentCapabilityKind.Mcp, entry.Name, entry.Name, entry.Description, null,
-            entry.SourceKind.ToString(), [], entry.IsBuiltInAgentToolEnabled, entry.IsCatalogEnabled,
-            entry.IsEntryEnabled, entry.DisabledReason, tools, [], isUserManaged: entry.IsUserManaged,
-            discoveryError: entry.DiscoveryError)
+    /// <summary>
+    /// Describes one server or client and its tools at the observed catalog and entry switches.
+    /// Connection headers are removed before exposing the profile to management callers.
+    /// </summary>
+    public McpCapabilityEntry(
+        string name,
+        string description,
+        McpCatalogSourceKind origin,
+        bool isBuiltInEnabled,
+        bool isCatalogEnabled,
+        bool isEntryEnabled,
+        string? disabledReason,
+        IReadOnlyList<AgentCapabilityToolInfo> tools,
+        McpServerTransportKind? transportKind = null,
+        string? endpointPath = null,
+        string? displayUrl = null,
+        bool? hostExposureActive = null,
+        ExternalMcpClientProfile? externalProfile = null,
+        string? discoveryError = null)
+        : base(AgentCapabilityKind.Mcp, name, name, description, null, origin.ToString(), [],
+            isBuiltInEnabled, isCatalogEnabled, isEntryEnabled, disabledReason, tools, [],
+            isUserManaged: externalProfile?.IsUserManaged == true, discoveryError: discoveryError)
     {
-        Origin = entry.SourceKind;
-        TransportKind = entry.TransportKind;
-        EndpointPath = entry.EndpointPath;
-        DisplayUrl = entry.DisplayUrl;
-        ExternalProfile = entry.ExternalProfile;
-        HostExposureActive = entry.HostExposureActive;
+        Origin = origin;
+        TransportKind = transportKind;
+        EndpointPath = endpointPath;
+        DisplayUrl = externalProfile?.Endpoint ?? displayUrl;
+        ExternalProfile = externalProfile?.ForDisplay();
+        HostExposureActive = hostExposureActive;
     }
 
     /// <summary>Registration source for this endpoint.</summary>
@@ -32,6 +48,18 @@ public sealed record McpCapabilityEntry : AgentCapabilityEntryInfo
     public ExternalMcpClientProfile? ExternalProfile { get; private init; }
     /// <summary>Whether this host serves the endpoint. Null for clients or before startup.</summary>
     public bool? HostExposureActive { get; }
+
+    internal static string? ResolveDisabledReason(
+        bool builtInEnabled,
+        bool catalogEnabled,
+        bool entryEnabled,
+        string? discoveryError = null)
+    {
+        if (!string.IsNullOrWhiteSpace(discoveryError)) return discoveryError;
+        if (!builtInEnabled) return McpCapabilityMessageCode.DisabledReason.NotAgentTool;
+        if (!catalogEnabled) return McpCapabilityMessageCode.DisabledReason.CatalogDisabled;
+        return entryEnabled ? null : McpCapabilityMessageCode.DisabledReason.EntryDisabled;
+    }
 
     internal override AgentCapabilityEntryInfo WithoutSensitiveDetails() =>
         (McpCapabilityEntry)base.WithoutSensitiveDetails() with

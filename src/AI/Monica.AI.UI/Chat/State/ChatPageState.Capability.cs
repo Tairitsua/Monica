@@ -15,13 +15,13 @@ public sealed partial class ChatPageState
     {
         var result = await capabilityFacade.GetReferenceCandidatesAsync(ct: _lifetime.Token);
         if (_disposed) return;
-        var error = result.WithoutData();
         var candidates = result.Data;
         if (result.IsFailure() || candidates is null)
         {
-            SetError(error.Message ?? localizer["Error:Generic"]);
+            CapabilityCandidates = [];
+            SetError(result.Message ?? localizer["Error:Generic"]);
             return;
         }
-        CapabilityCandidates = candidates.Where(candidate => candidate.IsEnabled).ToArray();
+        CapabilityCandidates = candidates;
     }
 }

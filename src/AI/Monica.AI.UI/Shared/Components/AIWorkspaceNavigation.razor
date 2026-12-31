@@ -37,8 +37,8 @@
             {
                 _chat = await PageAccess.IsAuthorizedAsync<ChatPage>(ct);
                 _providers = await PageAccess.IsAuthorizedAsync<ProviderManagePage>(ct);
-                _skills = await PageAccess.IsAuthorizedAsync<AgentCapabilityManagePage>(ct);
-                _mcp = await PageAccess.IsAuthorizedAsync<McpCapabilityManagePage>(ct);
+                _skills = await PageAccess.IsAuthorizedAsync<SkillManagePage>(ct);
+                _mcp = await PageAccess.IsAuthorizedAsync<McpManagePage>(ct);
                 _tools = await PageAccess.IsAuthorizedAsync<ToolCatalogPage>(ct);
             });
         }

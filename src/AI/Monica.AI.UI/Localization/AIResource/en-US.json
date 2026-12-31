@@ -231,18 +231,12 @@
       "Schema": "Raw schema"
     },
     "Administration": {
-      "SkillsGateTitle": "Skills for agents",
-      "McpGateTitle": "MCP tools for agents",
-      "CatalogEnabled": "Catalog enabled",
-      "SkillsScope": "This catalog controls skill access for agents. Individual entry choices remain independent.",
-      "McpScope": "This catalog controls MCP tools available to agents; it does not start or stop servers.",
       "AllEntries": "All entries",
       "Available": "Available",
       "SourceFilter": "Source",
       "AllSources": "All sources",
       "CodeDefined": "Code-defined",
       "NoMatches": "No entries match these filters.",
-      "CatalogEmpty": "No entries registered in this catalog.",
       "ClearFilters": "Clear filters",
       "Retry": "Retry",
       "SavedRefreshFailed": "Changes were saved, but the capability snapshot could not be refreshed. Retry the refresh.",
@@ -273,7 +267,6 @@
       "ParameterOptional": "Optional",
       "PathExists": "Path exists",
       "PathMissing": "Path missing",
-      "NoSources": "No external skill sources registered.",
       "ParameterDefault": "Default"
     }
   },

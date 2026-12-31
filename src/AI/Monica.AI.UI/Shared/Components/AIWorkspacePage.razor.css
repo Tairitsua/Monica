@@ -18,16 +18,12 @@
 .aiw-page ::deep .aiw-section-title { font-size: 15.5px; line-height: 1.35; font-weight: 650; margin: 0; }
 .aiw-page ::deep .aiw-sub-meta { color: var(--mo-color-text-muted); }
 .aiw-page ::deep code { font-family: var(--mo-font-family-mono, monospace); }
-.aiw-page ::deep .aiw-sub-code { overflow-wrap: anywhere; }
 .aiw-page ::deep :is(button, a):focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: 2px; }
 .aiw-page ::deep .aiw-table { width: 100%; border-collapse: collapse; text-align: start; overflow-wrap: anywhere; }
 .aiw-page ::deep .aiw-table th { font-size: 11.5px; font-weight: 600; color: var(--mo-color-text-muted); background: var(--mo-color-surface-muted); text-align: start; }
 .aiw-page ::deep .aiw-table td { font-size: 12.5px; vertical-align: top; border-bottom: 1px solid var(--mo-color-divider); }
 .aiw-page ::deep .aiw-table td.aiw-col-act { text-align: end; }
 .aiw-page ::deep .aiw-status-text { display:inline-flex; align-items: center; gap: 6px; color: color-mix(in srgb, var(--mo-vl-role) 75%, var(--mo-color-text)); font-size: 12px; }
-.aiw-page ::deep .aiw-switch-inline .mo-check:has([role=switch]) { margin: 0; padding: 0; }
-.aiw-page ::deep .aiw-switch-inline .mo-check span { font-size: 12px; }
-.aiw-page ::deep .aiw-lede-inline { color: var(--mo-color-text-muted); font-size: 12px; }
 @media (max-width: 720px) {
     .aiw-page { padding: 20px 16px 36px; gap: 18px; }
 }
@@ -102,8 +98,6 @@
 .aiw-page ::deep .aiw-row-link .mo-icon { flex: none; color: var(--mo-color-text-muted); }
 .aiw-page ::deep .aiw-row-link:hover { color: var(--mo-color-accent); }
 .aiw-page ::deep .aiw-row-link:hover .mo-icon { color: var(--mo-color-accent); }
-.aiw-page ::deep .aiw-row-tags { display: inline-flex; gap: 5px; }
-.aiw-page ::deep .aiw-sub-code { display: block; margin-top: 2px; color: var(--mo-color-text-muted); font-size: 11.5px; }
 .aiw-page ::deep .aiw-sub-meta { display: block; margin-top: 3px; color: var(--mo-color-text-muted); font-size: 11.5px; }
 .aiw-page ::deep .aiw-probe-ok { color: color-mix(in srgb, var(--mo-color-success) 76%, var(--mo-color-text)); }
 
@@ -149,7 +143,31 @@
     background: repeating-linear-gradient(135deg, var(--mo-vl-role) 0 1px, transparent 1px 4px);
     border: 1px solid color-mix(in srgb, var(--mo-vl-role) 45%, transparent);
 }
-.aiw-page ::deep .aiw-cap-lane,
-.aiw-page ::deep .aiw-bridge-node,
-.aiw-page ::deep .aiw-funnel-stage,
 .aiw-page ::deep .aiw-path-row { border-radius: 8px; }
+
+.aiw-page ::deep .capability .capability-filter-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom:14px; }
+.aiw-page ::deep .capability .aiw-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--mo-color-divider); border-radius: 6px; background: var(--mo-color-surface); font: inherit; font-size: 12px; padding: 4px 8px; cursor: pointer; }
+.aiw-page ::deep .capability .aiw-chip[aria-current=true] { color: color-mix(in srgb, var(--mo-vl-role) 55%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-vl-role) 34%, var(--mo-color-divider)); background: color-mix(in srgb, var(--mo-vl-role) 9%, var(--mo-color-surface)); }
+.aiw-page ::deep .capability .aiw-chip.is-zero:not([aria-current]) { color: var(--mo-color-text-muted); }
+.aiw-page ::deep .capability { overflow:clip; }
+.aiw-page ::deep .capability :is(.catalog-head, .catalog-gate, .row-top, .tools) { display:flex; align-items:center; gap:10px; }
+.aiw-page ::deep .capability .spacer { flex:1; }
+.aiw-page ::deep .capability :is(.catalog-head, .row-top) { flex-wrap:wrap; }
+.aiw-page ::deep .capability .catalog-head { padding:14px 22px; gap:10px 17px; font-size:13px; border-bottom:1px solid var(--mo-color-divider); }
+.aiw-page ::deep .capability :is(.native a, .row-top a:not(.mo-button), .aiw-inline-link) { color:var(--mo-color-accent); text-decoration:none; font-weight:500; }
+.aiw-page ::deep .capability :is(.native a:hover, .row-top a:hover, .aiw-inline-link:hover, .issue:hover) { text-decoration:underline; }
+.aiw-page ::deep .capability :is(.directory, .selected) { min-width:0; padding:18px; }
+.aiw-page ::deep .capability .tools input { flex:1; min-width:0; }
+.aiw-page ::deep .capability .tools { margin-bottom:12px; }
+.aiw-page ::deep .capability .selected { padding:20px 24px; background:color-mix(in srgb,var(--mo-color-accent) 2.5%,var(--mo-color-surface)); }
+.aiw-page ::deep .capability :where(.selected h2, .directory h3) { font-size:21px; font-weight:650; margin:4px 0 0; overflow-wrap:anywhere; }
+.aiw-page ::deep .capability :is(.selected p, .row-top) { font-size:13px; color:var(--mo-color-text-muted); line-height:1.65; overflow-wrap:anywhere; }
+.aiw-page ::deep .capability .selected p { margin:12px 0; }
+@container ai-workspace (max-width:850px) {
+    .aiw-page ::deep .capability :is(.catalog-head, .selected, .directory) { padding:13px; }
+    .aiw-page ::deep .capability .catalog-head .spacer { display:none; }
+    .aiw-page ::deep .capability .tools { gap:6px; }
+}
+@container ai-workspace (max-width:455px) {
+    .aiw-page ::deep .capability .row-top .spacer { display:none; }
+}

@@ -1,4 +1,4 @@
-namespace Monica.AI.Skills.AgentCapabilities.Models;
+namespace Monica.AI.Mcp.Models;
 
 /// <summary>
 /// Defines stable MCP capability message codes returned by backend services for UI localization.

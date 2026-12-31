@@ -52,19 +52,21 @@ public sealed class AgentCapabilityFacade(
     }
 
     /// <summary>
-    /// Gets reference-completion candidates from enabled and disabled capabilities.
+    /// Lists enabled references for the chat picker. Requires AI.Chat. AI.View grants skill
+    /// suggestions and Mcp.View grants MCP suggestions independently. No catalog access yields an empty list.
     /// </summary>
     public async Task<Result<IReadOnlyList<AgentCapabilityReferenceCandidate>>> GetReferenceCandidatesAsync(
-        string? query = null,
         CancellationToken ct = default)
     {
-        var decision = await authorizer.AuthorizeAsync(AIPermissions.View, ct: ct);
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
         if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<AgentCapabilityReferenceCandidate>>();
 
-        var viewMcp = await CanViewMcpAsync(ct);
-        return await ExecuteAsync<IReadOnlyList<AgentCapabilityReferenceCandidate>>(async () =>
-            (await capabilityService.GetReferenceCandidatesAsync(query, ct))
-                .Where(candidate => candidate.Kind != AgentCapabilityKind.Mcp || viewMcp).ToArray());
+        var skills = (await authorizer.AuthorizeAsync(AIPermissions.View, ct: ct)).IsAllowed;
+        var mcp = await CanViewMcpAsync(ct);
+        if (!skills && !mcp) return Result.Success<IReadOnlyList<AgentCapabilityReferenceCandidate>>([]);
+
+        AgentCapabilityKind? kind = skills && mcp ? null : skills ? AgentCapabilityKind.Skill : AgentCapabilityKind.Mcp;
+        return await ExecuteAsync(() => capabilityService.GetReferenceCandidatesAsync(kind, ct));
     }
 
     /// <summary>

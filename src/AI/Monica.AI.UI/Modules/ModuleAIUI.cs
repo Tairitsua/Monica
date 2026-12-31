@@ -73,13 +73,13 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
             RequiredPermissions = [AIPermissions.View],
             Navigation = [new(BuiltInNavigationCategoryIds.AI, MoIcons.Network, 2)]
         });
-        registry.AddPage<AgentCapabilityManagePage>(new()
+        registry.AddPage<SkillManagePage>(new()
         {
             Title = UIRegistryText.Localized<AIResource>("Pages:AISkills:Title"),
             RequiredPermissions = [AIPermissions.View],
             Navigation = [new(BuiltInNavigationCategoryIds.AI, MoIcons.Puzzle, 3)]
         });
-        registry.AddPage<McpCapabilityManagePage>(new()
+        registry.AddPage<McpManagePage>(new()
         {
             Title = UIRegistryText.Localized<AIResource>("Pages:AIMcp:Title"),
             RequiredPermissions = [McpPermissions.View],

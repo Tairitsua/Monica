@@ -22,11 +22,6 @@ public sealed record AgentCapabilityManagementInfo(
     /// <summary>Revision used when editing external clients. Independent from capability switches.</summary>
     public OptionsRevision? ProfileRevision { get; init; }
 
-    /// <summary>
-    /// All entries in display order.
-    /// </summary>
-    public IReadOnlyList<AgentCapabilityEntryInfo> Entries => [..Skills, ..McpEntries];
-
     internal AgentCapabilityManagementInfo Project(bool viewSkills, bool manageSkills, bool viewMcp, bool manageMcp) =>
         viewSkills && manageSkills && viewMcp && manageMcp ? this : this with
         {

@@ -62,18 +62,18 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired] public IReadOnlyList<AgentCapabilityEntryInfo> Entries { get; set; } = [];
-    [Parameter] public AgentCapabilityEntryInfo? Selected { get; set; }
-    [Parameter, EditorRequired] public Func<AgentCapabilityEntryInfo, bool> HasIssue { get; set; } = null!;
-    [Parameter] public EventCallback<AgentCapabilityEntryInfo> Pick { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<McpCapabilityEntry> Entries { get; set; } = [];
+    [Parameter] public McpCapabilityEntry? Selected { get; set; }
+    [Parameter, EditorRequired] public Func<McpCapabilityEntry, bool> HasIssue { get; set; } = null!;
+    [Parameter] public EventCallback<McpCapabilityEntry> Pick { get; set; }
     private McpCapabilityEntry[] _project = [], _external = [];
     private readonly Dictionary<string, ElementReference> _buttons = [];
     private int Height => Math.Max(3, Math.Max(_project.Length, _external.Length)) * 68;
 
     protected override void OnParametersSet()
     {
-        _project = Entries.OfType<McpCapabilityEntry>().Where(e => e.Origin != McpCatalogSourceKind.ExternalClient).ToArray();
-        _external = Entries.OfType<McpCapabilityEntry>().Where(e => e.Origin == McpCatalogSourceKind.ExternalClient).ToArray();
+        _project = Entries.Where(e => e.Origin != McpCatalogSourceKind.ExternalClient).ToArray();
+        _external = Entries.Where(e => e.Origin == McpCatalogSourceKind.ExternalClient).ToArray();
     }
 
     private async Task Move(string key, McpCapabilityEntry[] list, McpCapabilityEntry item)

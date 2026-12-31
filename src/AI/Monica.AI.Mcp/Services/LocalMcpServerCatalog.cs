@@ -86,7 +86,7 @@ internal sealed class LocalMcpServerCatalog
             .ToList();
     }
 
-    internal IReadOnlyList<McpCatalogEntryInfo> GetEntries(
+    internal List<McpCapabilityEntry> GetEntries(
         AgentCapabilityState state,
         McpHostExposureSnapshot? exposure)
     {

@@ -59,7 +59,7 @@ public sealed class McpHostTests
     }
 
     [Fact]
-    public async Task StartingAsync_WhenNoSkillMcpCandidates_ShouldNotReadTheCapabilityStore()
+    public async Task StartingAsync_WhenServingALocalServer_ShouldNotReadTheCapabilityStore()
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
@@ -99,8 +99,8 @@ public sealed class McpHostTests
         exposure.HttpEndpointsMapped.Should().BeFalse();
         exposure.GetRequiredSnapshot().HasExposedHttpServers.Should().BeFalse();
         var entry = (await host.Services.GetRequiredService<MonicaMcpCatalog>()
-            .GetCapabilityEntriesAsync(new AgentCapabilityState(), ct)).Should().ContainSingle().Which;
-        entry.Should().BeOfType<McpCapabilityEntry>().Which.HostExposureActive.Should().BeFalse();
+            .GetEntriesAsync(new AgentCapabilityState(), ct)).Should().ContainSingle().Which;
+        entry.HostExposureActive.Should().BeFalse();
         host.Services.GetServices<IConfigureOptions<HttpServerTransportOptions>>().Should().BeEmpty();
         await host.StopAsync(ct);
     }
@@ -206,6 +206,7 @@ public sealed class McpHostTests
         var endpoint = (await facade.GetManagementInfoAsync(ct)).Data!.McpEntries.OfType<McpCapabilityEntry>()
             .Should().ContainSingle().Which;
         endpoint.Name.Should().Be("project");
+        endpoint.Origin.Should().Be(McpCatalogSourceKind.Publication);
         endpoint.HostExposureActive.Should().BeTrue();
         var manifest = (await facade.GetToolManifestAsync("project", ct)).Data!;
         manifest.Entries.Single(row => row.Owner == EndpointRouteSkill.NAME).Disposition.Should()
@@ -225,6 +226,19 @@ public sealed class McpHostTests
         var tools = await client.ListToolsAsync(cancellationToken: ct);
         tools.Select(tool => tool.Name).Should().BeEquivalentTo(
             manifest.Entries.Where(e => e.Disposition == ToolDisposition.Published).Select(e => e.Name));
+        endpoint.Tools.Select(tool => tool.Name).Should().BeEquivalentTo(tools.Select(tool => tool.Name));
+        if (aiEndpoints)
+        {
+            var route = manifest.Entries.Single(row => row.Owner == EndpointRouteSkill.NAME);
+            var tool = endpoint.Tools.Single(item => item.Name == route.Name);
+            var parameter = tool.Parameters.Should().ContainSingle().Which;
+            parameter.Name.Should().Be("path");
+            parameter.IsRequired.Should().BeTrue();
+            using var schema = System.Text.Json.JsonDocument.Parse(tool.ParametersSchemaJson!);
+            schema.RootElement.GetProperty("properties").GetProperty(parameter.Name)
+                .GetProperty("type").GetString().Should().Be(parameter.Type);
+        }
+
         tools.Should().Contain(tool => tool.Name == "test_providers_count_providers");
         var count = await client.CallToolAsync("test_providers_count_providers", cancellationToken: ct);
         count.IsError.Should().NotBeTrue();

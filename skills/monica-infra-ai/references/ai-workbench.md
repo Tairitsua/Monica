@@ -13,9 +13,11 @@
 | `/ai/tools` | Assistant tools and [MCP publication manifests](tool-publication.md). |
 
 - Grant `AI.View` for provider and skill metadata. Provider details, changes, probes and skill management require `AI.Manage`. API keys remain write-only. [HTTP provider discovery](chat-and-providers.md#register-providers-and-models) needs separate registration.
-- The chat route, streaming operations, attachments and history require `AI.Chat`. Opening evidence from chat also checks the target component's access. Provider and skill records require `AI.View`, and MCP records require `Mcp.View`. The authenticated circuit principal partitions history. Unauthenticated callers share a workspace partition.
+- The chat route, streaming operations, attachments and history require `AI.Chat`. The reference picker calls `AgentCapabilityFacade.GetReferenceCandidatesAsync()` and searches enabled entries locally. It only loads catalogs the caller can view. With no catalog permissions chat still works and the picker is empty. Opening evidence from chat also checks the target component's access. Provider and skill records require `AI.View`, and MCP records require `Mcp.View`. The authenticated circuit principal partitions history. Unauthenticated callers share a workspace partition.
 - The tool directory requires `AI.View`. Grant `Mcp.View` for MCP entries and `Mcp.Manage` to compare or export manifests. With `AI.Chat`, invocation links open the current conversation.
 - The MCP page requires `Mcp.View`. Grant `Mcp.Manage` for connection profiles, probes and skill pack export. [HTTP invocation](mcp.md) has its own permission. The scoped facades recheck caller access for each operation.
+
+For a catalog detail link, append `?inspect=` and the URL-escaped `entry.Key` to the owning page. Use `WorkbenchRoutes.AICapabilities` for skills and `WorkbenchRoutes.AIMcp` for MCP. Each route checks its own permission and resolves selections within its catalog. Add `&tab=tools` to inspect the tool list.
 
 Use `/ai/chat?session={id}` to reopen a conversation within the caller's history partition.
 

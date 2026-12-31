@@ -116,7 +116,7 @@
 
     private string CapabilityStarter(AgentCapabilityKind kind, string tokenKind, string key, string fallback)
     {
-        var capability = State.CapabilityCandidates.FirstOrDefault(candidate => candidate.Kind == kind && candidate.IsEnabled);
+        var capability = State.CapabilityCandidates.FirstOrDefault(candidate => candidate.Kind == kind);
         return capability is null ? L[fallback].Value : L[key, "[$" + tokenKind + ":" + capability.Name + "]"].Value;
     }
 

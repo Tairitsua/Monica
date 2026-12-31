@@ -83,11 +83,13 @@ builder.AddMonica(monica =>
 | `AgentCapabilityFacade.RefreshAsync()` | With `AI.Manage`, invalidate capability source caches and rebuild management without changing enablement or its revision. |
 | `McpFacade.ReloadExternalProfilesAsync()` | With `Mcp.Manage`, reload external profiles without reading unrelated sources or writing enablement. |
 
+Read the typed entries in the returned snapshot directly. After checking the catalog result, use `snapshot.McpEntries.OfType<McpCapabilityEntry>()` from `Monica.AI.Mcp.Models`. `Origin` distinguishes local servers, host publications and external clients. Each tool provides `Parameters` for inspection and `ParametersSchemaJson` for the full input contract. Use `HostExposureActive` for the local transport and `IsEnabled` for assistant access. A published endpoint can serve other clients while assistant access is off.
+
 Hosts cache discovery until the managed connections change or an operator requests rediscovery. An unreadable store on first discovery fails MCP-enabled turns. Disabling the MCP catalog isolates chat, while combined management still needs a readable store.
 
 Read management separately after a successful command. If that read fails, retry the read. The committed write still stands.
 
 ## Troubleshooting
 
-- **Hosted server missing:** check type discovery, author enablement, required modules, `TransportKind`, saved MCP exposure/restart state, and `MapMonica()`.
+- **Hosted server missing:** check type discovery, author enablement, required modules, `TransportKind`, host publication selection, and `MapMonica()`.
 - **Remote tools missing:** check profile discovery errors and access gates in `/ai/mcp` (`McpFacade.GetManagementInfoAsync()`), then run `TestConnectivityAsync`. Use Refresh in the workbench (or explicit facade reload) to retry discovery after connection errors.

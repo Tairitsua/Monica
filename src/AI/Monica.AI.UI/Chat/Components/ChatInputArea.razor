@@ -182,7 +182,6 @@
     };
     private IReadOnlyList<AgentCapabilityReferenceCandidate> FilteredCapabilityCandidates =>
         CapabilityCandidates
-            .Where(IsCandidateAvailable)
             .Where(MatchesReferenceQuery)
             .Take(8)
             .ToList();
@@ -465,11 +464,6 @@
                || Contains(candidate.Description, _referenceQuery)
                || candidate.ToolNames.Any(tool => Contains(tool, _referenceQuery))
                || Contains(candidate.Kind.ToString(), _referenceQuery);
-    }
-
-    private bool IsCandidateAvailable(AgentCapabilityReferenceCandidate candidate)
-    {
-        return candidate.IsEnabled;
     }
 
     private static bool Contains(string? text, string query)

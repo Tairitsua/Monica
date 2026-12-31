@@ -46,7 +46,7 @@ public partial class ChatPage : IAsyncDisposable
     [SupplyParameterFromQuery(Name = "tab")] private string? TabInUrl { get; set; }
 
     private readonly OperationLifetime _inspectionLifetime = new();
-    private AgentCapabilityAdministrationState _capabilityState = null!;
+    private AgentCapabilityAdministrationState? _capabilityState;
     private ChatContainer? _chatBody;
     private bool _settingsPending;
     private AIConfigurationSnapshot? _providerSnapshot;
@@ -56,11 +56,10 @@ public partial class ChatPage : IAsyncDisposable
     private string? _lastInspectUrl;
     private bool _loadingEvidence;
     private bool _canManageProviders;
-    private Task<bool>? _capabilityLoad;
     private bool IsTrajectory => ViewInUrl == "trajectory";
     private bool IsModelEvidence => InspectInUrl?.StartsWith("model:", StringComparison.OrdinalIgnoreCase) == true;
     private int EvidenceTab => TabInUrl switch { "tools" => 1, "resources" when CapabilityEvidence?.Kind == AgentCapabilityKind.Skill => 2, _ => 0 };
-    private AgentCapabilityEntryInfo? CapabilityEvidence => _capabilityState.Management?.Entries.FirstOrDefault(entry =>
+    private AgentCapabilityEntryInfo? CapabilityEvidence => _capabilityState?.Entries.FirstOrDefault(entry =>
         string.Equals(entry.Key, InspectInUrl, StringComparison.OrdinalIgnoreCase));
 
     private ChatPageState PageState { get; set; } = null!;
@@ -78,7 +77,6 @@ public partial class ChatPage : IAsyncDisposable
     protected override async Task OnInitializedAsync()
     {
         var entry = Navigation.Uri;
-        _capabilityState = new(Capabilities, Mcp, L, Observations, AgentCapabilityKind.Skill);
         PageState = StateFactory.Create();
         PageState.StateChanged += OnStateChanged;
         await PageState.InitializeAsync();
@@ -164,14 +162,20 @@ public partial class ChatPage : IAsyncDisposable
         _inspectionError = null;
         try
         {
+            var previous = _capabilityState;
+            _capabilityState = null;
+            if (previous is not null) await previous.DisposeAsync();
+            if (_disposed || marker != InspectInUrl) return;
+
+            var skill = marker?.StartsWith("skill:", StringComparison.OrdinalIgnoreCase) == true;
             var accessToken = _inspectionLifetime.Token;
-            var access = modelEvidence ? PageAccess.IsAuthorizedAsync<ProviderManagePage>(accessToken)
-                : marker?.StartsWith("skill:", StringComparison.OrdinalIgnoreCase) == true
-                    ? PageAccess.IsAuthorizedAsync<AgentCapabilityManagePage>(accessToken)
-                    : PageAccess.IsAuthorizedAsync<McpCapabilityManagePage>(accessToken);
-            if (!await access)
+            var allowed = modelEvidence ? await PageAccess.IsAuthorizedAsync<ProviderManagePage>(accessToken)
+                : skill ? await PageAccess.IsAuthorizedAsync<SkillManagePage>(accessToken)
+                : await PageAccess.IsAuthorizedAsync<McpManagePage>(accessToken);
+            if (_disposed || marker != InspectInUrl) return;
+            if (!allowed)
             {
-                if (!_disposed && marker == InspectInUrl) _inspectionError = L["Workspace:RecordMissing"];
+                _inspectionError = L["Workspace:RecordMissing"];
                 return;
             }
             if (modelEvidence)
@@ -186,8 +190,8 @@ public partial class ChatPage : IAsyncDisposable
             }
             else
             {
-                if (_capabilityLoad is not { IsCompleted: false }) _capabilityLoad = _capabilityState.LoadAsync();
-                await _capabilityLoad;
+                _capabilityState = new(Capabilities, Mcp, L, Observations, skill ? AgentCapabilityKind.Skill : AgentCapabilityKind.Mcp);
+                await _capabilityState.LoadAsync();
             }
         }
         catch (OperationCanceledException) when (_disposed) { }
@@ -222,12 +226,11 @@ public partial class ChatPage : IAsyncDisposable
     private void Replace(params (string Key, object? Value)[] values) => Navigation.NavigateTo(Route(values), replace: true);
     private string Route((string Key, object? Value)[] values) => Navigation.GetUriWithQueryParameters(values.ToDictionary(item => item.Key, item => item.Value));
 
-    private Task SetChatEntryAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunCapabilityCommandAsync(() => _capabilityState.SetEntryEnabledAsync(entry, enabled));
-    private async Task RunCapabilityCommandAsync(Func<Task<CapabilityMutationOutcome>> change)
+    private async Task SetChatEntryAsync(AgentCapabilityEntryInfo entry, bool enabled)
     {
-        if (_disposed || _capabilityState.IsBusy) return;
-        var outcome = await change();
-        if (_disposed) return;
+        if (_disposed || _capabilityState is not { IsBusy: false } state) return;
+        var outcome = await state.SetEntryEnabledAsync(entry, enabled);
+        if (_disposed || state.IsRetired) return;
         if (!outcome.Persisted)
         {
             Notices.Publish(outcome.Error ?? L["Error:Generic"].Value, MoNoticeKind.Error);
@@ -237,26 +240,23 @@ public partial class ChatPage : IAsyncDisposable
         Notices.Publish(outcome.Warning ?? L["Common:Success"].Value,
             outcome.Warning is null ? MoNoticeKind.Success : MoNoticeKind.Warning);
         if (outcome.Status != CapabilityMutationStatus.PersistedButRefreshFailed)
-            await UpdateCapabilityCandidatesAsync();
+            await PageState.RefreshCapabilityCandidatesAsync();
     }
 
     private async Task ReloadCapabilityEvidenceAsync()
     {
-        if (!_disposed && !_capabilityState.IsBusy && await _capabilityState.ReloadAsync())
-            await UpdateCapabilityCandidatesAsync();
+        if (!_disposed && _capabilityState is { IsBusy: false } state && await state.ReloadAsync())
+            await PageState.RefreshCapabilityCandidatesAsync();
     }
 
-    private async Task UpdateCapabilityCandidatesAsync()
+    private async Task ProbeChatMcpAsync(McpCapabilityEntry entry)
     {
-        if (_disposed) return;
-        await PageState.RefreshCapabilityCandidatesAsync();
+        if (_capabilityState is not { } state) return;
+        await state.TestMcpAsync(entry);
+        if (!_disposed && !state.IsRetired && entry.Key.Equals(InspectInUrl, StringComparison.OrdinalIgnoreCase)
+            && state.Probe(entry.Key) is not null) SetEvidenceTab(2);
     }
 
-    private async Task ProbeChatMcpAsync(AgentCapabilityEntryInfo entry)
-    {
-        await _capabilityState.TestMcpAsync(entry);
-        if (!_disposed && _capabilityState.Probe(entry.Key) is not null) SetEvidenceTab(2);
-    }
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
@@ -269,7 +269,7 @@ public partial class ChatPage : IAsyncDisposable
         }
         finally
         {
-            try { await Task.WhenAll(PageState.DisposeAsync().AsTask(), _capabilityState.DisposeAsync().AsTask(), _inspectionLifetime.RetireAsync().AsTask()); }
+            try { await Task.WhenAll(PageState.DisposeAsync().AsTask(), _capabilityState?.DisposeAsync().AsTask() ?? Task.CompletedTask, _inspectionLifetime.RetireAsync().AsTask()); }
             finally { await _renderTask; }
         }
     }

@@ -26,6 +26,25 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("monica-capability-ui-").FullName;
 
+    [Theory]
+    [InlineData(AgentCapabilityKind.Skill)]
+    [InlineData(AgentCapabilityKind.Mcp)]
+    public async Task LoadAsync_ShouldScopeSelectionAndCommandsToTheActiveCatalog(AgentCapabilityKind kind)
+    {
+        await using var scenario = await CreateScenarioAsync(kind);
+        var state = scenario.State;
+        (await state.LoadAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        var skillCatalog = kind == AgentCapabilityKind.Skill;
+        state.Entries.Should().BeSameAs(skillCatalog ? scenario.Initial.Skills : scenario.Initial.McpEntries);
+        if (!skillCatalog) state.Management!.Skills.Should().BeEmpty();
+
+        var foreign = skillCatalog ? scenario.Initial.McpEntries[0] : scenario.Initial.Skills[0];
+        (await state.SetEntryEnabledAsync(foreign, false)).Persisted.Should().BeFalse();
+        await scenario.Service.DidNotReceive().SetEntryEnabledAsync(Arg.Any<AgentCapabilityKind>(), Arg.Any<string>(),
+            Arg.Any<bool>(), Arg.Any<OptionsRevision?>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task LoadAndReloadAsync_WhenSnapshotIsWarm_ShouldOnlyInvalidateOnExplicitReload()
     {
@@ -41,7 +60,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         var refreshed = scenario.Initial with { AreMcpToolsEnabled = false };
         scenario.Service.RefreshAsync(Arg.Any<CancellationToken>()).Returns(refreshed);
         (await state.ReloadAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
-        state.Management.Should().BeSameAs(refreshed);
+        state.Management.Should().BeEquivalentTo(refreshed with { AreSkillsEnabled = false, Skills = [] });
         state.IsStale.Should().BeFalse();
         scenario.Probes.Mcp.Should().BeEmpty();
         await scenario.Service.Received(1).RefreshAsync(Arg.Any<CancellationToken>());
@@ -54,6 +73,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         await using var scenario = await CreateScenarioAsync();
         var state = scenario.State;
         (await state.LoadAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
+        var loaded = state.Management;
         var capturedAt = state.CapturedAt;
         scenario.RecordProbe(scenario.Initial.McpEntries[0]);
         scenario.Service.RefreshAsync(Arg.Any<CancellationToken>()).Returns(_ =>
@@ -61,7 +81,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
 
         (await state.ReloadAsync(TestContext.Current.CancellationToken)).Should().BeFalse();
 
-        state.Management.Should().BeSameAs(scenario.Initial);
+        state.Management.Should().BeSameAs(loaded);
         state.CapturedAt.Should().Be(capturedAt);
         state.IsStale.Should().BeTrue();
         state.Error.Should().NotBeNullOrWhiteSpace().And.NotContain("header-secret");
@@ -78,8 +98,9 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         await using var scenario = await CreateScenarioAsync();
         var state = scenario.State;
         (await state.LoadAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
+        var loaded = state.Management;
         var capturedAt = state.CapturedAt;
-        var entry = scenario.Initial.McpEntries[0];
+        var entry = (McpCapabilityEntry)scenario.Initial.McpEntries[0];
         var affected = entry;
         scenario.RecordProbe(affected);
         scenario.Service.GetManagementInfoAsync(Arg.Any<CancellationToken>()).Returns(_ =>
@@ -87,10 +108,10 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
 
         var outcome = command switch
         {
-            "catalog" => await state.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false),
+            "catalog" => await state.SetCatalogEnabledAsync(false),
             "entry" => await state.SetEntryEnabledAsync(entry, false),
             "save" => await state.SaveExternalProfileAsync(state.CaptureExternalProfile(entry),
-                ((McpCapabilityEntry)entry).ExternalProfile! with { Description = "Updated" }, TestContext.Current.CancellationToken),
+                entry.ExternalProfile! with { Description = "Updated" }, TestContext.Current.CancellationToken),
             "delete" => await state.DeleteExternalProfileAsync(entry),
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
@@ -99,7 +120,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         outcome.Persisted.Should().BeTrue();
         outcome.Error.Should().BeNull();
         outcome.Warning.Should().Be("Capabilities:Administration:SavedRefreshFailed");
-        state.Management.Should().BeSameAs(scenario.Initial);
+        state.Management.Should().BeSameAs(loaded);
         state.CapturedAt.Should().Be(capturedAt);
         state.IsStale.Should().BeTrue();
         state.IsBusy.Should().BeFalse();
@@ -129,7 +150,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         var recovered = scenario.Initial with { Revision = scenario.Initial.Revision + 1 };
         scenario.Service.RefreshAsync(Arg.Any<CancellationToken>()).Returns(recovered);
         (await state.ReloadAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
-        state.Management.Should().BeSameAs(recovered);
+        state.Management.Should().BeEquivalentTo(recovered with { AreSkillsEnabled = false, Skills = [] });
         state.IsStale.Should().BeFalse();
         state.Error.Should().BeNull();
     }
@@ -140,8 +161,9 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         await using var scenario = await CreateScenarioAsync();
         var state = scenario.State;
         (await state.LoadAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
-        var entry = scenario.Initial.McpEntries[0];
-        var draft = ((McpCapabilityEntry)entry).ExternalProfile! with { Description = "Updated" };
+        var loaded = state.Management;
+        var entry = (McpCapabilityEntry)scenario.Initial.McpEntries[0];
+        var draft = entry.ExternalProfile! with { Description = "Updated" };
         scenario.RecordProbe(entry);
         scenario.Store.UpdateAsync(scenario.Initial.ProfileRevision!, Arg.Any<Action<IOptionsEdit<OptionsMcpClients>>>(),
                 Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -153,7 +175,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         outcome.Status.Should().Be(CapabilityMutationStatus.WriteFailed);
         outcome.Error.Should().NotBeNullOrWhiteSpace().And.NotContain("header-secret");
         outcome.Warning.Should().BeNull();
-        state.Management.Should().BeSameAs(scenario.Initial);
+        state.Management.Should().BeSameAs(loaded);
         state.IsStale.Should().BeFalse();
         state.Probe(entry.Key).Should().NotBeNull();
         draft.Description.Should().Be("Updated");
@@ -166,12 +188,12 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         await using var scenario = await CreateScenarioAsync();
         var state = scenario.State;
         (await state.LoadAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
-        var entry = scenario.Initial.McpEntries[0];
+        var entry = (McpCapabilityEntry)scenario.Initial.McpEntries[0];
         var sibling = scenario.Initial.McpEntries[1];
         scenario.RecordProbe(entry);
         scenario.RecordProbe(sibling);
         var capturedAt = state.CapturedAt;
-        var draft = ((McpCapabilityEntry)entry).ExternalProfile! with { Description = "Updated" };
+        var draft = entry.ExternalProfile! with { Description = "Updated" };
         var updated = scenario.Initial with { McpEntries = [External(draft), sibling] };
         scenario.Service.GetManagementInfoAsync(Arg.Any<CancellationToken>()).Returns(updated);
 
@@ -180,7 +202,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         outcome.Status.Should().Be(CapabilityMutationStatus.Saved);
         outcome.Error.Should().BeNull();
         outcome.Warning.Should().BeNull();
-        state.Management.Should().BeSameAs(updated);
+        state.Management.Should().BeEquivalentTo(updated with { AreSkillsEnabled = false, Skills = [] });
         state.CapturedAt.Should().BeOnOrAfter(capturedAt!.Value);
         state.IsStale.Should().BeFalse();
         state.Error.Should().BeNull();
@@ -194,7 +216,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         await using var scenario = await CreateScenarioAsync();
         var state = scenario.State;
         (await state.LoadAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
-        var entry = scenario.Initial.McpEntries[0];
+        var entry = (McpCapabilityEntry)scenario.Initial.McpEntries[0];
         scenario.RecordProbe(entry);
         using var cancellation = new CancellationTokenSource();
         scenario.Store.UpdateAsync(scenario.Initial.ProfileRevision!, Arg.Any<Action<IOptionsEdit<OptionsMcpClients>>>(),
@@ -206,7 +228,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
                 return new OptionsWriteResult(OptionsWriteStatus.Applied);
             });
 
-        var outcome = await state.SaveExternalProfileAsync(((McpCapabilityEntry)entry).ExternalProfile! with { Description = "Updated" }, cancellation.Token);
+        var outcome = await state.SaveExternalProfileAsync(state.CaptureExternalProfile(entry), entry.ExternalProfile! with { Description = "Updated" }, cancellation.Token);
 
         outcome.Status.Should().Be(CapabilityMutationStatus.PersistedButRefreshFailed);
         outcome.Persisted.Should().BeTrue();
@@ -223,7 +245,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         scenario.Service.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false, Arg.Any<OptionsRevision?>(), Arg.Any<CancellationToken>())
             .Returns(new OptionsWriteResult(OptionsWriteStatus.Applied) { Warnings = ["Internal: header-secret"] });
 
-        var outcome = await state.SetCatalogEnabledAsync(AgentCapabilityKind.Mcp, false);
+        var outcome = await state.SetCatalogEnabledAsync(false);
 
         outcome.Status.Should().Be(CapabilityMutationStatus.PersistedWithWarning);
         outcome.Warning.Should().Be("Capabilities:Administration:SavedNeedsReview");
@@ -235,7 +257,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         await using var scenario = await CreateScenarioAsync();
         var state = scenario.State;
         (await state.LoadAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
-        var entry = scenario.Initial.McpEntries[0];
+        var entry = (McpCapabilityEntry)scenario.Initial.McpEntries[0];
         scenario.RecordProbe(entry);
         scenario.Service.RemoveEntryOverrideAsync(AgentCapabilityKind.Mcp, entry.Name, Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<OptionsWriteResult>(new IOException("Override store unavailable.")));
@@ -247,12 +269,12 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         outcome.Status.Should().Be(CapabilityMutationStatus.PersistedWithWarning);
         outcome.Warning.Should().Be("Capabilities:Administration:DeletedNeedsReview");
         outcome.Error.Should().BeNull();
-        state.Management.Should().BeSameAs(after);
+        state.Management.Should().BeEquivalentTo(after with { AreSkillsEnabled = false, Skills = [] });
         state.IsStale.Should().BeFalse();
         state.Probe(entry.Key).Should().BeNull();
     }
 
-    private async Task<Scenario> CreateScenarioAsync()
+    private async Task<Scenario> CreateScenarioAsync(AgentCapabilityKind kind = AgentCapabilityKind.Mcp)
     {
         var ct = TestContext.Current.CancellationToken;
         var profile = new ExternalMcpClientProfile
@@ -262,9 +284,9 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         };
         var skill = new AgentCapabilityEntryInfo(AgentCapabilityKind.Skill, "skill", "Skill", "Skill example",
             null, null, [], true, true, true, null, [], []);
-        var skillMcp = new AgentCapabilityEntryInfo(AgentCapabilityKind.Mcp, "skill-server", "Skill server", "Skill-backed test server",
-            null, null, [], true, true, true, null, [], []);
-        var initial = new AgentCapabilityManagementInfo(true, true, 4, [skill], [External(profile), skillMcp], [])
+        var publication = new McpCapabilityEntry("project", "Host publication", McpCatalogSourceKind.Publication,
+            false, true, true, McpCapabilityMessageCode.DisabledReason.NotAgentTool, []);
+        var initial = new AgentCapabilityManagementInfo(true, true, 4, [skill], [External(profile), publication], [])
         {
             ProfileRevision = new("Monica.AI.McpClients", 1),
             CapabilityRevision = new("Monica.AI.Capabilities", 1)
@@ -292,13 +314,13 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         var application = await new StateApplicationFactory(_root, store).CreateAsync(seams => seams.With(service), ct);
         var scope = application.CreateScope(ct);
         var probes = new AIWorkspaceProbeJournal();
-        var state = new AgentCapabilityAdministrationState(scope.Resolve<AgentCapabilityFacade>(), scope.Resolve<McpFacade>(), localizer, probes, AgentCapabilityKind.Skill);
+        var state = new AgentCapabilityAdministrationState(scope.Resolve<AgentCapabilityFacade>(), scope.Resolve<McpFacade>(), localizer, probes, kind);
         return new Scenario(application, scope, state, service, store, edit, initial, probes);
     }
 
     private static McpCapabilityEntry External(ExternalMcpClientProfile profile) =>
-        new(new McpCatalogEntryInfo(profile.Name, profile.Description, McpCatalogSourceKind.ExternalClient,
-            null, null, null, profile, true, null, true, true, true, null, []), []);
+        new(profile.Name, profile.Description, McpCatalogSourceKind.ExternalClient,
+            true, true, true, null, [], externalProfile: profile);
 
     private sealed record Scenario(MonicaTestApplication Application, MonicaTestScope Scope,
         AgentCapabilityAdministrationState State, IAgentCapabilityService Service, IOptionsEditor<OptionsMcpClients> Store,

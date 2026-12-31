@@ -63,12 +63,20 @@ public sealed class McpCapabilityPersistenceTests
         var inspect = ai ? ResultStatus.Ok : ResultStatus.Unauthorized;
         var management = await scope.Resolve<AgentCapabilityFacade>().GetManagementInfoAsync(ct);
         management.Status.Should().Be(inspect);
+        (await scope.Resolve<AgentCapabilityFacade>().GetReferenceCandidatesAsync(ct)).Status.Should().Be(ResultStatus.Unauthorized);
         if (ai) management.Data!.McpEntries.Any(entry => entry.Name == "private").Should().Be(mcp);
         JsonSerializer.Serialize(management.Data).Should().NotContain(secret);
         var profile = scope.Resolve<McpFacade>();
         var catalog = await profile.GetManagementInfoAsync(ct);
         catalog.Status.Should().Be(mcp ? ResultStatus.Ok : ResultStatus.Unauthorized);
-        if (mcp) catalog.Data!.McpEntries.OfType<McpCapabilityEntry>().Single(entry => entry.Name == "private").ExternalProfile.Should().BeNull();
+        if (mcp)
+        {
+            var client = catalog.Data!.McpEntries.OfType<McpCapabilityEntry>().Single(entry => entry.Name == "private");
+            client.Origin.Should().Be(McpCatalogSourceKind.ExternalClient);
+            client.ExternalProfile.Should().BeNull();
+            client.DisplayUrl.Should().BeNull();
+            client.EndpointPath.Should().BeNull();
+        }
         (await profile.SaveExternalProfileAsync(Valid("new"), ct: ct)).Status.Should().Be(ResultStatus.Unauthorized);
         (await scope.Resolve<AIConfigurationFacade>().GetAsync(ct)).Status.Should().Be(inspect);
         (await scope.Resolve<ChatFacade>().CreateSessionAsync(ct: ct)).Status.Should().Be(ResultStatus.Unauthorized);
@@ -79,6 +87,35 @@ public sealed class McpCapabilityPersistenceTests
         var endpoint = application.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Single(route => route.RoutePattern.RawText == "/ai/providers");
         endpoint.Metadata.GetMetadata<OperationalAccessContract>().Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ChatReferences_ShouldOnlyIncludeEnabledEntriesFromVisibleCatalogs(bool skills, bool mcp)
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        var factory = new McpTestApplicationFactory(files,
+            [new TestMcpServer("assistant", localTools: true), new TestMcpServer("host-only")],
+            skills: true, aiEndpoints: false, management: auth =>
+            {
+                auth.For(AIPermissions.Chat).AllowAnonymous();
+                if (skills) auth.For(AIPermissions.View).AllowAnonymous();
+                if (mcp) auth.For(McpPermissions.View).AllowAnonymous();
+            });
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        await using var scope = application.CreateScope(ct);
+
+        var candidates = await scope.Resolve<AgentCapabilityFacade>().GetReferenceCandidatesAsync(ct);
+
+        candidates.Status.Should().Be(ResultStatus.Ok);
+        var expected = new List<(AgentCapabilityKind Kind, string Name)>();
+        if (skills) expected.Add((AgentCapabilityKind.Skill, ProviderCountSkill.NAME));
+        if (mcp) expected.Add((AgentCapabilityKind.Mcp, "assistant"));
+        candidates.Data!.Select(entry => (entry.Kind, entry.Name)).Should().Equal(expected);
     }
 
     [Fact]

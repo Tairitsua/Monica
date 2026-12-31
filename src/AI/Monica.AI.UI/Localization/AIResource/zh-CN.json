@@ -231,18 +231,12 @@
       "Schema": "原始 Schema"
     },
     "Administration": {
-      "SkillsGateTitle": "智能体技能",
-      "McpGateTitle": "智能体 MCP 工具",
-      "CatalogEnabled": "启用目录",
-      "SkillsScope": "此目录控制智能体的技能访问。各条目的启用选择独立保留。",
-      "McpScope": "此目录控制智能体可用的 MCP 工具，不负责启动或停止服务。",
       "AllEntries": "全部条目",
       "Available": "可用",
       "SourceFilter": "来源",
       "AllSources": "全部来源",
       "CodeDefined": "代码定义",
       "NoMatches": "没有匹配的条目。",
-      "CatalogEmpty": "此目录尚未注册任何条目。",
       "ClearFilters": "清除筛选",
       "Retry": "重试",
       "SavedRefreshFailed": "更改已保存，但无法刷新能力快照。请重试刷新。",
@@ -273,7 +267,6 @@
       "ParameterOptional": "可选",
       "PathExists": "路径存在",
       "PathMissing": "路径不存在",
-      "NoSources": "未注册外部技能来源。",
       "ParameterDefault": "默认"
     }
   },
