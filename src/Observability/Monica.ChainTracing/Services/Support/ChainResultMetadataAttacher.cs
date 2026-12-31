@@ -72,18 +72,16 @@ public sealed class ChainResultMetadataAttacher(
         if (ReferenceEquals(existingChain, root)) return;
 
         metadata.TryGetValue(ResultMetadataKeys.Diagnostics, out var existingDiagnostics);
-        metadata.TryGetValue("exception", out var existingException);
         // Result projections copy the dictionary but retain its values. A trace ID alone can span many calls.
         var invocation = nodes.LastOrDefault(node => ReferenceEquals(node.RemoteEnvelope, response) ||
             node.RemoteEnvelope?.Metadata is IDictionary<string, object?> source &&
             (Shares(source, ChainTraceContext.CHAIN_KEY, existingChain) ||
-             Shares(source, ResultMetadataKeys.Diagnostics, existingDiagnostics) ||
-             Shares(source, "exception", existingException)));
+             Shares(source, ResultMetadataKeys.Diagnostics, existingDiagnostics)));
         var ownsLocalException = existingDiagnostics is ExceptionDiagnosticDocument localDocument
             && nodes.Any(node => node.Exception is { } exception && ContainsCapturedException(localDocument, exception));
         var forwarded = invocation is not null || existingChain is not null
             || existingDiagnostics is JsonElement
-            || (existingDiagnostics is ExceptionDiagnosticDocument || metadata.ContainsKey("exception"))
+            || existingDiagnostics is ExceptionDiagnosticDocument
                 && metadata.ContainsKey(ResultMetadataKeys.RemoteService) && !ownsLocalException;
         if (!forwarded) return;
 

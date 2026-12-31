@@ -6,7 +6,7 @@
 
 @if (ShellRouteContext?.PageType == typeof(K8SPage) && IsRuntimeConfigurationRoute(Navigation))
 {
-    <K8SRuntimeConfigPage NamespaceHint="@NamespaceHint" KindHint="@KindHint" SearchHint="@SearchHint" PreviewPath="@PreviewPath" />
+    <K8SRuntimeConfigPage NamespaceHint="@NamespaceHint" PreviewPath="@PreviewPath" />
 }
 else
 {
@@ -18,10 +18,6 @@ else
 @code {
     /// <summary>The nonsecret namespace preference, revalidated against discovery.</summary>
     [SupplyParameterFromQuery(Name = "ns")] public string? NamespaceHint { get; set; }
-    /// <summary>The nonsecret resource-kind preference.</summary>
-    [SupplyParameterFromQuery(Name = "kind")] public string? KindHint { get; set; }
-    /// <summary>The local inventory search preference.</summary>
-    [SupplyParameterFromQuery(Name = "q")] public string? SearchHint { get; set; }
     /// <summary>The shell's exact authorized route. All Kubernetes aliases share the same access gates.</summary>
     [SupplyParameterFromQuery(Name = "path")] public string? PreviewPath { get; set; }
     [CascadingParameter] public RouteData? ShellRouteContext { get; set; }

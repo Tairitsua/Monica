@@ -7,7 +7,7 @@
 @using Monica.JobScheduler.UI.State
 
 <PageTitle>@PageTitleText</PageTitle>
-<SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:JobDetail:Title"]" Description="@L["Workspace:Pages:JobDetail:Description"]" ActivePanelIndex="1">
+<SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:JobDetail:Title"]">
     <div class="job-detail-page">
         <nav class="job-detail-page__breadcrumb" aria-label="@L["JobDetail:BreadcrumbAriaLabel"]">
             <a href="@ReturnUrl" class="mo-button" data-variant="text"><MoIcon Icon="@MoIcons.ArrowLeft" />@L[Return is null ? "JobDetail:Actions:BackToCatalog" : "Workspace:BackToSource"]</a>
@@ -45,8 +45,8 @@
                         {
                             <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L["JobDetail:RefreshFailed", state.Error]</div>
                         }
-                        <section class="job-detail-page__signature"><JobDefinitionDetailHeader Summary="@summary" RecentActivity="@state.RecentActivity" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" IsRefreshing="@(state.IsLoading || _commandAdmission is not null)" IsMutating="@(state.IsMutating || _commandAdmission is not null)"
-                                                   OnRefresh="RefreshAsync" OnInspectSchedule="OpenScheduleInspectorAsync" OnEditPolicy="OpenPolicyAsync"
+                        <section class="job-detail-page__signature"><JobDefinitionDetailHeader Summary="@summary" RecentActivity="@state.RecentActivity" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" IsMutating="@(state.IsMutating || _commandAdmission is not null)"
+                                                   OnInspectSchedule="OpenScheduleInspectorAsync" OnEditPolicy="OpenPolicyAsync"
                                                    OnToggleDisabled="ToggleDisabledAsync" OnRunNow="RunRecurringNowAsync" OnTrigger="OpenTriggerAsync" />
                         <div class="job-detail-page__viewbar">
                             <div role="group" aria-label="@L["JobDetail:PageTitle"]" class="job-detail-page__views">

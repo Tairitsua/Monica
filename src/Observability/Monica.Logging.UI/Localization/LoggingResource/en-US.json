@@ -17,31 +17,6 @@
     "Context": {},
     "FileDialog": {},
     "Components": {
-      "Toolbar": {
-        "Start": "Start",
-        "Pause": "Pause",
-        "Refresh": "Refresh",
-        "Export": "Export temporary log",
-        "LineLimit": "Visible lines",
-        "AutoScroll": "Auto-scroll"
-      },
-      "Filter": {
-        "Placeholder": "Filter log evidence",
-        "OnlyMatches": "Capture matches only",
-        "Apply": "Apply filter",
-        "Clear": "Clear"
-      },
-      "Files": {
-        "Title": "Log artifacts",
-        "Refresh": "Refresh",
-        "Directory": "Current log directory: {0}",
-        "NotConfigured": "Not configured",
-        "RelativePath": "Relative path",
-        "Size": "Size",
-        "LastModified": "Last modified",
-        "Download": "Download",
-        "Empty": "No log artifacts are available in this directory."
-      },
       "Viewer": {
         "LoadingMore": "Loading earlier log evidence...",
         "ContextMenu": {

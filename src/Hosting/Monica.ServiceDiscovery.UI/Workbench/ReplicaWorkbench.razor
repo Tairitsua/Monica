@@ -299,7 +299,7 @@ else
                         @Probe(row)
                     </article>
                 }
-                <footer class="sv-scope-foot"><MoIcon Icon="@MoIcons.Info" Size="14px" />@R("HistorySeparate", Service?.State.EvictedInstances.Count ?? 0)</footer>
+                <footer class="sv-scope-foot"><MoIcon Icon="@MoIcons.Info" Size="14px" />@R("HistorySeparate", Service?.EvictedInstances.Count ?? 0)</footer>
             </ChildContent>
         </DiscoverySurface>
     }

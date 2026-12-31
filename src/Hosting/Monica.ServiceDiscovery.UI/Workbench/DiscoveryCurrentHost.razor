@@ -104,7 +104,7 @@
                 @Fact("hostFields:project", Host.ProjectName, mono: false)
                 @Fact("hostFields:releaseVer", Host.ReleaseVersion)
                 <div class="mo-vl-fact-row"><dt>@T("hostFields:domains")</dt><dd>
-                    @foreach (var domain in Host.GetDomainNames()) { <a class="mo-vl-capsule mo-vl-capsule--outline sv-host-domain" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", domain))">@domain</a> }
+                    @foreach (var domain in Host.DomainNames) { <a class="mo-vl-capsule mo-vl-capsule--outline sv-host-domain" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDomains, ("domain", domain))">@domain</a> }
                 </dd></div>
                 <div class="mo-vl-fact-row"><dt>@T("hostFields:roles")</dt><dd>
                     @foreach (var role in Host.RoleIds)

@@ -17,31 +17,6 @@
     "Context": {},
     "FileDialog": {},
     "Components": {
-      "Toolbar": {
-        "Start": "开始",
-        "Pause": "暂停",
-        "Refresh": "刷新",
-        "Export": "导出临时日志",
-        "LineLimit": "显示行数",
-        "AutoScroll": "自动滚动"
-      },
-      "Filter": {
-        "Placeholder": "筛选日志证据",
-        "OnlyMatches": "仅捕获匹配项",
-        "Apply": "应用筛选",
-        "Clear": "清除"
-      },
-      "Files": {
-        "Title": "日志制品",
-        "Refresh": "刷新",
-        "Directory": "当前日志目录：{0}",
-        "NotConfigured": "未配置",
-        "RelativePath": "相对路径",
-        "Size": "大小",
-        "LastModified": "最后修改时间",
-        "Download": "下载",
-        "Empty": "当前目录没有可用的日志制品。"
-      },
       "Viewer": {
         "LoadingMore": "正在加载更早的日志证据...",
         "ContextMenu": {

@@ -35,7 +35,7 @@
                     <span class="sv-hz-svc-sub">
                         <small class="mono">@row.Id</small>
                         @if (row.Skew) { <span class="sv-hz-pill role-warning">@T("hzSkewBadge", row.Versions.Count)</span> }
-                        @if (row.State.EvictedInstances.Count > 0) { <span class="sv-hz-pill role-warning">@T("hzDisappearedTag", row.State.EvictedInstances.Count)</span> }
+                        @if (row.EvictedInstances.Count > 0) { <span class="sv-hz-pill role-warning">@T("hzDisappearedTag", row.EvictedInstances.Count)</span> }
                     </span>
                 </a>
                 <div class="sv-hz-track">
@@ -62,9 +62,9 @@
                                     @onmouseenter="() => Read(row, instance)" @onfocus="() => Read(row, instance)" @onkeydown="ClearOnEscape"
                                     @onclick="() => Workbench.OpenService(row.Id, instance.State.InstanceId)"><span class="sv-hz-dot" aria-hidden="true"></span></button>
                         }
-                        @if (row.State.EvictedInstances.Count > 0)
+                        @if (row.EvictedInstances.Count > 0)
                         {
-                            <span class="sv-hz-evicted-pin" title="@T("hzDisappearedTag", row.State.EvictedInstances.Count)" aria-hidden="true"></span>
+                            <span class="sv-hz-evicted-pin" title="@T("hzDisappearedTag", row.EvictedInstances.Count)" aria-hidden="true"></span>
                         }
                     }
                 </div>

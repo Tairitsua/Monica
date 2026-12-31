@@ -29,7 +29,7 @@ Use source fingerprints and image differences to focus review. Record the route,
 
 ## Extract, migrate, and delete
 
-Check sibling callers and the shared component's defaults. When the semantics match, extend the owner with a narrow parameter, migrate equivalent callers together and remove replaced markup, CSS and helpers. Use plain text for ordinary prose. Avoid styling through private descendants just to undo a shared component's appearance.
+Check sibling callers and the shared component's defaults. When the semantics match, extend the owner with a narrow parameter, migrate equivalent callers together and remove replaced markup, CSS and helpers. Check routes, dynamic component references and production callers before deleting an old view. Retire its unused parameters, state, assets and paired resource keys together. Move behavior checks to the surviving owner when a test is the last caller. Use plain text for ordinary prose. Avoid styling through private descendants just to undo a shared component's appearance.
 
 For example, `MoValueMark` emphasizes a value, `MoRichFinding` places numbered slots in a localized sentence, and the page chooses the facts. A badge, filter and command can share a color while requiring different behavior.
 

@@ -5,7 +5,6 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.ServiceDiscovery.UI.Localization;
 using Monica.ServiceDiscovery.UI.Pages;
 using Monica.ServiceDiscovery.UI.State;
-using Monica.ServiceDiscovery.UI.Support;
 using Monica.UI.Icons;
 using Monica.UI.Routing;
 
@@ -72,7 +71,6 @@ public class ModuleServiceDiscoveryUI : MonicaModule<ModuleServiceDiscoveryUIOpt
 
     public override void ConfigureServices(ModuleContext<ModuleServiceDiscoveryUIOption> context)
     {
-        context.Services.AddScoped<ServiceInstanceEvictionTracker>();
         context.Services.AddScoped<ServiceDiscoveryPageState>();
     }
 }
@@ -94,7 +92,7 @@ public class ModuleServiceDiscoveryUIOption : ModuleOptions<ModuleServiceDiscove
     public bool DisableListeningAddressDisplay { get; set; }
 
     /// <summary>
-    /// Gets or sets the maximum evicted instances retained per service.
+    /// Gets or sets the number of disappearances retained per service in this circuit. Defaults to 10. Zero disables history.
     /// </summary>
     public int MaxEvictedServiceRetentionCount { get; set; } = 10;
 }

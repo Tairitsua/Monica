@@ -12,7 +12,7 @@
     <FileOpsFamilyHeader Controller="_controller" Browse="_browse" Config="_config" IsPolicy="IsPolicy"
                          FilesHref="@FilesHref" AccessDenied="_accessDenied" PolicyWorking="_policyWorking"
                          PolicyDirty="@(PolicyDraft?.IsDirty == true)" Refresh="RefreshAsync" Upload="OpenUploadAsync" />
-    @if (_initializing || _legacyRedirect)
+    @if (_initializing)
     {
         <MoContentState Class="fo-loading" Loading="true">
             <span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>
@@ -36,12 +36,6 @@
     }
     else
     {
-        @if (_accessDenied && FileOpsViewQuery.Read(new Uri(Navigation.Uri)).LegacyPolicy)
-        {
-            <MoSemanticCallout Severity="MoVisualRole.Error" Icon="@MoIcons.Lock" Title="@L["Design:PolDeniedTitle"]">
-                @L["Design:PolDeniedBody"]
-            </MoSemanticCallout>
-        }
         @if (_browse is not null && (_controller.BrowseStale || _controller.LastRead is { Succeeded: false, Kind: FileOpsOperationKind.LoadPolicy }))
         {
             <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Design:InvRetainedTitle"]">

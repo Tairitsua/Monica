@@ -4,58 +4,6 @@
       "Title": "K8S 运维"
     }
   },
-  "Common:Close": "关闭",
-  "Common:Loading": "加载中...",
-  "DescribeDialog": {
-    "Resource": "资源",
-    "Namespace": "命名空间",
-    "ServiceType": "Service 类型",
-    "ClusterIp": "Cluster IP",
-    "BackingWorkloadRestart": "关联工作负载重启／启动时间",
-    "ServiceExplanation": "Service 是网络入口对象。重启操作针对其背后的 Workloads，而不是 Service 对象本身。",
-    "ReadyDesired": "Ready / Desired",
-    "LastRestart": "最后重启时间",
-    "Selector": "Selector",
-    "Ports": "端口",
-    "Images": "镜像",
-    "RelatedWorkloads": "相关 Workloads",
-    "NoRelatedWorkloads": "未解析到相关 Workloads。",
-    "PodStatusTitle": "Workload Pod 状态",
-    "PodStatusDescription": "Running Pod 数量和 Ready 副本数是两个维度。Pod 可能处于 Running，但仍未 Ready。",
-    "PodsNeedAttention": "有 {0} 个 Pod 需要关注",
-    "NoRelatedPods": "未为该资源解析到相关 Pods。",
-    "Pod": "Pod",
-    "Phase": "Phase",
-    "Ready": "Ready",
-    "Restarts": "重启次数",
-    "Workload": "Workload",
-    "Node": "节点",
-    "PodIp": "Pod IP",
-    "Started": "启动时间",
-    "Issue": "异常",
-    "Actions": "操作",
-    "ReadyStateReady": "已就绪",
-    "ReadyStateNotReady": "未就绪",
-    "DescribePod": "查看 Pod 详情",
-    "RelatedWorkloadChip": "{0}（{1}，重启／启动时间 {2}）",
-    "Title": "查看 {0} · {1}"
-  },
-  "PodDialog": {
-    "Pod": "Pod",
-    "Namespace": "命名空间",
-    "Workload": "Workload",
-    "Phase": "Phase",
-    "Ready": "Ready",
-    "Restarts": "重启次数",
-    "Started": "启动时间",
-    "Node": "节点",
-    "PodIp": "Pod IP",
-    "Issue": "异常",
-    "Title": "查看 Pod/{0} · {1}",
-    "ReportedOwner": "直接报告的属主",
-    "Attention": "此 Pod 存在需要关注的证据。阶段与就绪状态是不同的观测结果。"
-  },
-  "Common:Empty": "-",
   "Workbench": {
     "Inventory": {
       "Subtitle": "检查资源并审核工作负载操作。"
@@ -64,15 +12,6 @@
       "Title": "K8S 运行时配置",
       "Subtitle": "编辑当前运行应用的连接设置和操作允许条件。"
     }
-  },
-  "Inspector": {
-    "Summary": "概览",
-    "PodsWithCount": "Pods（{0}）",
-    "PodsWithAttention": "Pods（{0}）· {1} 个需要关注",
-    "Describe": "原始描述",
-    "State": "状态",
-    "RestartsStarted": "重启次数 / 启动时间",
-    "Placement": "部署位置"
   },
   "Navigation": {
     "Category": "Kubernetes"

@@ -302,17 +302,6 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         _selectedJobIds.Clear();
     }
 
-    internal void SelectDisabledState(bool? disabled)
-    {
-        if (SelectedDisabledState == disabled)
-        {
-            return;
-        }
-
-        SelectedDisabledState = disabled;
-        _selectedJobIds.Clear();
-    }
-
     /// <summary>Loads the exact table request captured at admission; each caller receives its own page.</summary>
     internal Task<QueryResult<JobOperationalSummary>> LoadTableAsync(
         SchedulerPage page,

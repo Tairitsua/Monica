@@ -219,15 +219,14 @@ public sealed class ServiceDiscoveryQueryService(IServiceProvider serviceProvide
         if (instance.Diagnostics is { } diagnostics) instance.Diagnostics = diagnostics with { RoleHealth = null };
     }
 
+    /// <summary>Returns registrations owned by the caller, with role health filtered for the current reader.</summary>
     public async Task<List<InstanceState>> GetRegisteredInstancesAsync(CancellationToken cancellationToken = default)
     {
         var rows = await GetStateManager().GetAllInstancesAsync(cancellationToken);
-        if (!rows.Any(row => row.Diagnostics?.RoleHealth is not null) || await CanViewHealthAsync(cancellationToken))
-            return rows;
-
-        // Memory stores can return the same object that other readers observe.
+        // In-memory providers can return the same registration to multiple readers.
         var detached = rows.Select(ServiceDiscoverySnapshot.Copy).ToList();
-        foreach (var instance in detached) HideHealth(instance);
+        if (detached.Any(row => row.Diagnostics?.RoleHealth is not null) && !await CanViewHealthAsync(cancellationToken))
+            foreach (var instance in detached) HideHealth(instance);
         return detached;
     }
 
@@ -253,8 +252,7 @@ public sealed class ServiceDiscoveryQueryService(IServiceProvider serviceProvide
                 {
                     AppId = firstInstance.AppId,
                     AppName = firstInstance.AppName,
-                    DomainName = firstInstance.DomainName,
-                    DomainNames = group.SelectMany(instance => instance.GetDomainNames()).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList(),
+                    DomainNames = group.SelectMany(instance => instance.DomainNames).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList(),
                     RoleIds = group.SelectMany(instance => instance.RoleIds).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList(),
                     ProjectName = firstInstance.ProjectName,
                     Instances = group.ToDictionary(
@@ -262,9 +260,8 @@ public sealed class ServiceDiscoveryQueryService(IServiceProvider serviceProvide
                         instance =>
                         {
                             // An unexpired registration represents membership, not a health probe.
-                            var captured = ServiceDiscoverySnapshot.Copy(instance);
-                            captured.Status = ServiceStatus.Running;
-                            return captured;
+                            instance.Status = ServiceStatus.Running;
+                            return instance;
                         })
                 };
             })

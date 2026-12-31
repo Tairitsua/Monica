@@ -11,6 +11,69 @@ namespace Test.Monica.Configuration.UI.State;
 public sealed class ConfigurationSnapshotsStateTests
 {
     [Fact]
+    public async Task Route_ShouldOnlyReadRequestedPairAndRestoreDefaultsWhenCleared()
+    {
+        var reads = new List<(long, long)>();
+        await using var state = State((origin, target) =>
+        {
+            reads.Add((origin, target));
+            return Task.FromResult(Result.Success(Comparison(origin, target)));
+        });
+
+        await state.LoadAsync((3, 2));
+        await state.ApplyRouteAsync(3, 2);
+        Assert.Equal(new[] { (3L, 2L) }, reads);
+        await state.ApplyRouteAsync(null, null);
+        Assert.Equal(new[] { (3L, 2L), (1L, 3L) }, reads);
+    }
+
+    [Theory]
+    [InlineData(99, 2)]
+    [InlineData(2, 99)]
+    [InlineData(99, 98)]
+    public async Task MissingRouteVersion_ShouldNeverSubstituteAnotherComparison(long origin, long target)
+    {
+        var reads = 0;
+        await using var state = State((a, b) =>
+        {
+            reads++;
+            return Task.FromResult(Result.Success(Comparison(a, b)));
+        });
+        await state.LoadAsync((origin, target));
+        Assert.Equal(0, reads);
+        Assert.Equal(origin, state.OriginVersion);
+        Assert.Equal(target, state.TargetVersion);
+        Assert.Null(state.SelectedComparison);
+        Assert.Equal("Snapshots:Compare:OutsideList", state.ComparisonError);
+
+        await state.ApplyRouteAsync(2, 1);
+        Assert.NotNull(state.SelectedComparison);
+        Assert.Null(state.ComparisonError);
+        await state.ApplyRouteAsync(origin, target);
+        Assert.Null(state.SelectedComparison);
+        Assert.Equal("Snapshots:Compare:OutsideList", state.ComparisonError);
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
+    public async Task SelectionDuringListRead_ShouldWinWithoutReadingTheEarlierPair()
+    {
+        var pending = NewCompletion<Result<IReadOnlyList<ConfigurationSnapshotSummary>>>();
+        var reads = new List<(long, long)>();
+        await using var state = State((a, b) =>
+        {
+            reads.Add((a, b));
+            return Task.FromResult(Result.Success(Comparison(a, b)));
+        }, load: () => pending.Task);
+
+        var load = state.LoadAsync((1, 2));
+        await state.ApplyRouteAsync(2, 1);
+        pending.SetResult(Versions([new() { SnapshotId = 2 }, new() { SnapshotId = 1 }]));
+        await ObserveAsync(load);
+        Assert.Equal(new[] { (2L, 1L) }, reads);
+    }
+
+    [Fact]
     public async Task Selection_WhenCachedPairSupersedesPendingRead_ShouldKeepCachedPair()
     {
         var pending = NewCompletion<Result<ConfigurationSnapshotComparison>>();

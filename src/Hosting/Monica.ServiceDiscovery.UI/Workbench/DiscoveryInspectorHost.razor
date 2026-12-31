@@ -170,11 +170,11 @@ else if (_id is { } id)
                         }
                     </div>
                 </MoTab>
-                <MoTab Label="@T("replica:Disappearances", row.State.EvictedInstances.Count)">
+                <MoTab Label="@T("replica:Disappearances", row.EvictedInstances.Count)">
                     <div class="sv-inspector-scope sv-sheet-tab-content">
-                        <p class="sv-sheet-note">@T("replica:HistorySeparate", row.State.EvictedInstances.Count)</p>
+                        <p class="sv-sheet-note">@T("replica:HistorySeparate", row.EvictedInstances.Count)</p>
                         <div class="sv-inst-cards">
-                            @foreach (var evicted in row.State.EvictedInstances)
+                            @foreach (var evicted in row.EvictedInstances)
                             {
                                 <article class="sv-inst-card is-evicted">
                                     <header class="sv-inst-card-head">

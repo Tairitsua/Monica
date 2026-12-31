@@ -15,9 +15,7 @@
 <MoPageModule Asset="@ExecutionBuckets.Script" />
 <PageTitle>@L["Overview:PageTitle"]</PageTitle>
 
-<SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:Overview:Title"]"
-                    Description="@L["Workspace:Pages:Overview:Description"]"
-                    ActivePanelIndex="0">
+<SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:Overview:Title"]">
     @if (_state is not null)
     {
         <SchedulerAccessBoundary AccessChecked="@_state.AccessChecked" IsAuthorized="@_state.IsAuthorized">

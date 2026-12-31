@@ -4,58 +4,6 @@
       "Title": "K8S Operations"
     }
   },
-  "Common:Close": "Close",
-  "Common:Loading": "Loading...",
-  "DescribeDialog": {
-    "Resource": "Resource",
-    "Namespace": "Namespace",
-    "ServiceType": "Service Type",
-    "ClusterIp": "Cluster IP",
-    "BackingWorkloadRestart": "Backing workload restart/start",
-    "ServiceExplanation": "This Service is a network entry. Restart operations target the backing workloads, not the Service object itself.",
-    "ReadyDesired": "Ready / Desired",
-    "LastRestart": "Last Restart",
-    "Selector": "Selector",
-    "Ports": "Ports",
-    "Images": "Images",
-    "RelatedWorkloads": "Related workloads",
-    "NoRelatedWorkloads": "No related workloads were resolved.",
-    "PodStatusTitle": "Workload Pod Status",
-    "PodStatusDescription": "Running pod count and Ready replica count are different views. A pod can be Running but still not Ready.",
-    "PodsNeedAttention": "{0} pod(s) need attention",
-    "NoRelatedPods": "No related pods were resolved for this resource.",
-    "Pod": "Pod",
-    "Phase": "Phase",
-    "Ready": "Ready",
-    "Restarts": "Restarts",
-    "Workload": "Workload",
-    "Node": "Node",
-    "PodIp": "Pod IP",
-    "Started": "Started",
-    "Issue": "Issue",
-    "Actions": "Actions",
-    "ReadyStateReady": "Ready",
-    "ReadyStateNotReady": "Not Ready",
-    "DescribePod": "Describe Pod",
-    "RelatedWorkloadChip": "{0} ({1}, restart/start {2})",
-    "Title": "Inspect {0} · {1}"
-  },
-  "PodDialog": {
-    "Pod": "Pod",
-    "Namespace": "Namespace",
-    "Workload": "Workload",
-    "Phase": "Phase",
-    "Ready": "Ready",
-    "Restarts": "Restarts",
-    "Started": "Started",
-    "Node": "Node",
-    "PodIp": "Pod IP",
-    "Issue": "Issue",
-    "Title": "Inspect Pod/{0} · {1}",
-    "ReportedOwner": "Reported owner",
-    "Attention": "This Pod has evidence requiring attention. Phase and readiness are separate observations."
-  },
-  "Common:Empty": "-",
   "Workbench": {
     "Inventory": {
       "Subtitle": "Inspect resources and review workload operations."
@@ -64,15 +12,6 @@
       "Title": "K8S Runtime Configuration",
       "Subtitle": "Edit connection settings and operation allow conditions for this running application."
     }
-  },
-  "Inspector": {
-    "Summary": "Summary",
-    "PodsWithCount": "Pods ({0})",
-    "PodsWithAttention": "Pods ({0}) · {1} need attention",
-    "Describe": "Describe",
-    "State": "State",
-    "RestartsStarted": "Restarts / started",
-    "Placement": "Placement"
   },
   "Navigation": {
     "Category": "Kubernetes"

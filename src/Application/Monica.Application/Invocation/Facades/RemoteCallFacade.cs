@@ -68,8 +68,6 @@ internal sealed class RemoteCallFacade(
             // Target identity for the call-chain node regardless of outcome; presentation keeps this
             // reserved member only on hosts that expose diagnostic details.
             result.SetMetadata(ResultMetadataKeys.RemoteService, context.Service.Name);
-            // Diagnostic hosts keep a downstream's reserved details (for example its metadata.exception stack)
-            // flowing; every other host still strips them at this boundary.
             result.PrepareForPresentation(serializer.SerializerOptions, messages, traceId, context.Service.Name,
                 context.Operation, exposeReservedDiagnostics: applicationOptions.DebugMode);
             activity?.SetStatus(success ? ActivityStatusCode.Ok : ActivityStatusCode.Error);

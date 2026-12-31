@@ -128,7 +128,7 @@
                                                         <span class="sw @(instance.State.IsLeader ? "is-diamond" : null)"></span><span class="mono">@T("ageSeconds", Num(instance.Age))</span>
                                                     </a>
                                                 }
-                                                @if (app.State.EvictedInstances.Count > 0) { <span class="sv-atlas-ev-chip role-warning">@T("hzDisappearedTag", app.State.EvictedInstances.Count)</span> }
+                                                @if (app.EvictedInstances.Count > 0) { <span class="sv-atlas-ev-chip role-warning">@T("hzDisappearedTag", app.EvictedInstances.Count)</span> }
                                             </div>
                                             @if (Workbench.CanViewHealth && roles.Length > 0)
                                             {

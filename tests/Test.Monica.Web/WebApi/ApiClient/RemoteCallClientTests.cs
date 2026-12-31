@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Monica.Core.ExceptionHandling.Services;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
@@ -271,8 +272,10 @@ public sealed class RemoteCallClientTests
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var jsonOptions = host.Services.GetRequiredService<IJsonSerializerOptionsProvider>().SerializerOptions;
         var downstream = Result.Failure("Safe downstream failure", ResultStatus.InternalError)
-            .SetError(new ResultError("domain.failed", "origin-trace"))
-            .SetMetadata("exception", new { stackTrace = "downstream-secret" });
+            .SetError(new ResultError("domain.failed", "origin-trace"));
+        var diagnostics = ExceptionDiagnosticProjection.GetOrCreate(downstream);
+        diagnostics.ExceptionId = ExceptionDiagnosticProjection.Capture(diagnostics,
+            new InvalidOperationException("downstream-secret"));
         using var client = Client((_, _) => Task.FromResult(Response(500, JsonSerializer.Serialize(downstream, jsonOptions))));
         var result = await Invoke<Result>(host, client);
         var output = JsonSerializer.Serialize(result);

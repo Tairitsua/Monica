@@ -19,7 +19,7 @@ The workbench has three entry points. State handles local definitions, History i
 | `/configuration/state` | Inspect effective values and the configured target, stage path edits, and review or save drafts. |
 | `/configuration/sources` | Open Diagnostics and inspect provider precedence, shadowed values and permitted source contents. |
 | `/configuration/storage` | Inspect Store audit and capability evidence, runtime validation, reload status, and broadcast actions. |
-| `/configuration/history` | Browse audited values and groups, view differences, and restore selected paths. |
+| `/configuration/history` | Browse audited values, open groups with `?view=groups`, view differences and restore selected paths. |
 | `/configuration/history?view=snapshots` | When enabled, save a snapshot, compare the newest 200 retained snapshots, preview a restore or delete a snapshot. |
 | `/configuration/debug` | Inspect host configuration entries and their winning providers. |
 
@@ -38,7 +38,7 @@ State search matches definition and field metadata. The Values switch includes e
 - Before purging a locally unregistered document, confirm permanent retirement on every host. Enter the exact key. Recheck the version after a conflict. Never reuse purged keys.
 - Debug search and copy exclude [explicitly marked values](options-and-validation.md#declare-options-and-rules) even after reveal. Unmarked values, including entries outside registered definitions, can contain credentials. Review the output before sharing.
 - Runtime validation and reload status are independent observations. Refresh after a missed notification. The host application can estimate which services use a definition from its deployment topology.
-- The [snapshot policy](runtime-changes.md#capture-and-restore-snapshots) controls the Snapshots tab and whether the newest snapshot can be deleted. Compare saved snapshots to each other. Restore preview compares a snapshot with current raw targets, distinguishes absent documents from explicit JSON null and lists skipped definitions.
+- The [snapshot policy](runtime-changes.md#capture-and-restore-snapshots) controls the Snapshots tab and whether the newest snapshot can be deleted. Link to a specific pair with `/configuration/history?view=snapshots&originId=12&targetId=15`. The order is significant. If either requested ID is outside the newest 200 retained snapshots, select another pair. The page leaves the comparison empty and explains why. Restore preview compares a snapshot with current raw targets, distinguishes absent documents from explicit JSON null and lists skipped definitions.
 
 See [runtime changes](runtime-changes.md) for Facade APIs and [bootstrap and stores](bootstrap-and-stores.md) for write ownership and Manual mode.
 

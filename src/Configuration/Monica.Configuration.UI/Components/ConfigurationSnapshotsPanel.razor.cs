@@ -22,8 +22,6 @@ public partial class ConfigurationSnapshotsPanel
     private bool _dialogOpen;
     private readonly OperationLifetime _operations = new();
     private ConfigurationSnapshotsState State = default!;
-    private long? _originVersion;
-    private long? _targetVersion;
     [Parameter] public string? CatalogSearch { get; set; }
     [Parameter] public string? ChangeFilter { get; set; }
     [Parameter] public string? ComparisonView { get; set; }
@@ -33,37 +31,22 @@ public partial class ConfigurationSnapshotsPanel
         .Count(pair => pair.First.SnapshotId - pair.Second.SnapshotId > 1);
     private static string GapLabel(long first, long last) => first == last ? $"#{first}" : $"#{first}–#{last}";
 
-    protected override Task OnParametersSetAsync() => ApplyRoutePairAsync();
+    protected override Task OnParametersSetAsync() => State.ApplyRouteAsync(RouteOrigin, RouteTarget);
 
-    private async Task ApplyRoutePairAsync()
-    {
-        if (!State.HasVersions || RouteOrigin is null && RouteTarget is null) return;
-        var origin = RouteOrigin ?? State.OriginVersion;
-        var target = RouteTarget ?? State.TargetVersion;
-        if (origin is { } a && target is { } b && (State.OriginVersion != a || State.TargetVersion != b) &&
-            State.Versions.Any(s => s.SnapshotId == a) && State.Versions.Any(s => s.SnapshotId == b))
-        {
-            await State.SelectComparisonAsync(a, b);
-            _operations.TryApply(SynchronizePair);
-        }
-    }
-
-    private Task ChangeOriginAsync(long? version) => version is { } value ? SelectOriginAsync(value) : Task.CompletedTask;
-    private Task SelectOriginAsync(long version) { _originVersion = version; return CompareAsync(); }
-    private Task ChangeTargetAsync(long? version) { _targetVersion = version; return CompareAsync(); }
-    private Task SwapAsync() { (_originVersion, _targetVersion) = (_targetVersion, _originVersion); return CompareAsync(); }
+    private Task ChangeOriginAsync(long? version) => CompareAsync(version, State.TargetVersion);
+    private Task ChangeTargetAsync(long? version) => CompareAsync(State.OriginVersion, version);
+    private Task SwapAsync() => CompareAsync(State.TargetVersion, State.OriginVersion);
 
     private void StorePair()
     {
-        SynchronizePair();
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
-            { ["originId"] = _originVersion, ["targetId"] = _targetVersion }), replace: true);
+            { ["originId"] = State.OriginVersion, ["targetId"] = State.TargetVersion }), replace: true);
     }
 
     protected override async Task OnInitializedAsync()
     {
         State = new ConfigurationSnapshotsState(Snapshots, Notifications, L);
-        await ReloadAsync();
+        await ReloadAsync((RouteOrigin, RouteTarget));
     }
 
     private async Task CaptureAsync()
@@ -85,47 +68,33 @@ public partial class ConfigurationSnapshotsPanel
 
                 _reason = string.Empty;
                 Notifications.Publish(L["Snapshots:Captured", summary.SnapshotId], MoNoticeKind.Success);
-                await ReloadAsync();
-                if (!_operations.IsRetired && previous is { } before &&
-                    State.Versions.Any(item => item.SnapshotId == before) &&
-                    State.Versions.Any(item => item.SnapshotId == summary.SnapshotId))
-                {
-                    _originVersion = before;
-                    _targetVersion = summary.SnapshotId;
-                    await CompareAsync();
-                }
+                await ReloadAsync((previous ?? summary.SnapshotId, summary.SnapshotId));
+                if (!_operations.IsRetired && State.HasLoadedVersions) StorePair();
             });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
         finally { _capturing = false; }
     }
 
-    internal async Task ReloadAsync()
+    internal Task ReloadAsync() => ReloadAsync(null);
+
+    private async Task ReloadAsync((long? Origin, long? Target)? selection)
     {
         if (_operations.IsRetired) return;
         try
         {
             // The masthead invokes this method through a component reference. Its render can
             // skip the panel when none of the route parameters changed.
-            var load = State.LoadAsync();
+            var load = State.LoadAsync(selection);
             if (!load.IsCompleted) StateHasChanged();
             await load;
             if (_operations.IsRetired) return;
             await ObservedAtChanged.InvokeAsync(State.ObservedAt);
             if (_operations.IsRetired) return;
             await LoadedCountChanged.InvokeAsync(State.HasLoadedVersions ? State.Versions.Count : null);
-            if (_operations.IsRetired) return;
-            _operations.TryApply(SynchronizePair);
-            await ApplyRoutePairAsync();
             if (!_operations.IsRetired) StateHasChanged();
         }
         catch (OperationCanceledException) when (_operations.IsRetired || State.IsDisposed) { }
-    }
-
-    private void SynchronizePair()
-    {
-        _originVersion = State.OriginVersion;
-        _targetVersion = State.TargetVersion;
     }
 
     private string SnapshotOption(ConfigurationSnapshotSummary snapshot)
@@ -150,9 +119,9 @@ public partial class ConfigurationSnapshotsPanel
         catch (OperationCanceledException) when (_operations.IsRetired || State.IsDisposed) { }
     }
 
-    private async Task CompareAsync()
+    private async Task CompareAsync(long? origin, long? target)
     {
-        if (_operations.IsRetired || _originVersion is not { } origin || _targetVersion is not { } target) return;
+        if (_operations.IsRetired || origin is null || target is null) return;
         try { await State.SelectComparisonAsync(origin, target); _operations.TryApply(StorePair); }
         catch (OperationCanceledException) when (_operations.IsRetired || State.IsDisposed) { }
     }

@@ -8,10 +8,9 @@ namespace Monica.OpenTelemetry.InProcessCollector.Models;
 public sealed class InstrumentSnapshot
 {
     /// <summary>
-    /// Gets an opaque identity stable only for this published instrument in one collector lifetime.
-    /// Null denotes a legacy snapshot without identity; this is not a durable or cross-host key.
+    /// Gets the required, opaque ID assigned to this published instrument for one collector lifetime.
     /// </summary>
-    public string? InstrumentId { get; init; }
+    public required string InstrumentId { get; init; }
 
     /// <summary>
     /// Gets the meter name that owns the instrument.

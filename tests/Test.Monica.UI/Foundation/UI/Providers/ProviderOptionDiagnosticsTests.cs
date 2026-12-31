@@ -1,24 +1,18 @@
 using Test.Monica.UI.Shell.Support;
 using System.Collections.Immutable;
 using System.Globalization;
-using System.Security.Claims;
-using AngleSharp.Dom;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Models;
-using Monica.EventBus.Abstractions;
-using Monica.EventBus.UI.Localization;
-using Monica.EventBus.UI.Components;
-using Monica.EventBus.UI.Dialogs;
-using Monica.EventBus.UI.Models;
 using Monica.Modules;
 using Monica.StateStore.Abstractions;
 using Monica.StateStore.UI.Localization;
 using Monica.StateStore.UI.Models;
 using Monica.StateStore.UI.Components;
+using Monica.StateStore.UI.Support;
 using Monica.Testing.Localization;
 using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Diagnostics;
@@ -30,181 +24,29 @@ namespace Test.Monica.UI.Providers;
 public sealed class ProviderOptionDiagnosticsTests
 {
     [Fact]
-    public async Task EventBus_provider_card_WhenDiagnosticsTargetExists_ShouldShowConfigurationCapability()
+    public async Task StateStore_options_WhenDiagnosticsTargetIsAbsent_ShouldSkipAuthorization()
     {
-        await using var context = CreateContext();
-        var provider = new EventBusProviderInfo
-        {
-            ProviderType = EventBusProviderKind.Kafka,
-            IsDistributed = true,
-            ImplementationType = "KafkaEventBusProvider",
-            OptionDiagnosticsTarget = new ModuleOptionDiagnosticsTarget(
-                ModuleKey.FromModuleType(typeof(ModuleEventBus)),
-                ModuleOptionProfileSelector.NamedOrDefault("orders"))
-        };
-
-        var cut = context.Render<EventBusProviderCard>(parameters => parameters
-            .Add(component => component.Provider, provider));
-
-        cut.Markup.Should().Contain("Providers:Capabilities:HasOptions");
-        provider.OptionDiagnosticsTarget!.ProfileSelector.Mode
-            .Should().Be(ModuleOptionProfileSelectionMode.NamedOrDefault);
-    }
-
-    [Fact]
-    public async Task EventBus_provider_card_WhenDiagnosticsTargetIsAbsent_ShouldHideConfigurationCapability()
-    {
-        await using var context = CreateContext();
-        var provider = new EventBusProviderInfo
-        {
-            ProviderType = EventBusProviderKind.Unknown,
-            IsDistributed = true,
-            ImplementationType = "CustomEventBusProvider"
-        };
-
-        var cut = context.Render<EventBusProviderCard>(parameters => parameters
-            .Add(component => component.Provider, provider));
-
-        cut.Markup.Should().NotContain("Providers:Capabilities:HasOptions");
-    }
-
-    [Fact]
-    public async Task StateStore_provider_card_WhenDiagnosticsTargetExists_ShouldShowConfigurationCapability()
-    {
-        await using var context = CreateContext();
-        var provider = new StateStoreProviderInfo
-        {
-            ProviderType = EStateStoreProviderType.Redis,
-            IsDistributed = true,
-            ImplementationType = "RedisStateStore",
-            OptionDiagnosticsTarget = new ModuleOptionDiagnosticsTarget(
-                ModuleKey.FromModuleType(typeof(ModuleStateStore)),
-                ModuleOptionProfileSelector.Default)
-        };
-
-        var cut = context.Render<StateStoreProviderCard>(parameters => parameters
-            .Add(component => component.Provider, provider));
-
-        cut.Markup.Should().Contain("ProviderCard:Labels:HasConfiguration");
-        provider.OptionDiagnosticsTarget!.ProfileSelector.Mode
-            .Should().Be(ModuleOptionProfileSelectionMode.Default);
-    }
-
-    [Fact]
-    public async Task StateStore_provider_card_WhenDiagnosticsTargetIsAbsent_ShouldHideConfigurationCapability()
-    {
-        await using var context = CreateContext();
+        var authorization = new CountingAuthorizationService();
+        await using var context = CreateContextWithPolicy(authorization);
         var provider = new StateStoreProviderInfo
         {
             ProviderType = EStateStoreProviderType.Memory,
             ImplementationType = "MemoryCacheProvider"
         };
 
-        var cut = context.Render<StateStoreProviderCard>(parameters => parameters
+        var surface = context.Render<StateStoreProviderOptions>(parameters => parameters
             .Add(component => component.Provider, provider));
 
-        cut.Markup.Should().NotContain("ProviderCard:Labels:HasConfiguration");
+        authorization.CallCount.Should().Be(0);
+        surface.Markup.Should().Contain("ProviderDetail:Messages:ConfigurationShared");
     }
 
     [Fact]
-    public async Task EventBus_provider_dialog_WhenConfigurationTabHasNotOpened_ShouldNotInvokeDiagnosticsBoundary()
-    {
-        await using var context = CreateContext();
-        var surface = context.Render<EventBusProviderDetailDialog>(parameters => parameters
-            .Add(component => component.IsVisible, true)
-            .Add(component => component.Provider, CreateEventBusProvider()));
-        surface.WaitForAssertion(() => FindTab(surface, "Providers:Detail:Tabs:Options").Should().NotBeNull());
-
-        surface.Markup.Should().NotContain("Providers:Detail:Options:LoadFailed");
-
-        FindTab(surface, "Providers:Detail:Tabs:Options").Click();
-
-        surface.WaitForAssertion(() =>
-            surface.Markup.Should().Contain("Providers:Detail:Options:LoadFailed"));
-    }
-
-    [Fact]
-    public async Task EventBus_provider_dialog_WhenAccessIsDenied_ShouldNotReachFacadeResolution()
+    public async Task StateStore_options_WhenAccessIsDenied_ShouldNotReachFacadeResolution()
     {
         await using var context = CreateContext(allow: false);
-        var surface = context.Render<EventBusProviderDetailDialog>(parameters => parameters
-            .Add(component => component.IsVisible, true)
-            .Add(component => component.Provider, CreateEventBusProvider()));
-        surface.WaitForAssertion(() => FindTab(surface, "Providers:Detail:Tabs:Options").Should().NotBeNull());
-
-        FindTab(surface, "Providers:Detail:Tabs:Options").Click();
-
-        surface.WaitForAssertion(() =>
-        {
-            surface.Markup.Should().Contain("Providers:Detail:Options:AccessDenied");
-            surface.Markup.Should().NotContain("Providers:Detail:Options:LoadFailed");
-        });
-    }
-
-    [Fact]
-    public async Task EventBus_provider_dialog_WhenPermissionIsGranted_ShouldShowOptions()
-    {
-        await using var context = CreateContext(allow: true);
-        var surface = context.Render<EventBusProviderDetailDialog>(parameters => parameters
-            .Add(component => component.IsVisible, true)
-            .Add(component => component.Provider, CreateEventBusProvider()));
-        surface.WaitForAssertion(() => FindTab(surface, "Providers:Detail:Tabs:Options").Should().NotBeNull());
-
-        FindTab(surface, "Providers:Detail:Tabs:Options").Click();
-
-        surface.WaitForAssertion(() =>
-        {
-            surface.Markup.Should().Contain("Providers:Detail:Options:LoadFailed");
-            surface.Markup.Should().NotContain("Providers:Detail:Options:AccessDenied");
-        });
-    }
-
-    [Fact]
-    public async Task EventBus_provider_dialog_WhenLeavingConfigurationTab_ShouldClearAndReauthorizeOnReturn()
-    {
-        var authorization = new CountingAuthorizationService();
-        await using var context = CreateContextWithPolicy(authorization);
-        var surface = context.Render<EventBusProviderDetailDialog>(parameters => parameters
-            .Add(component => component.IsVisible, true)
-            .Add(component => component.Provider, CreateEventBusProvider()));
-        surface.WaitForAssertion(() => FindTab(surface, "Providers:Detail:Tabs:Options").Should().NotBeNull());
-
-        FindTab(surface, "Providers:Detail:Tabs:Options").Click();
-        surface.WaitForAssertion(() => authorization.CallCount.Should().Be(1));
-
-        FindTab(surface, "Providers:Detail:Tabs:Info").Click();
-        FindTab(surface, "Providers:Detail:Tabs:Options").Click();
-
-        surface.WaitForAssertion(() => authorization.CallCount.Should().Be(2));
-    }
-
-    [Fact]
-    public async Task StateStore_provider_dialog_WhenConfigurationTabHasNotOpened_ShouldLoadOnlyAfterExplicitSelection()
-    {
-        await using var context = CreateContext();
-        var surface = context.Render<StateStoreProviderDetailDialog>(parameters => parameters
-            .Add(component => component.IsVisible, true)
+        var surface = context.Render<StateStoreProviderOptions>(parameters => parameters
             .Add(component => component.Provider, CreateStateStoreProvider()));
-        surface.WaitForAssertion(() => FindTab(surface, "ProviderDetail:Tabs:Options").Should().NotBeNull());
-
-        surface.Markup.Should().NotContain("ProviderDetail:Messages:ConfigurationLoadFailed");
-
-        FindTab(surface, "ProviderDetail:Tabs:Options").Click();
-
-        surface.WaitForAssertion(() =>
-            surface.Markup.Should().Contain("ProviderDetail:Messages:ConfigurationLoadFailed"));
-    }
-
-    [Fact]
-    public async Task StateStore_provider_dialog_WhenAccessIsDenied_ShouldNotReachFacadeResolution()
-    {
-        await using var context = CreateContext(allow: false);
-        var surface = context.Render<StateStoreProviderDetailDialog>(parameters => parameters
-            .Add(component => component.IsVisible, true)
-            .Add(component => component.Provider, CreateStateStoreProvider()));
-        surface.WaitForAssertion(() => FindTab(surface, "ProviderDetail:Tabs:Options").Should().NotBeNull());
-
-        FindTab(surface, "ProviderDetail:Tabs:Options").Click();
 
         surface.WaitForAssertion(() =>
         {
@@ -214,20 +56,26 @@ public sealed class ProviderOptionDiagnosticsTests
     }
 
     [Fact]
-    public async Task StateStore_provider_dialog_WhenLeavingConfigurationTab_ShouldClearAndReauthorizeOnReturn()
+    public async Task StateStore_evidence_ShouldAuthorizeOnlyWhenOpeningOptionsAndReauthorizeOnReturn()
     {
         var authorization = new CountingAuthorizationService();
         await using var context = CreateContextWithPolicy(authorization);
-        var surface = context.Render<StateStoreProviderDetailDialog>(parameters => parameters
-            .Add(component => component.IsVisible, true)
-            .Add(component => component.Provider, CreateStateStoreProvider()));
-        surface.WaitForAssertion(() => FindTab(surface, "ProviderDetail:Tabs:Options").Should().NotBeNull());
+        var provider = CreateStateStoreProvider();
+        var surface = context.Render<StateStoreProviderEvidence>(parameters => parameters
+            .Add(component => component.Inventory, new StateStoreInventory([provider]))
+            .Add(component => component.Identity, provider.UniqueId));
 
-        FindTab(surface, "ProviderDetail:Tabs:Options").Click();
-        surface.WaitForAssertion(() => authorization.CallCount.Should().Be(1));
+        authorization.CallCount.Should().Be(0);
+        surface.Render(parameters => parameters.Add(component => component.Tab, "options"));
+        surface.WaitForAssertion(() =>
+        {
+            authorization.CallCount.Should().Be(1);
+            surface.Markup.Should().Contain("ProviderDetail:Messages:ConfigurationLoadFailed");
+        });
 
-        FindTab(surface, "ProviderDetail:Tabs:Overview").Click();
-        FindTab(surface, "ProviderDetail:Tabs:Options").Click();
+        surface.Render(parameters => parameters.Add(component => component.Tab, "capabilities"));
+        surface.WaitForAssertion(() => surface.FindComponents<StateStoreProviderOptions>().Should().BeEmpty());
+        surface.Render(parameters => parameters.Add(component => component.Tab, "options"));
 
         surface.WaitForAssertion(() => authorization.CallCount.Should().Be(2));
     }
@@ -280,16 +128,6 @@ public sealed class ProviderOptionDiagnosticsTests
         chinese.GetProviderTypeText(provider.ProviderType).Should().Be("内存缓存");
     }
 
-    private static EventBusProviderInfo CreateEventBusProvider() => new()
-    {
-        ProviderType = EventBusProviderKind.Kafka,
-        IsDistributed = true,
-        ImplementationType = "KafkaEventBusProvider",
-        OptionDiagnosticsTarget = new ModuleOptionDiagnosticsTarget(
-            ModuleKey.FromModuleType(typeof(ModuleEventBus)),
-            ModuleOptionProfileSelector.Default)
-    };
-
     private static StateStoreProviderInfo CreateStateStoreProvider() => new()
     {
         ProviderType = EStateStoreProviderType.Redis,
@@ -327,13 +165,6 @@ public sealed class ProviderOptionDiagnosticsTests
         };
     }
 
-    private static IElement FindTab<TComponent>(IRenderedComponent<TComponent> cut, string text)
-        where TComponent : Microsoft.AspNetCore.Components.IComponent
-    {
-        return cut.FindAll("[role='tab']")
-            .Single(tab => tab.TextContent.Contains(text, StringComparison.Ordinal));
-    }
-
     private static BunitContext CreateContext(bool allow = true)
     {
         var context = new BunitContext();
@@ -346,7 +177,6 @@ public sealed class ProviderOptionDiagnosticsTests
         context.Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         context.Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         context.Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
-        context.Services.AddSingleton<IStringLocalizer<EventBusResource>, EchoStringLocalizer<EventBusResource>>();
         context.Services.AddSingleton<IStringLocalizer<StateStoreResource>, EchoStringLocalizer<StateStoreResource>>();
         context.Services.AddSingleton<IStringLocalizer<SharedResource>, EchoStringLocalizer<SharedResource>>();
         return context;

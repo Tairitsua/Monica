@@ -24,59 +24,24 @@
     }
   },
   "SubscriptionTable": {
-    "Columns": {
-      "Handler": "处理器",
-      "Actions": "操作"
-    },
     "Labels": {
-      "TestListening": "测试监听中",
       "RuntimeError": "最近错误：{0}（{1}）"
-    }
-  },
-  "SubscriptionFilter": {
-    "Clear": "清空过滤",
-    "Provider": "提供者",
-    "Scope": "范围",
-    "DiscoveryMode": "发现方式",
-    "Search": "搜索",
-    "Options": {
-      "All": "全部"
     }
   },
   "SubscriptionLifecycle": {
     "Actions": {
       "Test": "测试订阅",
       "Deactivate": "停用订阅",
-      "Remove": "移除订阅",
       "Activate": "激活订阅"
     }
   },
   "SubscriptionDetail": {
-    "Title": "订阅详情",
-    "Sections": {
-      "HandlerInformation": "处理器信息",
-      "Lifecycle": "生命周期",
-      "Runtime": "运行时状态",
-      "Metadata": "元数据"
-    },
     "Fields": {
       "SubscriptionId": "订阅 ID",
       "EventType": "事件类型",
-      "TopicName": "主题名称",
-      "ServiceKey": "服务键",
-      "HandlerType": "处理器类型",
-      "DeclaringType": "声明类型",
-      "MethodName": "方法名称",
-      "MethodSignature": "方法签名",
-      "HandlerFactory": "处理器工厂"
-    },
-    "Timeline": {
-      "Created": "创建",
-      "Activated": "激活",
-      "Deactivated": "停用"
+      "TopicName": "主题名称"
     },
     "Runtime": {
-      "NoData": "Provider 尚未上报该主题的运行时状态。",
       "StateSince": "当前状态开始于",
       "Provider": "报告提供者",
       "ConsecutiveFailures": "连续失败次数",
@@ -90,49 +55,25 @@
       "LastError": "最近错误",
       "LastErrorAt": "最近错误时间",
       "ExceptionDetails": "异常详情"
-    },
-    "States": {
-      "NotSelected": "未选择订阅"
     }
   },
   "Providers": {
-    "Card": {
-      "ViewDetails": "查看详情"
-    },
     "Detail": {
-      "Tabs": {
-        "Info": "Provider 信息",
-        "Options": "配置选项",
-        "Subscriptions": "订阅列表"
-      },
       "Fields": {
-        "ProviderType": "Provider 类型",
         "ServiceKey": "服务键",
-        "BusMode": "事件总线模式",
         "ImplementationType": "声明的提供程序模块",
         "Capabilities": "支持的能力"
-      },
-      "States": {
-        "NoSubscriptions": "该 Provider 没有关联的订阅"
       },
       "Options": {
         "NoDedicatedConfiguration": "该 Provider 使用共享基础设施，没有独立的模块配置投影。",
         "AccessDenied": "当前用户无权检查此 Provider 的配置诊断。",
-        "LoadFailed": "无法读取配置诊断；当前 Host 可能未注册 ModuleSystem 诊断门面。",
-        "DefaultProfileFallback": "服务键“{0}”没有独立的命名配置档案，因此这里展示 Provider 模块的共享默认配置。"
+        "LoadFailed": "无法读取配置诊断；当前 Host 可能未注册 ModuleSystem 诊断门面。"
       }
     },
     "Capabilities": {
       "BulkPublish": "批量发布",
       "Streaming": "流式订阅",
-      "DeadLetterQueue": "死信队列",
-      "HasOptions": "有配置项",
-      "Basic": "基础功能"
-    },
-    "Columns": {
-      "EventType": "事件类型",
-      "Topic": "主题",
-      "DiscoveryMode": "发现方式"
+      "DeadLetterQueue": "死信队列"
     }
   },
   "TestPanel": {
@@ -227,8 +168,7 @@
   "Shared": {
     "Common": {
       "Yes": "是",
-      "No": "否",
-      "Close": "关闭"
+      "No": "否"
     },
     "Labels": {
       "Unknown": "未知",
@@ -308,64 +248,29 @@
     "WhitespaceKey": "空白服务键（{0} 个字符）"
   },
   "Registry": {
-    "RowsPerPage": "每页行数",
-    "EventRoute": "事件 / 主题",
     "ProviderScope": "提供者 / 范围",
-    "Registration": "注册状态",
-    "ReportedRuntime": "已报告的运行状态",
     "Inspect": "查看 {0}",
-    "LocalRuntime": "本地 · 无传输报告",
-    "NotReported": "尚未报告",
-    "SearchPlaceholder": "搜索事件类型、处理器、主题或订阅 ID",
-    "ExactKey": "精确匹配服务键",
-    "EmptyKeyPlaceholder": "空值匹配空服务键",
-    "AllRegistrations": "全部注册",
     "RemoveTitle": "移除此订阅？",
     "RemoveHelp": "将移除下方精确标识的注册。后续如需再次启用，需要创建新的订阅。",
     "RemoveListenerHelp": "当前会话为此注册拥有的订阅测试监听器将先停止。",
     "Cancel": "取消",
-    "ConfirmRemove": "移除订阅",
-    "MissingProviderSelection": "所选提供者已不在当前快照中",
-    "NoMatches": "没有符合这些筛选条件的注册。",
-    "EmptyHost": "当前主机中没有可见的处理器注册。"
+    "ConfirmRemove": "移除订阅"
   },
   "Inspector": {
-    "FrozenCapture": "冻结证据 · 采集于",
     "CounterScope": "统计范围为本机当前主题。待提交和连续失败显示当前值，处理计数不能证明业务成功。",
-    "NoTimestamp": "未记录",
     "CurrentIssue": "当前投递问题",
     "FailedHelp": "消费者已停止，不会自动重试。",
     "BlockedHelp": "至少一个分区受阻。请排除故障后重新初始化受影响的消费者。其他分区仍可能继续接收消息。",
     "RecoveringHelp": "提供者正在自动重试。",
     "RetainedError": "此处为保留的错误证据。主题恢复后，该记录可能仍然存在。",
-    "RetainedErrors": "提供者报告的最近 {0} 条保留错误。",
-    "Routing": "路由与生命周期",
-    "RegistrationHelp": "注册成员关系与传输投递情况相互独立。",
-    "LocalHelp": "该订阅使用进程内提供者，外部主题运行状态不适用。",
-    "NoMetadata": "此注册未记录任何元数据。"
-  },
-  "Overview": {
-    "TopicInspector": "主题运行证据"
+    "RetainedErrors": "提供者报告的最近 {0} 条保留错误。"
   },
   "ProviderDirectory": {
-    "Registrations": "注册数",
-    "Active": "活动注册",
-    "ReportedProblems": "已报告的主题问题",
-    "CountsHelp": "活动注册表示注册表中的活动成员，不代表消息投递成功。统计此服务键下处于恢复中、受阻或失败状态的分布式主题，包括没有匹配注册行的主题。"
+    "ReportedProblems": "已报告的主题问题"
   },
   "ProviderInspector": {
-    "Title": "提供者详情",
-    "Captured": "获取时间",
-    "Scope": "此详情在打开时固定所选提供者与订阅行的快照。能力表示提供者声明的契约，不代表传输当前可用。",
     "CapabilitiesHelp": "这些能力由提供者声明，此处不会执行发布或连接测试。",
-    "LoadingOptions": "正在检查访问权限并加载脱敏配置…",
-    "SubscriptionScope": "此快照中有 {0} 行属于当前服务键和总线范围。注册状态与已报告的主题运行状态相互独立。",
-    "Registration": "注册状态",
-    "Runtime": "主题运行状态",
-    "NotApplicable": "本地总线不适用",
-    "NotReported": "尚未报告",
-    "NotSelected": "未选择提供者。",
-    "ReloadOptions": "重新加载配置"
+    "LoadingOptions": "正在检查访问权限并加载脱敏配置…"
   },
   "TestBench": {
     "Accepted": "提供者已接受发布请求。",

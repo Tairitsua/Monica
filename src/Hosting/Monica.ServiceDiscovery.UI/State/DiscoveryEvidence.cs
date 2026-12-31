@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Domains.Models;
 using Monica.ServiceDiscovery.Models;
@@ -6,16 +7,23 @@ namespace Monica.ServiceDiscovery.UI.State;
 
 internal sealed class DiscoveryEvidence
 {
+    private readonly ImmutableDictionary<string, IReadOnlyList<EvictedInstance>> _history;
+
     public DiscoveryEvidence(DateTime at, ElectionConfig election, IReadOnlyList<RegisteredServiceStatus> services,
-        IReadOnlyList<DomainInfo> catalog, ApplicationTopologySnapshot topology, CurrentInstanceSnapshot host)
+        IReadOnlyList<DomainInfo> catalog, ApplicationTopologySnapshot topology, CurrentInstanceSnapshot host,
+        DiscoveryEvidence? previous = null, int retention = 0)
     {
         At = at;
         Election = election;
         Host = host;
         Topology = topology;
-        Services = services.Select(service => new ServiceRow(service, at, election))
-            .OrderByDescending(row => row.Attention).ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToArray();
-        ServiceById = Services.ToDictionary(service => service.Id, StringComparer.OrdinalIgnoreCase);
+        ServiceById = services.ToDictionary(service => service.AppId, service => new ServiceRow(service, at, election),
+            StringComparer.OrdinalIgnoreCase);
+        _history = ObserveDisappearances(previous, retention);
+        foreach (var row in ServiceById.Values)
+            row.EvictedInstances = _history.GetValueOrDefault(row.Id) ?? [];
+        Services = ServiceById.Values.OrderByDescending(row => row.Attention)
+            .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToArray();
         LocalRegistration = ServiceById.GetValueOrDefault(host.CurrentInstance.AppId)?.Instances.FirstOrDefault(instance =>
             instance.State.InstanceId == host.CurrentInstance.InstanceId &&
             instance.State.Diagnostics?.Publication?.RunId == host.CurrentInstance.Diagnostics?.Publication?.RunId);
@@ -59,6 +67,31 @@ internal sealed class DiscoveryEvidence
             { } holder when holder.InstanceId == host.CurrentInstance.InstanceId => host.IsLeader ? "match" : "split",
             _ => host.IsLeader ? "split" : "sibling"
         };
+    }
+
+    // Compare only complete captures. Frozen inspectors keep their original rows and history.
+    private ImmutableDictionary<string, IReadOnlyList<EvictedInstance>> ObserveDisappearances(
+        DiscoveryEvidence? previous, int retention)
+    {
+        if (previous is null || retention <= 0)
+            return ImmutableDictionary.Create<string, IReadOnlyList<EvictedInstance>>(StringComparer.OrdinalIgnoreCase);
+
+        var history = previous._history;
+        foreach (var service in previous.Services)
+        {
+            var current = ServiceById.GetValueOrDefault(service.Id);
+            List<EvictedInstance>? missing = null;
+            foreach (var instance in service.State.Instances.Values)
+            {
+                if (current?.State.Instances.ContainsKey(instance.InstanceId) == true) continue;
+                (missing ??= []).Add(new(instance.InstanceId, instance.IsLeader, instance.AssemblyVersion,
+                    instance.LastHeartbeatTime, instance.RegistrationTime, At));
+            }
+
+            if (missing is not null)
+                history = history.SetItem(service.Id, service.EvictedInstances.Concat(missing).TakeLast(retention).ToArray());
+        }
+        return history;
     }
 
     public DateTime At { get; }
@@ -127,12 +160,14 @@ internal sealed record InstanceRow(InstanceState State, DateTime At, ElectionCon
     public string? Version => State.AssemblyVersion ?? State.ReleaseVersion;
 }
 
+internal sealed record EvictedInstance(string InstanceId, bool IsLeader, string? AssemblyVersion,
+    DateTime LastHeartbeatTime, DateTime RegistrationTime, DateTime EvictionTime);
+
 internal sealed class ServiceRow
 {
     public ServiceRow(RegisteredServiceStatus state, DateTime at, ElectionConfig election)
     {
         State = state;
-        Domains = state.GetDomainNames().Order(StringComparer.Ordinal).ToArray();
         Instances = state.Instances.Values.Select(instance => new InstanceRow(instance, at, election))
             .OrderByDescending(instance => instance.State.IsLeader).ThenBy(instance => instance.State.InstanceId, StringComparer.Ordinal).ToArray();
         Versions = Instances.Select(instance => instance.Version).OfType<string>().Distinct(StringComparer.Ordinal).Order().ToArray();
@@ -142,14 +177,15 @@ internal sealed class ServiceRow
     public RegisteredServiceStatus State { get; }
     public string Id => State.AppId;
     public string Name => State.AppName;
-    public IReadOnlyList<string> Domains { get; }
+    public IReadOnlyList<string> Domains => State.DomainNames;
+    public IReadOnlyList<EvictedInstance> EvictedInstances { get; set; } = [];
     public IReadOnlyList<InstanceRow> Instances { get; }
     public IReadOnlyList<string> Versions { get; }
     public InstanceRow? Oldest { get; }
     public bool Offline => Instances.Count == 0;
     public bool Skew => Versions.Count > 1;
     public bool Overdue => Instances.Any(instance => instance.Health is "Unhealthy" or "Offline");
-    public bool Attention => Offline || Overdue || Skew || State.OverallStatus == ServiceStatus.Error || State.EvictedInstances.Count > 0;
+    public bool Attention => Offline || Overdue || Skew || State.OverallStatus == ServiceStatus.Error || EvictedInstances.Count > 0;
 }
 
 internal sealed record RoleObservation(string InstanceId, bool IsCurrentHost, bool IsLocalSnapshot, RegisteredRoleHealth? Report);

@@ -94,28 +94,22 @@
     },
     "Pages": {
       "Overview": {
-        "Title": "Scheduler overview",
-        "Description": "Review durable workload and recorded outcomes, then open the execution evidence that explains them."
+        "Title": "Scheduler overview"
       },
       "Catalog": {
-        "Title": "Job catalog",
-        "Description": "Find owner-scoped definitions, inspect their effective cadence and execution evidence, and control future admission."
+        "Title": "Job catalog"
       },
       "JobDetail": {
-        "Title": "Job details",
-        "Description": "Read one immutable declaration alongside its effective policy, schedule cursor, worker compatibility, and latest execution evidence."
+        "Title": "Job details"
       },
       "Executions": {
-        "Title": "Execution ledger",
-        "Description": "Find durable records, inspect captured settings and retained history, and request cooperative cancellation."
+        "Title": "Execution ledger"
       },
       "Statistics": {
-        "Title": "Scheduler analytics",
-        "Description": "Compare recorded completions in a bounded window, understand their elapsed duration, and inspect the jobs and records behind them."
+        "Title": "Scheduler analytics"
       },
       "Runtime": {
-        "Title": "Scheduler runtime",
-        "Description": "Inspect this host's local cycles and effective options, definition-backed owners in the shared scope, and optional service-registry observations."
+        "Title": "Scheduler runtime"
       }
     },
     "Scope": "Scope · {0}",
@@ -380,12 +374,6 @@
       "HoverHint": "Hover or focus a segment or state link to inspect its share"
     },
     "Analytics": {},
-    "Recent": {
-      "Title": "Latest ledger entries",
-      "Description": "Newest durable records, including skipped occurrences.",
-      "Empty": "No ledger records were found in this snapshot.",
-      "AllRecords": "Browse execution ledger"
-    },
     "RefreshFailed": "Showing the last accepted snapshot. The latest refresh failed: {0}"
   },
   "Catalog": {
@@ -881,7 +869,6 @@
     "Title": "Execution ledger",
     "Empty": "No durable executions match the current filters.",
     "Filters": {
-      "AriaLabel": "Execution search and filters",
       "Search": "Execution",
       "SearchPlaceholder": "Instance ID or job key",
       "AnyState": "Any state",
@@ -1237,7 +1224,6 @@
   },
   "Cleanup": {
     "Title": "Definition cleanup",
-    "Description": "Review obsolete definitions and remove only the work that has passed every prerequisite.",
     "Preview": "Preview cleanup",
     "ManualTitle": "Shared maintenance unavailable",
     "ManualBody": "Open an autonomous host connected to the shared scheduler store to review and remove definitions.",

@@ -37,7 +37,7 @@
                 <div class="telemetry-ladder-record">
                     <i class="telemetry-kind-mark @item.Family @(item.Unmeasured ? "is-unmeasured" : null)" aria-hidden="true"></i>
                     <div class="telemetry-ladder-id">
-                        <a class="telemetry-ladder-link mo-vl-mono" href="@InspectHref(item)" @ref="_links[item.Instrument.InstrumentId!]"
+                        <a class="telemetry-ladder-link mo-vl-mono" href="@InspectHref(item)" @ref="_links[item.Instrument.InstrumentId]"
                            tabindex="@(item == focus ? 0 : -1)" @onfocus="() => _focused = item.Instrument" @onclick:stopPropagation="true"
                            @onkeydown="args => MoveFocusAsync(args, visible, index)">@item.Instrument.Name</a>
                         <span class="telemetry-ladder-meter">
@@ -153,7 +153,7 @@
             "ArrowDown" => Math.Min(visible.Length - 1, index + 1),
             _ => index
         };
-        return next == index || !_links.TryGetValue(visible[next].Instrument.InstrumentId!, out var link)
+        return next == index || !_links.TryGetValue(visible[next].Instrument.InstrumentId, out var link)
             ? Task.CompletedTask : link.FocusAsync().AsTask();
     }
 

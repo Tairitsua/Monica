@@ -170,9 +170,9 @@ else
                                                         <span class="sw role-@MarkRole(instance) @(instance.State.IsLeader ? "is-diamond" : null)"
                                                             title="@T("hzReadoutInst", row.Name, instance.State.InstanceId, Num(instance.Age), T("hbHealth:" + instance.Health), T(instance.State.IsLeader ? "leaderStatuses:Leader" : "leaderStatuses:Follower"), instance.Version ?? "—")"></span>
                                                     }
-                                                    @if (row.State.EvictedInstances.Count > 0)
+                                                    @if (row.EvictedInstances.Count > 0)
                                                     {
-                                                        <span class="sv-dis-pill role-warning">@T("hzDisappearedTag", row.State.EvictedInstances.Count)</span>
+                                                        <span class="sv-dis-pill role-warning">@T("hzDisappearedTag", row.EvictedInstances.Count)</span>
                                                     }
                                                 </div>
                                             </div>
@@ -261,7 +261,7 @@ else
     private int Updating => Model.Services.Count(service => service.State.OverallStatus == ServiceStatus.Updating);
     private int Errors => Model.Services.Count(service => service.State.OverallStatus == ServiceStatus.Error);
     private int OverdueInstances => Instances.Count(IsOverdue);
-    private int Disappearances => Model.Services.Sum(service => service.State.EvictedInstances.Count);
+    private int Disappearances => Model.Services.Sum(service => service.EvictedInstances.Count);
 
     private IReadOnlyList<DiscoverySignature.Fact> Facts =>
     [
@@ -331,7 +331,7 @@ else
                 FindingMark(MoVisualRole.Error, failed.Name, failed.Id));
         }
 
-        if (services.FirstOrDefault(row => row.State.EvictedInstances.Count > 0) is { } disappeared)
+        if (services.FirstOrDefault(row => row.EvictedInstances.Count > 0) is { } disappeared)
         {
             yield return MoRichFinding.Compose(T("regFindingDisappeared"),
                 FindingMark(MoVisualRole.Neutral, T("regFindingDisappearedCount", Disappearances)),

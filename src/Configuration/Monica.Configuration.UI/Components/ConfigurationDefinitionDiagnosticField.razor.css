@@ -1,9 +1,0 @@
-.configuration-definition-diagnostic-field {
-    min-width: 0;
-}
-
-.configuration-definition-diagnostic-field-value {
-    overflow-wrap: anywhere;
-    color: var(--mo-color-text);
-    font-size: var(--mo-font-size-body-small);
-}

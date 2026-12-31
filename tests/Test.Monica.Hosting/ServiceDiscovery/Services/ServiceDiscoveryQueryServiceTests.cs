@@ -87,7 +87,7 @@ public sealed class ServiceDiscoveryQueryServiceTests
     public void DomainMembership_PreservesOrdinalDomainIdentities()
     {
         var service = new RegisteredServiceStatus { AppId = "app", AppName = "App", DomainNames = ["User", "user"] };
-        service.GetDomainNames().Should().Equal("User", "user");
+        service.DomainNames.Should().Equal("User", "user");
         service.BelongsToDomain("USER").Should().BeFalse();
     }
 
@@ -99,13 +99,13 @@ public sealed class ServiceDiscoveryQueryServiceTests
             AppId = "complete-app", AppName = "Complete application", ProjectName = "Host", InstanceId = "current",
             DomainNames = ["Flight", "User"], RoleIds = ["flight", "user.chat"]
         };
-        var legacy = new InstanceState
+        var peer = new InstanceState
         {
-            AppId = current.AppId, AppName = current.AppName, ProjectName = current.ProjectName, InstanceId = "legacy",
-            DomainName = "System"
+            AppId = current.AppId, AppName = current.AppName, ProjectName = current.ProjectName, InstanceId = "peer",
+            DomainNames = ["System", "User"]
         };
         var registry = Substitute.For<IRegistrationStateManager>();
-        registry.GetAllInstancesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new List<InstanceState> { current, legacy }));
+        registry.GetAllInstancesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new List<InstanceState> { current, peer }));
         var services = new ServiceCollection();
         services.AddSingleton(registry);
         services.AddSingleton<IServiceDiscoveryCatalogProvider>(new DefaultServiceDiscoveryCatalogProvider());
@@ -121,7 +121,7 @@ public sealed class ServiceDiscoveryQueryServiceTests
             var detail = await query.GetDomainDetailAsync(domain);
             var service = detail.RelatedServices.Should().ContainSingle().Subject;
             service.BelongsToDomain(domain).Should().BeTrue();
-            service.GetDomainNames().Should().BeEquivalentTo("Flight", "User", "System");
+            service.DomainNames.Should().Equal("Flight", "System", "User");
             service.RoleIds.Should().BeEquivalentTo("flight", "user.chat");
         }
         var snapshot = (await query.GetServicesStatusAsync()).Single();

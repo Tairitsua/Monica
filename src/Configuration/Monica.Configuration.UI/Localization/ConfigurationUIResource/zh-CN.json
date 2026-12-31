@@ -284,10 +284,8 @@
       "Title": "快照目录"
     },
     "Compare": {
-      "AgainstCurrent": "{0} → 最新保存 {1}",
-      "AgainstPrevious": "{0} -> {1}",
-      "CurrentOnly": "比较目标为最新保存的快照，而非当前写入目标文档。",
-      "PreviousPair": "起点为上一份保留的快照。快照编号可能不连续。",
+      "MissingVersion": "{0}（未加载）",
+      "OutsideList": "最近 200 份已保存的快照中找不到所选版本，请重新选择两个可用版本。",
       "NoSelection": "选择原始与目标快照",
       "Unavailable": "无法加载所选快照的比较结果。"
     },
@@ -313,7 +311,6 @@
       }
     },
     "Diff": {
-      "Title": "{0} -> {1}",
       "ChangedDefinitions": "{0} 个配置定义变化",
       "NoChanges": "这两份快照之间没有配置定义值变化。",
       "Kinds": {

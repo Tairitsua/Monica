@@ -13,34 +13,7 @@
       "Retry": "Retry"
     }
   },
-  "ProviderList": {
-    "Labels": {
-      "RegisteredProviders": "Registered StateStore Providers"
-    },
-    "Actions": {
-      "Refresh": "Refresh"
-    },
-    "Messages": {
-      "NoProvidersFound": "No registered StateStore Providers found"
-    }
-  },
-  "ProviderCard": {
-    "Labels": {
-      "KeyScanning": "Key Scanning",
-      "NoScanningSupport": "No Scanning Support",
-      "Distributed": "Distributed",
-      "HasConfiguration": "Configuration"
-    },
-    "Actions": {
-      "ViewDetails": "View Details"
-    }
-  },
   "ProviderDetail": {
-    "Tabs": {
-      "Overview": "Overview",
-      "Options": "Options",
-      "ConfigOptions": "Configuration Options"
-    },
     "ProviderTypes": {
       "Memory": "In-memory",
       "Redis": "Redis",
@@ -53,23 +26,15 @@
       "StorageMode": "Storage Mode",
       "Distributed": "Distributed",
       "LocalMemory": "Local Memory",
-      "ImplementationType": "Implementation Type",
-      "SupportedCapabilities": "Supported Capabilities"
-    },
-    "Capabilities": {
-      "KeyScanning": "Key Scanning",
-      "NoScanning": "No Scanning Support",
-      "BulkOperations": "Bulk Operations"
+      "ImplementationType": "Implementation Type"
     },
     "Messages": {
-      "ConfigurationDescription": "Finalized module configuration for this provider and service profile.",
       "ConfigurationShared": "This provider uses shared infrastructure and has no dedicated module configuration projection.",
       "ConfigurationAccessDenied": "You are not authorized to inspect this provider's configuration diagnostics.",
       "ConfigurationLoadFailed": "Configuration diagnostics are unavailable. The ModuleSystem diagnostics facade may not be registered for this host.",
       "ConfigurationDefaultProfileFallback": "Service key '{0}' does not own a named option profile, so this view shows the provider module's shared default configuration."
     },
     "Actions": {
-      "Close": "Close",
       "RetryConfiguration": "Retry"
     }
   },
@@ -86,7 +51,6 @@
     "Labels": {
       "KeyPattern": "Key Pattern (e.g., user:*, session:*)",
       "KeyName": "Key Name (Full Name)",
-      "ValuePreview": "Value",
       "ExactLookupMode": "Exact Lookup",
       "PatternSearchMode": "Pattern Scan",
       "DefaultProvider": "Default",
@@ -174,9 +138,6 @@
     }
   },
   "KeyValuePreview": {
-    "Actions": {
-      "LoadValue": "Load Value"
-    },
     "Labels": {
       "Empty": "(Empty)"
     }
@@ -214,7 +175,6 @@
     "Navigation": "State store pages",
     "Providers": "Storage providers",
     "Browser": "Data browser",
-    "Provider": "PROVIDER",
     "SwitchDataContext": "Switch data context",
     "SearchProviders": "Search providers",
     "NoProviderMatches": "No matching providers",
@@ -223,10 +183,8 @@
     "DefaultRegistration": "Default IStateStore",
     "ScanAndExact": "Scan + exact lookup",
     "ExactOnly": "Exact only",
-    "BrowseData": "Browse data",
     "BrowserCapabilities": "Browser capabilities",
     "BulkDelete": "Bulk delete",
-    "ModuleOptions": "Module options · read-only diagnostics",
     "ResultViews": "Result views",
     "ListView": "List view",
     "TreeView": "Tree view",

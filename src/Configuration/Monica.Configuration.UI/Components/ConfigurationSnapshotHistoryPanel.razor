@@ -124,7 +124,6 @@ else
     </MoAuthorize>;
 
     [Parameter, EditorRequired] public IReadOnlyList<ConfigurationSnapshotSummary> Versions { get; set; } = [];
-    [Parameter, EditorRequired] public string CurrentVersionLabel { get; set; } = string.Empty;
     /// <summary>Gets or sets the newest retained snapshot, which the store protects from deletion.</summary>
     [Parameter] public long? LatestVersion { get; set; }
     /// <summary>Gets or sets whether the parent is reconciling its retained snapshot list.</summary>

@@ -107,22 +107,10 @@
     public JobOperationalSummary Summary { get; set; } = null!;
 
     /// <summary>
-    /// Gets whether the owning detail page is refreshing.
-    /// </summary>
-    [Parameter]
-    public bool IsRefreshing { get; set; }
-
-    /// <summary>
     /// Gets whether an operator mutation is being persisted.
     /// </summary>
     [Parameter]
     public bool IsMutating { get; set; }
-
-    /// <summary>
-    /// Gets the callback that refreshes the owning operational snapshot.
-    /// </summary>
-    [Parameter]
-    public EventCallback OnRefresh { get; set; }
 
     /// <summary>
     /// Gets the callback that opens the complete recurring schedule and policy editor.

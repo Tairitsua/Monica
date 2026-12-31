@@ -20,7 +20,7 @@ builder.AddMonica(monica =>
 - **Key options:** `IncludeListeningAddresses` defaults to `true`, `SkipRegistrationWait` to `false`, `RegistrationWaitTimeout` to 5 min, and `ElectionConfig.HeartbeatPeriodSeconds` to 15 s.
 - **Heartbeat retries.** Service discovery registers its own Polly pipeline, `"service-discovery"`. A failed heartbeat gets up to five retries with exponential backoff and jitter starting at two seconds. The next heartbeat period still runs after exhaustion.
 - **Manual mode (`Application:AutonomousWork = false`):** retains registry queries and catalog reads, but skips registration, heartbeats, election, and lease mutations (`IServiceRegistrationCoordinator.IsRegistered` stays `false`). Use `IServiceRegistrationCoordinator.WaitForRegistrationAsync` to wait for membership. It returns `false` immediately in Manual mode.
-- **Queries:** inject `ServiceDiscoveryFacade` (`GetServicesStatusAsync`, `GetMergedServicesStatusAsync`, `GetDomainsAsync`, `GetDomainDetailAsync`, `GetRegistryLeaderStatusAsync`) and check `Result<T>`. For the companion UI, see [service discovery workbench](service-discovery-workbench.md).
+- **Queries:** Inject `ServiceDiscoveryFacade` and check `Result<T>`. Use `GetServicesStatusAsync` for live registrations, `CaptureServicesAsync` to include predefined services, `CaptureDomainsAsync` for the catalog and `GetDomainDetailAsync` for one domain. For the companion UI, see [service discovery workbench](service-discovery-workbench.md).
 
 ## Share runtime evidence across replicas
 
@@ -52,12 +52,12 @@ Election uses `IExclusiveLeaseStore` and `LeaseCoordinator` rather than StateSto
 
 ## Address and environment metadata
 
-- **Domains & catalog:** under `AddApplicationModel()`, registration reports `RoleIds` and `DomainNames`; domain labels come from Core's [domain catalog](../../monica-infra-hosting/references/domain-catalog.md) and predefined services from `Deployment:Applications` plus `ModuleServiceDiscoveryOption.PredefinedServices` (unique AppIds).
+- **Domains & catalog:** Registration reports `RoleIds` and `DomainNames` from active roles under `AddApplicationModel()`. A standalone host reports its configured `DomainName` in the same list, or an empty list when unset. Service membership combines domain IDs across replicas using ordinal comparison. Domain labels come from Core's [domain catalog](../../monica-infra-hosting/references/domain-catalog.md) and predefined services from `Deployment:Applications` plus `ModuleServiceDiscoveryOption.PredefinedServices` (unique AppIds).
 - **Environment variables & Kubernetes NodePort:** add environment variable names to `ModuleServiceDiscoveryOption.MetadataEnvironmentVariables` (re-evaluated on every full registration/heartbeat). For Kubernetes NodePort publication (`K8S_LISTENING_ADDRESSES`), add the key to both `MetadataEnvironmentVariables` and `ModuleServiceDiscoveryUIOption.DisplayMetadataKeys`; see `$monica-infra-devops` (`references/k8s-workspace.md#publish-the-current-services-nodeport-addresses`).
 
 ## Captured diagnostics and provider reads
 
-`CaptureServicesAsync`, `CaptureDomainsAsync`, `CaptureTopologyAsync`, and `CaptureCurrentInstanceAsync` return detached `Result<T>` snapshots (storage/enumeration failures propagate as errors rather than empty lists).
+`CaptureServicesAsync`, `CaptureDomainsAsync`, `CaptureTopologyAsync`, and `CaptureCurrentInstanceAsync` return detached `Result<T>` snapshots. A failed provider read returns an error. Only the UI circuit tracks disappearances between successful captures.
 
 - Unexpired `reg:{AppId}:{InstanceId}` entries map to `Running` (presence only, **not** a health probe); predefined services without registrations report `Offline`.
 - `CaptureTopologyAsync()` projects [static contract calls](../../monica-infra-hosting/references/application-model.md#compiled-api-dependency-evidence) between domain and role assemblies by operation ID. Local availability means an execution binding is packaged. Placement, binding availability and request authority determine the call path. Role health never changes placement or closes admission. Consult the operation manifest for calls originating in a host or shared infrastructure assembly.

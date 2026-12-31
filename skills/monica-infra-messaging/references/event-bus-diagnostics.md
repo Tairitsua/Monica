@@ -48,7 +48,9 @@ Provider `ServiceKey` comparisons are ordinal and case-sensitive (`null` default
 
 - **Publish runtime payload (`EventBusTestService.PublishRuntimePayloadAsync`):** sends through the selected transport and **bypasses `[Outbox]` staging**. Distributed success confirms transport acceptance only.
 - **Deliver locally to one handler (`PrepareLocalTestMessage` + `DeliverLocalTestMessageAsync`):** invokes `IEventReceiveDispatcher.DispatchTestAsync` for one `Active` or `Held` subscription through the real transaction and Inbox pipeline without publishing to a broker, advancing offsets, or activating a `Held` subscription. Explicit Replay reuses the original message ID so `[Inbox]` deduplication can be verified.
-- **Temporary listeners:** row listeners require an `Automatic` subscription and retain up to `TestListenerMessageLimit` (default 20) in-memory messages; standalone listeners retain up to 100 messages on the default distributed bus.
+- **Row listeners** require an `Automatic` subscription and retain up to `TestListenerMessageLimit` (default 20) in-memory messages. They remain active when the dialog closes.
+- **Standalone publishing** uses `PublishStandaloneMessageAsync(message, topic, ct)`. Match the returned `MessageId` with a receipt to verify delivery. Publishing requires no listener lease.
+- **Standalone listeners** retain up to 100 messages on the default bus. Acquire an exclusive lease with `await using var lease = await testService.AcquireStandaloneListenerLeaseAsync(viewLifetimeToken)`. Check `lease.Snapshot` before calling `lease.SubscribeAsync(topic)`. Await `lease.UnsubscribeAsync()` before releasing control. If removal fails, the next lease in this scope adopts the same subscription and can retry removal.
 
 ## Programmatic change feeds
 

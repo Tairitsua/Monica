@@ -27,9 +27,10 @@ namespace Monica.EventBus.UI.State;
 /// Event bus test service for managing test publishing, listener sessions, and message collection.
 /// </summary>
 /// <remarks>
-/// The DI scope owns this service and its row-level listener handles. Row start, stop, and scope cleanup operations
-/// serialize; failed removal retains the exact handle for retry. Scope retirement rejects new row starts and drains
-/// already admitted starts before cleanup. Components borrow the service and must not dispose it when a dialog closes.
+/// The DI scope owns both row and standalone listener handles. Use <see cref="AcquireStandaloneListenerLeaseAsync"/>
+/// for exclusive control of the standalone listener. Each listener kind serializes starts, stops and scope cleanup
+/// independently. Failed removal retains the exact handle for retry. Scope retirement rejects new starts and drains
+/// admitted starts before cleanup. Components borrow the service and must not dispose it.
 /// </remarks>
 public sealed class EventBusTestService(
     IPermissionAuthorizer authorizer,
@@ -48,13 +49,12 @@ public sealed class EventBusTestService(
     private readonly SemaphoreSlim _runtimeListenerGate = new(1, 1);
     private int _runtimeListenersRetired;
     private readonly ConcurrentQueue<ReceivedTestMessage> _receivedMessages = new();
-    private readonly object _legacySubscriptionLock = new();
-    private readonly SemaphoreSlim _legacySubscriptionGate = new(1, 1);
+    private readonly object _standaloneLock = new();
+    private readonly SemaphoreSlim _standaloneListenerGate = new(1, 1);
     private readonly SemaphoreSlim _standaloneLeaseGate = new(1, 1);
     private readonly CancellationTokenSource _standaloneRetirement = new();
     private IEventSubscription? _activeSubscription;
     private EventBusStandaloneListenerLease? _standaloneLease;
-    private string? _currentTopicName;
     private bool _standaloneRetired;
 
     /// <summary>
@@ -64,23 +64,9 @@ public sealed class EventBusTestService(
     {
         get
         {
-            lock (_legacySubscriptionLock)
+            lock (_standaloneLock)
             {
                 return _activeSubscription != null;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Gets the standalone subscription's topic, retained until its exact registry handle is successfully removed.
-    /// </summary>
-    public string? CurrentTopicName
-    {
-        get
-        {
-            lock (_legacySubscriptionLock)
-            {
-                return _currentTopicName;
             }
         }
     }
@@ -92,14 +78,14 @@ public sealed class EventBusTestService(
     /// Waits until the previous lease releases ownership. Cancel and await a pending acquisition during component
     /// retirement; a returned lease must always be disposed. The service serializes listener operations separately,
     /// so acquisition cannot race a previous owner's admitted start/stop. Scoped-service disposal cancels waiters and
-    /// rejects new leases. Legacy unleased start/stop calls cannot interrupt an active component lease.
+    /// rejects new leases.
     /// </remarks>
     /// <exception cref="OperationCanceledException">Acquisition was cancelled by the caller or scoped-service retirement.</exception>
     /// <exception cref="ObjectDisposedException">The scoped service has already retired.</exception>
     public async Task<EventBusStandaloneListenerLease> AcquireStandaloneListenerLeaseAsync(CancellationToken cancellationToken)
     {
         CancellationTokenSource admission;
-        lock (_legacySubscriptionLock)
+        lock (_standaloneLock)
         {
             ObjectDisposedException.ThrowIf(_standaloneRetired, this);
             admission = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _standaloneRetirement.Token);
@@ -110,19 +96,14 @@ public sealed class EventBusTestService(
             await _standaloneLeaseGate.WaitAsync(admission.Token);
             try
             {
-                await _legacySubscriptionGate.WaitAsync(admission.Token);
-                try
+                lock (_standaloneLock)
                 {
-                    lock (_legacySubscriptionLock)
-                    {
-                        admission.Token.ThrowIfCancellationRequested();
-                        ObjectDisposedException.ThrowIf(_standaloneRetired, this);
-                        var lease = new EventBusStandaloneListenerLease(this);
-                        _standaloneLease = lease;
-                        return lease;
-                    }
+                    admission.Token.ThrowIfCancellationRequested();
+                    ObjectDisposedException.ThrowIf(_standaloneRetired, this);
+                    var lease = new EventBusStandaloneListenerLease(this);
+                    _standaloneLease = lease;
+                    return lease;
                 }
-                finally { _legacySubscriptionGate.Release(); }
             }
             catch
             {
@@ -134,37 +115,33 @@ public sealed class EventBusTestService(
 
     internal EventBusStandaloneListenerSnapshot? GetStandaloneListenerSnapshot(EventBusStandaloneListenerLease lease)
     {
-        lock (_legacySubscriptionLock)
+        lock (_standaloneLock)
         {
-            return ReferenceEquals(_standaloneLease, lease) && !lease.IsRetired && !_standaloneRetired
-                && _activeSubscription is { } subscription && _currentTopicName is { } topic
-                    ? new EventBusStandaloneListenerSnapshot(subscription.Id, topic)
-                    : null;
+            return !_standaloneRetired && IsStandaloneOwner(lease) && _activeSubscription is { } subscription
+                ? new EventBusStandaloneListenerSnapshot(subscription.Id, subscription.TopicName)
+                : null;
         }
     }
 
     internal async Task ReleaseStandaloneLeaseAsync(EventBusStandaloneListenerLease lease)
     {
-        await _legacySubscriptionGate.WaitAsync();
+        await _standaloneListenerGate.WaitAsync();
         try
         {
-            lock (_legacySubscriptionLock)
+            lock (_standaloneLock)
             {
                 if (ReferenceEquals(_standaloneLease, lease)) _standaloneLease = null;
             }
         }
         finally
         {
-            _legacySubscriptionGate.Release();
+            _standaloneListenerGate.Release();
             _standaloneLeaseGate.Release();
         }
     }
 
-    internal Task<Result<IEventSubscription>> SubscribeForLeaseAsync(EventBusStandaloneListenerLease lease, string topicName) =>
-        SubscribeToTestTopicCoreAsync(topicName, lease);
-
-    internal Task<Result> UnsubscribeForLeaseAsync(EventBusStandaloneListenerLease lease) =>
-        UnsubscribeFromTestTopicCoreAsync(lease);
+    private bool IsStandaloneOwner(EventBusStandaloneListenerLease lease) =>
+        ReferenceEquals(_standaloneLease, lease) && !lease.IsRetired;
 
     /// <summary>
     /// Creates a formatted JSON example for the event type behind a subscription.
@@ -515,13 +492,13 @@ public sealed class EventBusTestService(
         }
     }
 
-    /// <summary>
-    /// Publish standalone test-panel message.
-    /// </summary>
-    public async Task<Result> PublishTestMessageAsync(string message, string? topicName, CancellationToken cancellationToken = default) =>
-        (await PublishStandaloneMessageAsync(message, topicName, cancellationToken)).WithoutData();
-
-    internal async Task<Result<TestEventMessage>> PublishStandaloneMessageAsync(string message, string? topicName, CancellationToken cancellationToken)
+    /// <summary>Publishes a test message to the default bus without acquiring a listener.</summary>
+    /// <param name="message">Nonblank test content.</param>
+    /// <param name="topicName">Exact nonblank topic name.</param>
+    /// <param name="cancellationToken">Token for authorization and delivery to the bus.</param>
+    /// <returns>The published message, including its correlation ID, or the authorization or publication failure.</returns>
+    public async Task<Result<TestEventMessage>> PublishStandaloneMessageAsync(
+        string message, string? topicName, CancellationToken cancellationToken = default)
     {
         var decision = await authorizer.AuthorizeAsync(EventBusPermissions.Manage, ct: cancellationToken);
         if (!decision.IsAllowed) return decision.ToFailure<TestEventMessage>();
@@ -538,13 +515,7 @@ public sealed class EventBusTestService(
                 return Result.Failure<TestEventMessage>(localizer["Services:Common:TopicNameRequired"]);
             }
 
-            var testMessage = new TestEventMessage
-            {
-                Message = message,
-                CreatedAt = DateTime.UtcNow,
-                MessageId = Guid.NewGuid().ToString()
-            };
-
+            var testMessage = new TestEventMessage { Message = message };
             await serviceProvider.GetRequiredService<IEventBus>().PublishAsync(testMessage, topicName, cancellationToken);
 
             logger.LogInformation("Published test message {MessageId} to EventBus topic {TopicName}", testMessage.MessageId, topicName);
@@ -558,25 +529,13 @@ public sealed class EventBusTestService(
         }
     }
 
-    /// <summary>
-    /// Subscribes the standalone test panel to a topic on the default event bus.
-    /// </summary>
-    /// <param name="topicName">The exact topic to subscribe to; an empty or whitespace topic is rejected.</param>
-    /// <returns>The owned subscription, or a failure if another subscription is owned or this service has retired.</returns>
-    /// <remarks>
-    /// Standalone start and stop operations serialize. The scoped service owns the resulting handle until successful
-    /// registry removal. This API does not accept cancellation; a retiring component must await its admitted operation.
-    /// </remarks>
-    public Task<Result<IEventSubscription>> SubscribeToTestTopicAsync(string topicName) =>
-        SubscribeToTestTopicCoreAsync(topicName, null);
-
-    private async Task<Result<IEventSubscription>> SubscribeToTestTopicCoreAsync(
-        string topicName, EventBusStandaloneListenerLease? lease)
+    internal async Task<Result<IEventSubscription>> SubscribeForLeaseAsync(
+        EventBusStandaloneListenerLease lease, string topicName)
     {
         var decision = await authorizer.AuthorizeAsync(EventBusPermissions.Manage);
         if (!decision.IsAllowed) return decision.ToFailure<IEventSubscription>();
 
-        await _legacySubscriptionGate.WaitAsync();
+        await _standaloneListenerGate.WaitAsync();
         try
         {
             if (string.IsNullOrWhiteSpace(topicName))
@@ -584,10 +543,10 @@ public sealed class EventBusTestService(
                 return Result.Failure<IEventSubscription>(localizer["Services:Common:TopicNameRequired"]);
             }
 
-            lock (_legacySubscriptionLock)
+            lock (_standaloneLock)
             {
                 ObjectDisposedException.ThrowIf(_standaloneRetired, this);
-                EnsureStandaloneOwner(lease);
+                ObjectDisposedException.ThrowIf(!IsStandaloneOwner(lease), lease);
                 if (_activeSubscription != null)
                 {
                     return Result.Failure<IEventSubscription>(localizer["Services:Test:ActiveSubscriptionExists"]);
@@ -617,10 +576,9 @@ public sealed class EventBusTestService(
                 return Task.CompletedTask;
             }, topicName);
 
-            lock (_legacySubscriptionLock)
+            lock (_standaloneLock)
             {
                 _activeSubscription = subscription;
-                _currentTopicName = topicName;
             }
 
             logger.LogInformation("已订阅测试主题: {TopicName}", topicName);
@@ -633,62 +591,51 @@ public sealed class EventBusTestService(
         }
         finally
         {
-            _legacySubscriptionGate.Release();
+            _standaloneListenerGate.Release();
         }
     }
 
-    /// <summary>
-    /// Removes the exact standalone test subscription from the registry.
-    /// </summary>
-    /// <returns>Success when removal completes or no subscription is owned; otherwise a retryable failure.</returns>
-    /// <remarks>
-    /// Start and stop operations serialize. A failed removal retains the handle and topic, preventing a replacement
-    /// start from silently abandoning it. Call this method again to retry. The operation has no cancellation parameter.
-    /// </remarks>
-    public Task<Result> UnsubscribeFromTestTopicAsync() => UnsubscribeFromTestTopicCoreAsync(null);
-
-    private async Task<Result> UnsubscribeFromTestTopicCoreAsync(
-        EventBusStandaloneListenerLease? lease, bool forceScopeCleanup = false)
+    internal async Task<Result> UnsubscribeForLeaseAsync(EventBusStandaloneListenerLease lease)
     {
-        if (!forceScopeCleanup)
-        {
-            var decision = await authorizer.AuthorizeAsync(EventBusPermissions.Manage);
-            if (!decision.IsAllowed) return decision.ToFailure();
-        }
+        var decision = await authorizer.AuthorizeAsync(EventBusPermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure();
 
-        await _legacySubscriptionGate.WaitAsync();
+        await _standaloneListenerGate.WaitAsync();
         try
         {
-            IEventSubscription? subscription;
-
-            lock (_legacySubscriptionLock)
+            lock (_standaloneLock)
             {
-                if (!forceScopeCleanup) EnsureStandaloneOwner(lease);
-                subscription = _activeSubscription;
+                if (!IsStandaloneOwner(lease)) return Result.Failure(localizer["Services:Test:UnsubscribeFailed"]);
             }
 
-            if (subscription != null)
-            {
-                await subscriptionRegistry.UnsubscribeAsync(subscription.Id);
-                lock (_legacySubscriptionLock)
-                {
-                    _activeSubscription = null;
-                    _currentTopicName = null;
-                }
+            return await StopStandaloneListenerCoreAsync();
+        }
+        finally
+        {
+            _standaloneListenerGate.Release();
+        }
+    }
 
-                logger.LogInformation("已取消订阅测试主题");
+    // Both the authorized lease owner and scope cleanup hold the listener gate through registry removal.
+    private async Task<Result> StopStandaloneListenerCoreAsync()
+    {
+        if (_activeSubscription is not { } subscription) return Result.Success();
+
+        try
+        {
+            await subscriptionRegistry.UnsubscribeAsync(subscription.Id);
+            lock (_standaloneLock)
+            {
+                _activeSubscription = null;
             }
 
+            logger.LogInformation("Stopped EventBus UI standalone listener {SubscriptionId}", subscription.Id);
             return Result.Success();
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "取消订阅失败");
+            logger.LogError(ex, "Failed to stop EventBus UI standalone listener {SubscriptionId}", subscription.Id);
             return Result.Failure(localizer["Services:Test:UnsubscribeFailed"]);
-        }
-        finally
-        {
-            _legacySubscriptionGate.Release();
         }
     }
 
@@ -722,7 +669,7 @@ public sealed class EventBusTestService(
     {
         Interlocked.Exchange(ref _runtimeListenersRetired, 1);
         bool firstRetirement;
-        lock (_legacySubscriptionLock)
+        lock (_standaloneLock)
         {
             firstRetirement = !_standaloneRetired;
             _standaloneRetired = true;
@@ -743,22 +690,19 @@ public sealed class EventBusTestService(
             _runtimeListenerGate.Release();
         }
 
-        await UnsubscribeFromTestTopicCoreAsync(null, forceScopeCleanup: true);
+        await _standaloneListenerGate.WaitAsync();
+        try
+        {
+            await StopStandaloneListenerCoreAsync();
+        }
+        finally
+        {
+            _standaloneListenerGate.Release();
+        }
+
         if (firstRetirement) _standaloneRetirement.Dispose();
         _receivedMessages.Clear();
         logger.LogInformation("EventBusTestService 已释放");
-    }
-
-    private void EnsureStandaloneOwner(EventBusStandaloneListenerLease? lease)
-    {
-        if (lease is not null)
-        {
-            ObjectDisposedException.ThrowIf(lease.IsRetired || !ReferenceEquals(_standaloneLease, lease), lease);
-        }
-        else if (_standaloneLease is not null)
-        {
-            throw new InvalidOperationException("Standalone listener control is held by a component-owned lease.");
-        }
     }
 
     private IEventSubscription? GetSourceSubscription(EventSubscriptionId subscriptionId)

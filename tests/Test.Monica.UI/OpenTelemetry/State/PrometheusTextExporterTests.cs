@@ -105,22 +105,18 @@ public sealed class PrometheusTextExporterTests
         samples.Distinct(StringComparer.Ordinal).Should().HaveCount(2);
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public void Export_WhenCollectorIdentityIsMissing_ShouldUseAnExplicitExportLocalIdentityWithoutColliding(string? missingId)
+    [Fact]
+    public void Export_WhenInstrumentsShareAllMetadata_ShouldDistinguishTheirCollectorIds()
     {
-        var exported = PrometheusTextExporter.Export(CreateSnapshot(
-            CreateInstrument(instrumentId: missingId),
-            CreateInstrument(instrumentId: missingId),
-            CreateInstrument(instrumentId: "0")));
+        var snapshot = CreateSnapshot(CreateInstrument(instrumentId: "second"), CreateInstrument(instrumentId: "first"));
+
+        var exported = PrometheusTextExporter.Export(snapshot);
         var samples = GetSamples(exported, "monica_diagnostic_current_value");
 
-        samples.Should().HaveCount(3);
-        samples.Distinct(StringComparer.Ordinal).Should().HaveCount(3);
-        samples.Should().Contain(line => line.Contains("instrument_id=\"0\",instrument_id_source=\"snapshot\"", StringComparison.Ordinal));
-        samples.Should().Contain(line => line.Contains("instrument_id=\"1\",instrument_id_source=\"snapshot\"", StringComparison.Ordinal));
-        samples.Should().Contain(line => line.Contains("instrument_id=\"0\",instrument_id_source=\"collector\"", StringComparison.Ordinal));
+        samples.Should().HaveCount(2);
+        samples[0].Should().Contain("instrument_id=\"first\"");
+        samples[1].Should().Contain("instrument_id=\"second\"");
+        exported.Should().NotContain("instrument_id_source");
     }
 
     [Theory]
@@ -267,7 +263,7 @@ public sealed class PrometheusTextExporterTests
 
     private static InstrumentSnapshot CreateInstrument(
         string name = "native.value",
-        string? instrumentId = "instrument-1",
+        string instrumentId = "instrument-1",
         string meterName = "Meter",
         string? meterVersion = "1",
         string kind = "Gauge",

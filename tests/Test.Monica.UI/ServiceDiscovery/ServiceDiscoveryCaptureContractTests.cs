@@ -135,6 +135,7 @@ public sealed class ServiceDiscoveryCaptureContractTests
         var snapshot = result.Data!;
         snapshot.IsLeaderElectionEnabled.Should().Be(electionEnabled);
         snapshot.CurrentInstance.AppId.Should().Be(ServiceDiscoveryTestApplicationFactory.AppId);
+        snapshot.CurrentInstance.DomainNames.Should().Equal("Infrastructure");
         var capturedLease = Assert.IsType<LeaderState>(snapshot.ClusterLeaderState);
         capturedLease.InstanceId.Should().Be("stored-leader");
         capturedLease.AppId.Should().Be(ServiceDiscoveryTestApplicationFactory.AppId);
@@ -270,7 +271,7 @@ public sealed class ServiceDiscoveryCaptureContractTests
         AppName = "Remote service",
         InstanceId = "remote-instance",
         ProjectName = "Operations",
-        DomainName = "Dispatch",
+        DomainNames = ["Dispatch"],
         Status = ServiceStatus.Error,
         IsLeader = true,
         BuildTime = new DateTime(2026, 10, 9, 0, 0, 0, DateTimeKind.Utc),

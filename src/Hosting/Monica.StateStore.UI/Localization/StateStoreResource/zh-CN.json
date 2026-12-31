@@ -13,34 +13,7 @@
       "Retry": "重试"
     }
   },
-  "ProviderList": {
-    "Labels": {
-      "RegisteredProviders": "已注册的 StateStore Provider"
-    },
-    "Actions": {
-      "Refresh": "刷新"
-    },
-    "Messages": {
-      "NoProvidersFound": "未发现已注册的 StateStore Provider"
-    }
-  },
-  "ProviderCard": {
-    "Labels": {
-      "KeyScanning": "Key 扫描",
-      "NoScanningSupport": "不支持扫描",
-      "Distributed": "分布式",
-      "HasConfiguration": "有配置项"
-    },
-    "Actions": {
-      "ViewDetails": "查看详情"
-    }
-  },
   "ProviderDetail": {
-    "Tabs": {
-      "Overview": "概览",
-      "Options": "配置选项",
-      "ConfigOptions": "配置选项"
-    },
     "ProviderTypes": {
       "Memory": "内存缓存",
       "Redis": "Redis",
@@ -53,23 +26,15 @@
       "StorageMode": "存储模式",
       "Distributed": "分布式",
       "LocalMemory": "本地内存",
-      "ImplementationType": "实现类型",
-      "SupportedCapabilities": "支持的能力"
-    },
-    "Capabilities": {
-      "KeyScanning": "Key 扫描",
-      "NoScanning": "不支持扫描",
-      "BulkOperations": "批量操作"
+      "ImplementationType": "实现类型"
     },
     "Messages": {
-      "ConfigurationDescription": "展示此 Provider 及其服务配置档案的最终模块配置。",
       "ConfigurationShared": "该 Provider 使用共享基础设施，没有独立的模块配置投影。",
       "ConfigurationAccessDenied": "当前用户无权检查此 Provider 的配置诊断。",
       "ConfigurationLoadFailed": "无法读取配置诊断；当前 Host 可能未注册 ModuleSystem 诊断门面。",
       "ConfigurationDefaultProfileFallback": "服务键“{0}”没有独立的命名配置档案，因此这里展示 Provider 模块的共享默认配置。"
     },
     "Actions": {
-      "Close": "关闭",
       "RetryConfiguration": "重试"
     }
   },
@@ -86,7 +51,6 @@
     "Labels": {
       "KeyPattern": "Key 模式 (例如: user:*, session:*)",
       "KeyName": "Key 名称 (完整名称)",
-      "ValuePreview": "值",
       "ExactLookupMode": "精确查询",
       "PatternSearchMode": "模式扫描",
       "DefaultProvider": "默认",
@@ -174,9 +138,6 @@
     }
   },
   "KeyValuePreview": {
-    "Actions": {
-      "LoadValue": "加载值"
-    },
     "Labels": {
       "Empty": "(空)"
     }
@@ -214,7 +175,6 @@
     "Navigation": "状态存储页面",
     "Providers": "存储提供者",
     "Browser": "数据浏览器",
-    "Provider": "提供者",
     "SwitchDataContext": "切换数据上下文",
     "SearchProviders": "搜索提供者",
     "NoProviderMatches": "没有匹配的提供者",
@@ -223,10 +183,8 @@
     "DefaultRegistration": "默认 IStateStore",
     "ScanAndExact": "扫描 + 精确查询",
     "ExactOnly": "仅精确查询",
-    "BrowseData": "浏览数据",
     "BrowserCapabilities": "浏览器能力",
     "BulkDelete": "批量删除",
-    "ModuleOptions": "模块选项 · 只读诊断",
     "ResultViews": "结果视图",
     "ListView": "列表视图",
     "TreeView": "树形视图",

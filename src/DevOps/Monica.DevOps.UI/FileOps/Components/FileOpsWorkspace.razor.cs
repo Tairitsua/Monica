@@ -46,7 +46,6 @@ public partial class FileOpsWorkspace
     private string? _publishedUri, _approvedUri;
     private long _approvedDraft;
     private bool _retired, _initializing = true, _accessDenied, _policyWorking, _uploadOpen, _createActive;
-    private bool _legacyRedirect;
     private Task? _disposal;
     private IDisposable? _navigationGuard;
 
@@ -87,25 +86,13 @@ public partial class FileOpsWorkspace
             }
             else
             {
-                var requested = FileOpsViewQuery.Read(new Uri(Navigation.Uri));
-                _legacyRedirect = requested.LegacyPolicy && !_accessDenied;
                 _query = Session.FilesQuery;
-                if (!_legacyRedirect) await ApplyLocationAsync(requested with { LegacyPolicy = false });
+                await ApplyLocationAsync(FileOpsViewQuery.Read(new Uri(Navigation.Uri)));
             }
 
             _initializing = false;
             UpdateEvidence();
         });
-    }
-
-    protected override Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_retired && !_initializing && _legacyRedirect)
-        {
-            _legacyRedirect = false;
-            Navigation.NavigateTo(FileOpsPolicyPage.Href, replace: true);
-        }
-        return Task.CompletedTask;
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
@@ -121,8 +108,6 @@ public partial class FileOpsWorkspace
             await ApplyLocationAsync(FileOpsViewQuery.Read(new Uri(args.Location)));
             if (!_retired && string.Equals(Navigation.Uri, args.Location, StringComparison.Ordinal))
             {
-                if (_query.LegacyPolicy && !_accessDenied)
-                    Navigation.NavigateTo(FileOpsPolicyPage.Href, replace: true);
                 StateHasChanged();
             }
         }));
@@ -159,7 +144,7 @@ public partial class FileOpsWorkspace
             Publish(prior, replace: true);
             return;
         }
-        _query = Session.FilesQuery = requested with { File = SelectedPath, LegacyPolicy = false };
+        _query = Session.FilesQuery = requested with { File = SelectedPath };
         UpdateEvidence();
     }
 

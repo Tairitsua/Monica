@@ -24,8 +24,7 @@ public sealed class ServiceDiscoveryFacade(
     /// rather than a successful empty registry. Cancellation prevents the UI from adopting retired work.
     /// </summary>
     public Task<Result<List<RegisteredServiceStatus>>> CaptureServicesAsync(CancellationToken cancellationToken = default)
-        => CaptureAsync(async () => (await queryService.GetMergedServicesStatusAsync(cancellationToken))
-            .Select(ServiceDiscoverySnapshot.Copy).ToList(), cancellationToken);
+        => CaptureAsync(() => queryService.GetMergedServicesStatusAsync(cancellationToken), cancellationToken);
 
     /// <summary>Captures detached catalog entries. A successful empty catalog remains distinct from a failed read.</summary>
     public Task<Result<List<DomainInfo>>> CaptureDomainsAsync(CancellationToken cancellationToken = default)
@@ -163,42 +162,6 @@ public sealed class ServiceDiscoveryFacade(
         return Result.Success(_option.Election.Copy());
     }
 
-    public async Task<Result<List<RegisteredServiceStatus>>> GetMergedServicesStatusAsync()
-    {
-        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
-        if (!decision.IsAllowed) return decision.ToFailure<List<RegisteredServiceStatus>>();
-
-        try
-        {
-            return Result.Success(await queryService.GetMergedServicesStatusAsync());
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to get merged service status.");
-            return Result.Failure<List<RegisteredServiceStatus>>(localizer["Service:Errors:GetMergedServicesStatusFailed"].Value);
-        }
-    }
-
-    public async Task<Result<List<DomainInfo>>> GetDomainsAsync()
-    {
-        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
-        if (!decision.IsAllowed) return decision.ToFailure<List<DomainInfo>>();
-
-        try
-        {
-            return Result.Success(await queryService.GetDomainsAsync());
-        }
-        catch (InvalidOperationException)
-        {
-            return Result.Failure<List<DomainInfo>>(localizer["Service:Errors:InfoProviderNotConfigured"].Value);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to get service discovery domains.");
-            return Result.Failure<List<DomainInfo>>(localizer["Service:Errors:GetDomainsFailed"].Value);
-        }
-    }
-
     public async Task<Result<DomainDetailInfo>> GetDomainDetailAsync(string domainName)
     {
         var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
@@ -245,26 +208,6 @@ public sealed class ServiceDiscoveryFacade(
         {
             logger.LogError(ex, "Failed to get leader state.");
             return Result.Failure<LeaderState?>(localizer["Service:Errors:GetLeaderStateFailed"].Value);
-        }
-    }
-
-    public async Task<Result<CurrentInstanceSnapshot>> GetCurrentInstanceSnapshotAsync()
-    {
-        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
-        if (!decision.IsAllowed) return decision.ToFailure<CurrentInstanceSnapshot>();
-
-        try
-        {
-            return Result.Success(await queryService.GetCurrentInstanceSnapshotAsync());
-        }
-        catch (InvalidOperationException)
-        {
-            return Result.Failure<CurrentInstanceSnapshot>(localizer["CurrentInstance:Errors:ClientInfoNotConfigured"].Value);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to get current instance snapshot.");
-            return Result.Failure<CurrentInstanceSnapshot>(localizer["CurrentInstance:Errors:LoadFailed"].Value);
         }
     }
 

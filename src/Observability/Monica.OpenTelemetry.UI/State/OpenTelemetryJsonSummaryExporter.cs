@@ -108,7 +108,7 @@ internal static class OpenTelemetryJsonSummaryExporter
         IReadOnlyList<InstrumentSummary> Instruments);
 
     private sealed record InstrumentSummary(
-        string? InstrumentId,
+        string InstrumentId,
         string MeterName,
         string? MeterVersion,
         string Name,
