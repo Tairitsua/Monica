@@ -1,10 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
-using Monica.AI.Chat.Models;
 using Monica.AI.Models;
-using Monica.Core.Results;
 using Monica.Modules;
 using Monica.UI.Routing;
 
@@ -64,40 +61,34 @@ public partial class MoAssistant
         finally { _loading = false; }
     }
 
-    private async Task NewAsync(bool resetContext = true)
+    private ChatSessionDefaults SessionDefaults => new(Options.Value.ProviderId, Options.Value.ModelName,
+        Options.Value.SystemPrompt, L["Assistant:New"]);
+
+    private async Task NewAsync()
     {
         if (Busy) return;
+        _error = null;
         _loading = true;
-        _draft = "";
         try
         {
-            var options = Options.Value;
-            var result = await Chat.CreateSessionAsync(options.ProviderId, options.ModelName, options.SystemPrompt,
-                title: L["Assistant:New"], ct: _lifetime.Token);
-            if (result.IsFailure() || result.Data is not { } session) { _error = result.WithoutData().Message; return; }
-            await Workspace.AddSessionAsync(session, _lifetime.Token);
-            if (resetContext) Bridge.Pinned = null;
-            Runner.Error = _error = null;
+            if (await Runner.CreateSessionAsync(SessionDefaults, _lifetime.Token) is null || _disposed) return;
+            _draft = "";
+            _copied = false;
+            Bridge.Pinned = null;
             _focus = true;
         }
-        catch (OperationCanceledException) when (_disposed) { }
-        catch (Exception ex) { _error = ex.Message; }
         finally { _loading = false; }
     }
 
-    private async Task SendAsync()
+    private Task SendAsync()
     {
-        if (Busy || string.IsNullOrWhiteSpace(_draft)) return;
-        var message = _draft.Trim();
-        if (Session is null) await NewAsync(resetContext: false);
-        if (Busy || Session is not { } session) { _draft = message; return; }
-        _draft = "";
+        if (Busy) return Task.CompletedTask;
+        var draft = _draft;
         _error = null;
-        _copied = false;
-        await Runner.RunAsync(async ct =>
+        return Runner.SendAsync(draft, SessionDefaults, onAccepted: () =>
         {
-            if (session.Turns.Count == 0) await Chat.RenameAsync(session, message[..Math.Min(message.Length, 60)]);
-            await Runner.StartStreamAsync(session, Chat.SendMessageStreamingAsync(session, ChatUserInput.FromText(message), ct), ct);
+            if (_draft == draft) _draft = "";
+            _copied = false;
         });
     }
 

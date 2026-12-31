@@ -1,5 +1,4 @@
 using Monica.AI.Models;
-using Monica.Core.Results;
 using Monica.AI.UI.Shared.Components;
 
 namespace Monica.AI.UI.Chat.State;
@@ -91,20 +90,14 @@ public sealed partial class ChatPageState
         finally { IsHistoryUpdating = false; NotifyStateChanged(); }
     }
 
+    private ChatSessionDefaults SessionDefaults => new(CurrentProviderId, CurrentModelName, _options.DefaultSystemPrompt);
+
     private async Task<ChatSession?> TryCreateSessionAsync(bool discardAttachments = false)
     {
         if (_disposed || workspace.HasLoadFailure) return null;
         await RefreshProvidersAsync();
-        if (Providers.Count == 0) return null;
+        if (Providers.Count == 0 || _disposed) return null;
         if (discardAttachments && !await DiscardAttachmentsAsync()) return null;
-        var result = await chatFacade.CreateSessionAsync(CurrentProviderId, CurrentModelName,
-            systemPrompt: _options.DefaultSystemPrompt, ct: _lifetime.Token);
-        var error = result.WithoutData();
-        var session = result.Data;
-        if (result.IsFailure() || session is null) { SetError(error.Message); return null; }
-        if (_disposed) { await session.DisposeAsync(); return null; }
-        await workspace.AddSessionAsync(session, _lifetime.Token);
-        ErrorMessage = null;
-        return session;
+        return await runner.CreateSessionAsync(SessionDefaults, _lifetime.Token);
     }
 }

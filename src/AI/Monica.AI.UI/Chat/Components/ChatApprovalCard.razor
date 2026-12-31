@@ -5,8 +5,10 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="chat-approval-card">
-    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title='@L[Request.Source == "Tool" ? "Chat:Approval:ToolTitle" : "Chat:Approval:PendingTitle"]' >
-        <p>@(Request.Source == "Tool" ? L["Chat:Approval:ToolDescription", Request.ScriptName] : L["Chat:Approval:PendingDescription", Request.SkillName, Request.ScriptName])</p>
+    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title='@L[Request.SkillScript is null ? "Chat:Approval:ToolTitle" : "Chat:Approval:PendingTitle"]'>
+        <p>@(Request.SkillScript is { } script
+            ? L["Chat:Approval:PendingDescription", script.SkillName ?? "—", script.ScriptName ?? "—"]
+            : L["Chat:Approval:ToolDescription", Request.ToolName])</p>
         <MoJson Value="@Request.Arguments" AllowPlainText="true" WrapLines="true" MaxHeight="200px"
                 ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false" Label="@L["Chat:Approval:Arguments"]" />
         <div class="mo-vl-actions approval-card-actions">

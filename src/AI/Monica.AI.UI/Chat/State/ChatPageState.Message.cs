@@ -3,7 +3,6 @@ using Monica.AI.Chat.Models;
 using Monica.AI.Models;
 using Monica.AI.UI.Chat.Components;
 using Monica.AI.UI.Chat.Models;
-using Monica.AI.UI.Chat.Support;
 using Monica.Core.Results;
 using Monica.UI.Shared.Components.Dialogs;
 
@@ -13,100 +12,75 @@ public sealed partial class ChatPageState
 {
     /// <summary>Submits text and staged durable attachments in their selected order.</summary>
     public Task SendMessageAsync(ChatSendRequest request)
-        => RunOperationAsync(async ct =>
+    {
+        if (IsHistoryBusy || IsInputBlocked) return Task.CompletedTask;
+        var attachments = _attachments;
+        if (attachments.Any(item => item.Kind == ChatAttachmentKind.Image) && CurrentModel?.SupportsImage != true)
         {
-            if (string.IsNullOrWhiteSpace(request.Message) && _attachments.Count == 0) return;
-            var session = CurrentSession ?? await TryCreateSessionAsync();
-            if (session is null) return;
-            ct.ThrowIfCancellationRequested();
-            if (_attachments.Any(item => item.Kind == ChatAttachmentKind.Image) && CurrentModel?.SupportsImage != true)
-            {
-                SetError(localizer["Workbench:ImageUnsupported"]);
-                return;
-            }
-            if (_attachments.Any(item => item.Kind == ChatAttachmentKind.Document && !item.HasExtractedText) && CurrentModel?.SupportsDocuments != true)
-            {
-                SetError(localizer["Workbench:DocumentUnsupported"]);
-                return;
-            }
-            if (session.Messages.Count == 0)
-                _ = await chatFacade.RenameAsync(session, ChatProviderResolver.GenerateSessionTitle(
-                    string.IsNullOrWhiteSpace(request.Message) ? _attachments[0].FileName : request.Message));
-            var parts = new List<ChatContentPart>();
-            if (!string.IsNullOrWhiteSpace(request.Message)) parts.Add(ChatContentPart.FromText(request.Message.Trim()));
-            parts.AddRange(_attachments.Select(ChatContentPart.FromAttachment));
+            SetError(localizer["Workbench:ImageUnsupported"]);
+            return Task.CompletedTask;
+        }
+        if (attachments.Any(item => item.Kind == ChatAttachmentKind.Document && !item.HasExtractedText) && CurrentModel?.SupportsDocuments != true)
+        {
+            SetError(localizer["Workbench:DocumentUnsupported"]);
+            return Task.CompletedTask;
+        }
+        return runner.SendAsync(request.Message, SessionDefaults, attachments, () =>
+        {
             request.Accepted = true;
-            _attachments.Clear();
-            await runner.StartStreamAsync(session, chatFacade.SendMessageStreamingAsync(session, new ChatUserInput { Parts = parts }, ct), ct);
-        });
+            attachments.Clear();
+        }, _options.RequestTimeoutMs);
+    }
 
     /// <summary>Edits a user turn and regenerates from that point.</summary>
     public Task EditMessageAsync((AIChatMessage Message, string NewContent) edit)
-        => RunOperationAsync(async ct =>
-        {
-            if (CurrentSession is { } session)
-                await runner.StartStreamAsync(session, chatFacade.EditMessageAsync(session, edit.Message.Id, edit.NewContent, ct), ct);
-        });
+        => IsHistoryBusy || IsInputBlocked ? Task.CompletedTask
+            : runner.EditAsync(edit.Message.Id, edit.NewContent, _options.RequestTimeoutMs);
 
     /// <summary>Regenerates the selected assistant turn using current settings.</summary>
     public Task RetryMessageAsync(AIChatMessage message)
-        => RunOperationAsync(async ct =>
-        {
-            if (CurrentSession is { } session)
-                await runner.StartStreamAsync(session, chatFacade.RetryMessageAsync(session, message.Id, ct), ct);
-        });
+        => IsHistoryBusy || IsInputBlocked ? Task.CompletedTask
+            : runner.RetryAsync(message.Id, _options.RequestTimeoutMs);
 
     /// <summary>Compacts context while preserving the transcript and execution records.</summary>
-    public Task CompactAsync() => RunOperationAsync(ct => CurrentSession is { } session
-        ? CompactContextAsync(session, ct) : Task.CompletedTask);
+    public Task CompactAsync() => IsHistoryBusy || IsInputBlocked ? Task.CompletedTask : CompactContextAsync();
 
-    private async Task CompactContextAsync(ChatSession session, CancellationToken ct)
+    private async Task CompactContextAsync()
     {
-        var result = await chatFacade.CompactAsync(session, ct);
-        var error = result.WithoutData();
-        var compacted = result.Data;
-        if (result.IsFailure() || compacted is null) SetError(error.Message);
-        else if (!_disposed) notices.Publish(compacted.Applied
+        var compacted = await runner.CompactAsync(_options.RequestTimeoutMs);
+        if (!_disposed && compacted is not null) notices.Publish(compacted.Applied
             ? localizer["Workbench:CompactionSummary", compacted.BeforeTokens, compacted.AfterTokens]
             : compacted.Reason ?? localizer["Workbench:NothingToCompact"], MoNoticeKind.Info);
     }
 
-    /// <summary>Requests cancellation; the recorded interrupted work remains inspectable.</summary>
+    /// <summary>Requests cancellation. Interrupted work remains inspectable.</summary>
     public Task CancelAsync() => runner.CancelAsync();
 
-    private Task RunOperationAsync(Func<CancellationToken, Task> operation) =>
-        IsHistoryBusy || _disposed || HasHistoryConflict || HasHistoryLoadFailure
-            ? Task.CompletedTask : RunOperationCoreAsync(operation);
+    private bool _reviewingApproval;
 
-    private Task RunOperationCoreAsync(Func<CancellationToken, Task> operation) =>
-        runner.RunAsync(operation, _options.RequestTimeoutMs);
-
-    private bool _reviewingExternalApproval;
-
-    internal void DecideExternalApproval(ChatApprovalRequestEvent approval, bool approved) =>
+    internal void DecideApproval(ChatApprovalRequestEvent approval, bool approved) =>
         runner.Decide(approval, approved);
 
-    internal Task ReviewExternalApprovalAsync(ChatApprovalRequestEvent approval)
+    internal Task ReviewApprovalAsync(ChatApprovalRequestEvent approval)
     {
-        if (_disposed || _reviewingExternalApproval || !ReferenceEquals(PendingExternalApproval, approval)
+        if (_disposed || _reviewingApproval || !ReferenceEquals(PendingApproval, approval)
             || !runner.IsRunning) return Task.CompletedTask;
 
-        _reviewingExternalApproval = true;
-        var token = runner.RequestToken;
-        return _operations.RunAsync(async _ =>
+        _reviewingApproval = true;
+        return _operations.RunAsync(async token =>
         {
             try
             {
-                var result = await ShowDialogAsync<ExternalScriptApprovalDialog>(localizer[approval.Source == "Tool" ? "Chat:Approval:ToolTitle" : "Chat:Approval:Title"],
-                    new Dictionary<string, object?> { [nameof(ExternalScriptApprovalDialog.Request)] = approval },
+                var result = await ShowDialogAsync<ChatApprovalDialog>(localizer[approval.SkillScript is null ? "Chat:Approval:ToolTitle" : "Chat:Approval:Title"],
+                    new Dictionary<string, object?> { [nameof(ChatApprovalDialog.Request)] = approval },
                     new MoDialogOptions { Width = "58rem" }, token);
                 if (result is { Accepted: true, Value: bool approved })
-                    DecideExternalApproval(approval, approved);
+                    DecideApproval(approval, approved);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception exception) { SetError(exception.Message); }
-            finally { _reviewingExternalApproval = false; }
-        });
+            finally { _reviewingApproval = false; }
+        }, runner.RequestToken);
     }
 
     /// <summary>Persists selected files before accepting them into a request.</summary>

@@ -94,7 +94,6 @@
       "Warning": "此 Skill 正在请求运行外部文件或子进程脚本。继续前请检查脚本身份和参数。",
       "Skill": "Skill",
       "Script": "脚本",
-      "Source": "来源",
       "Arguments": "参数",
       "Approve": "批准",
       "Reject": "拒绝"

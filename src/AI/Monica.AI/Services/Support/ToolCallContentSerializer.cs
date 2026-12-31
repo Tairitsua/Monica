@@ -14,15 +14,7 @@ internal static class ToolCallContentSerializer
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    public static string? SerializeArguments(IDictionary<string, object?>? arguments)
-    {
-        if (arguments is null || arguments.Count == 0)
-        {
-            return null;
-        }
-
-        return SerializeObject(arguments);
-    }
+    public static string SerializeArguments(JsonElement arguments) => JsonSerializer.Serialize(arguments, _jsonOptions);
 
     public static string? SerializeResult(object? result)
     {

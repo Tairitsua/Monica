@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Monica.AI.Chat.Models;
@@ -23,13 +24,15 @@ internal sealed class ChatTranscriptProjector(ChatSession session, ChatTurn turn
 
             if (content is ToolApprovalRequestContent approval && approval.ToolCall is FunctionCallContent call)
             {
-                var id = session.StorePendingApproval(approval);
-                var external = call.Name == AgentSkillsProvider.RunSkillScriptToolName;
-                var owner = external ? GetArgument(call, "skillName", "skill_name") ?? "Skill" : "Tool";
-                var subject = external ? GetArgument(call, "scriptName", "script_name") ?? call.Name : call.Name;
-                yield return new ChatApprovalRequestEvent(id, owner, subject, external ? "External script" : "Tool",
-                    session.RunContext?.Redact(ToolCallContentSerializer.SerializeArguments(call.Arguments))
-                        ?? ChatInspectionRedactor.Redact(ToolCallContentSerializer.SerializeArguments(call.Arguments)) ?? "{}");
+                var arguments = ChatInspectionRedactor.Redact(
+                    JsonSerializer.SerializeToElement(call.Arguments ?? new Dictionary<string, object?>()),
+                    session.RunContext?.RedactDiagnostic);
+                var script = call.Name == AgentSkillsProvider.RunSkillScriptToolName
+                    ? new ChatSkillScriptSource(GetArgument(arguments, "skillName", "skill_name"),
+                        GetArgument(arguments, "scriptName", "script_name"))
+                    : null;
+                yield return new ChatApprovalRequestEvent(session.StorePendingApproval(approval), call.Name, call.CallId,
+                    ToolCallContentSerializer.SerializeArguments(arguments), script);
                 continue;
             }
 
@@ -74,10 +77,7 @@ internal sealed class ChatTranscriptProjector(ChatSession session, ChatTurn turn
         message.Parts = _parts.ToArray();
     }
 
-    private static string? GetArgument(FunctionCallContent call, params string[] names)
-    {
-        foreach (var name in names)
-            if (call.Arguments?.TryGetValue(name, out var value) == true) return value?.ToString();
-        return null;
-    }
+    private static string? GetArgument(JsonElement arguments, string name, string alias)
+        => (arguments.TryGetProperty(name, out var value) || arguments.TryGetProperty(alias, out value))
+           && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }

@@ -126,14 +126,6 @@ public static class ChatProviderResolver
     }
 
     /// <summary>
-    /// Generates a session title from the first message.
-    /// </summary>
-    public static string GenerateSessionTitle(string message)
-    {
-        return message.Length > 50 ? message[..50] + "..." : message;
-    }
-
-    /// <summary>
     /// Finds provider by ID.
     /// </summary>
     public static AIProviderInfo? FindProvider(

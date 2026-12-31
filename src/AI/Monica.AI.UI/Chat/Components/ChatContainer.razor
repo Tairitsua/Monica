@@ -60,11 +60,11 @@
                          EnableAutoScroll="@State.EnableAutoScroll" IsSending="@State.IsSending" CanSend="@(ReadySelection && !State.IsInputBlocked)" Starters="@ConversationStarters" OnStarter="UseStarterAsync"
                          OnEditMessage="@State.EditMessageAsync" OnRetryMessage="@State.RetryMessageAsync" OnInspect="@OnInspect" OnInspectSystem="@OnInspectSystem" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel">
             <PendingApproval>
-                @if (State.PendingExternalApproval is { } pending)
+                @if (State.PendingApproval is { } pending)
                 {
-                    <ChatExternalApprovalCard @key="pending.ApprovalId" Request="@pending"
-                                              Decision="@(approved => State.DecideExternalApproval(pending, approved))"
-                                              Review="@(() => State.ReviewExternalApprovalAsync(pending))" />
+                    <ChatApprovalCard @key="pending.ApprovalId" Request="@pending"
+                                      Decision="@(approved => State.DecideApproval(pending, approved))"
+                                      Review="@(() => State.ReviewApprovalAsync(pending))" />
                 }
             </PendingApproval>
         </ChatMessageList>

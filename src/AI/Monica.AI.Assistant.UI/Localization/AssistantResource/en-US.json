@@ -17,6 +17,7 @@
     "Explain": "What can I do on this page?",
     "Find": "Which pages can I open from here?",
     "Approval": "Review this action",
+    "ScriptApproval": "Skill “{0}” requests permission to run external script “{1}”.",
     "Approve": "Approve",
     "Reject": "Reject",
     "Prompt": "Ask Monica…",

@@ -18,7 +18,7 @@
                      Disabled="@(PageState.IsHistoryBusy || PageState.HasHistoryConflict || PageState.HasHistoryLoadFailure)" ArchivedCount="@PageState.ArchivedSessions.Count"
                      OnSelectSession="@SelectSessionAsync" OnPinSession="@PageState.TogglePinAsync"
                      OnArchiveSession="@PageState.ArchiveSessionAsync" OnOpenArchive="@(() => _archiveOpen = true)"
-                     ShowClose="@_compactHistory" OnClose="CloseSessionDrawer" PendingApprovalSessionId="@(PageState.PendingExternalApproval is not null ? PageState.CurrentSessionId : null)" />
+                     ShowClose="@_compactHistory" OnClose="CloseSessionDrawer" PendingApprovalSessionId="@(PageState.PendingApproval is not null ? PageState.CurrentSessionId : null)" />
     </div>;
 }
 @if (_layout.IsObserved && _initialSession is { } initial)

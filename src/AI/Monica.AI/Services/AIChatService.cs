@@ -75,11 +75,11 @@ internal sealed class AIChatService(
     internal IAsyncEnumerable<ChatStreamEvent> SendMessageStreamingAsync(ChatSession session, ChatUserInput input, CancellationToken ct = default)
         => RunAsync(session, input, null, ct);
 
-    internal IAsyncEnumerable<ChatStreamEvent> ContinueApprovalStreamingAsync(ChatSession session,
-        ToolApprovalResponseContent[] responses, CancellationToken ct = default) => RunAsync(session, null, responses, ct);
+    internal IAsyncEnumerable<ChatStreamEvent> ContinueApprovalsStreamingAsync(ChatSession session,
+        IReadOnlyCollection<ChatApprovalDecision> decisions, CancellationToken ct = default) => RunAsync(session, null, decisions, ct);
 
     private async IAsyncEnumerable<ChatStreamEvent> RunAsync(ChatSession session, ChatUserInput? input,
-        ToolApprovalResponseContent[]? approvals, [EnumeratorCancellation] CancellationToken ct)
+        IReadOnlyCollection<ChatApprovalDecision>? decisions, [EnumeratorCancellation] CancellationToken ct)
     {
         using var operation = session.BeginOperation();
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct, session.LifetimeCancellation, session.OperationCancellation);
@@ -87,6 +87,8 @@ internal sealed class AIChatService(
         if (input is not null && session.ActiveTurn is not null)
             throw new InvalidOperationException("Resolve the pending tool approval before starting another turn.");
         var turn = input is null ? session.GetOpenTurn() : session.BeginTurn(input);
+        // Claim the complete batch under the session operation before changing the paused turn.
+        var approvals = decisions is null ? null : session.TakeApprovals(decisions);
         turn.Status = ChatExecutionStatus.Running;
         turn.AssistantMessage!.IsStreaming = true;
         var projector = new ChatTranscriptProjector(session, turn);

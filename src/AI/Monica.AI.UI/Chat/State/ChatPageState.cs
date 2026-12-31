@@ -104,7 +104,7 @@ public sealed partial class ChatPageState(
     public IReadOnlyList<ChatAttachmentReference> Attachments => _attachments;
     /// <summary>Skill and MCP reference completion candidates.</summary>
     public IReadOnlyList<AgentCapabilityReferenceCandidate> CapabilityCandidates { get; private set; } = [];
-    internal ChatApprovalRequestEvent? PendingExternalApproval => runner.PendingApproval;
+    internal ChatApprovalRequestEvent? PendingApproval => runner.PendingApproval;
     /// <summary>Step selected for the shared trajectory inspector.</summary>
     public ChatExecutionStep? InspectedStep { get; private set; }
     private AIProviderInfo? CurrentProvider => ChatProviderResolver.FindProvider(Providers, CurrentProviderId);

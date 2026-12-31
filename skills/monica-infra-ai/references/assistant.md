@@ -27,4 +27,10 @@ The assistant captures the current page once per turn. Pin a selection to keep i
 
 Ask for a failed job over an explicit time interval, then request the execution detail. Inspect the cited tool step and timestamp. Distinguish a retained observation from live state and a missing record from a successful operation. Use the exact run or registration ID for replicas and runtime resources. Copy the investigation brief to share questions, replies, recorded tool arguments, outcomes and source identifiers. Review the text before sharing.
 
-Closing the launcher keeps a generation running in its circuit. A pending command waits for a decision on the actual arguments. Stop cancels the request. A document reload restores saved history and never replays a pending action. Application code can observe active execution through scoped `ChatConversationRunner` and the selected conversation through `ChatSessionWorkspace` in `Monica.AI.Chat.Services`.
+The launcher and full Chat share one request per circuit. Switching views preserves generation and approvals. Stop cancels the entire pending batch. A new document restores saved history without replaying actions.
+
+## Share a conversation with another view
+
+Resolve scoped `ChatConversationRunner` and `ChatSessionWorkspace` from `Monica.AI.Chat.Services`. Import `Monica.AI.Models`. Await `workspace.InitializeAsync(ct)`, then call `runner.SendAsync(text, new ChatSessionDefaults(), onAccepted: ClearDraft)`. Defaults apply only when no session is selected. The first message or filename supplies the title. Use `runner.CreateSessionAsync(defaults, ct)` for explicit creation or attachment staging.
+
+Observe `runner.Changed` and `workspace.StateChanged` while mounted. Pass the current `PendingApproval` to `runner.Decide(request, approved)`. After collecting every decision, the runner resumes with the original page context. Detach subscriptions on exit. The scope owns the session.

@@ -127,16 +127,11 @@ public sealed class ChatFacade
     public IAsyncEnumerable<Result<ChatStreamEvent>> RetryMessageAsync(ChatSession session, string messageId, CancellationToken ct = default)
         => ProcessAsync(session, () => _chatService.SendMessageStreamingAsync(session, session.RewindForRetry(messageId), ct), ct);
 
-    /// <summary>Continues the original run after an approval decision; opaque SDK objects remain private.</summary>
-    public IAsyncEnumerable<Result<ChatStreamEvent>> ContinueApprovalAsync(ChatSession session, string approvalId,
-        bool approved, string? reason = null, CancellationToken ct = default)
-        => ContinueApprovalsAsync(session, [new(approvalId, approved, reason)], ct);
-
-    /// <summary>Resumes a batch of parallel calls only after every pending request has a decision.</summary>
+    /// <summary>Resumes the paused turn once with one decision per pending tool, including single-call batches.</summary>
+    /// <remarks>Submit the entire batch together. To abandon it without executing any call, use <see cref="CancelAsync"/>.</remarks>
     public IAsyncEnumerable<Result<ChatStreamEvent>> ContinueApprovalsAsync(ChatSession session,
         IReadOnlyCollection<ChatApprovalDecision> decisions, CancellationToken ct = default)
-        => ProcessAsync(session, () => _chatService.ContinueApprovalStreamingAsync(session,
-            session.TakeApprovals(decisions), ct), ct);
+        => ProcessAsync(session, () => _chatService.ContinueApprovalsStreamingAsync(session, decisions, ct), ct);
 
     /// <summary>Summarizes complete older turns while retaining the original transcript and execution ledger.</summary>
     public async Task<Result<ChatCompactionResult>> CompactAsync(ChatSession session, CancellationToken ct = default)

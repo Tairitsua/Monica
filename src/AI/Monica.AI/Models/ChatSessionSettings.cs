@@ -1,5 +1,16 @@
 namespace Monica.AI.Models;
 
+/// <summary>Initial choices used only when the conversation runner creates a session.</summary>
+/// <param name="ProviderId">Null selects the host default provider.</param>
+/// <param name="ModelName">Null selects the provider default model.</param>
+/// <param name="SystemPrompt">Null inherits the configured instructions.</param>
+/// <param name="Title">Optional placeholder until the first submission supplies the title.</param>
+public sealed record ChatSessionDefaults(
+    string? ProviderId = null,
+    string? ModelName = null,
+    string? SystemPrompt = null,
+    string? Title = null);
+
 /// <summary>Immutable choices applied when the next chat turn begins.</summary>
 /// <param name="ProviderId">Host-wide provider identifier.</param>
 /// <param name="ModelName">Model name, or null to use the provider default.</param>

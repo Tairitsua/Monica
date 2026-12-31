@@ -86,7 +86,7 @@ public sealed partial class ChatPageState
                     return session?.ContextUsage;
 
                 // The settings command already owns the chat operation slot.
-                await RunOperationCoreAsync(ct => CompactContextAsync(session, ct));
+                await CompactContextAsync();
                 revision = session.PersistenceRevision;
                 if (!_disposed && ErrorMessage is { } error) notices.Publish(error, MoNoticeKind.Error);
                 return session.ContextUsage;

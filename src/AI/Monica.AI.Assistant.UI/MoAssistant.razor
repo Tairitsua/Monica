@@ -1,6 +1,5 @@
 @implements IDisposable
 @inject IStringLocalizer<AssistantResource> L
-@inject Monica.AI.Facades.ChatFacade Chat
 @inject ChatSessionWorkspace Workspace
 @inject ChatConversationRunner Runner
 @inject NavigationManager Navigation
@@ -19,7 +18,7 @@
                 <header>
                     @Mark
                     <strong>@L["Assistant:Title"]</strong>
-                    <button type="button" title="@L["Assistant:New"]" aria-label="@L["Assistant:New"]" disabled="@Busy" @onclick="() => NewAsync()">＋</button>
+                    <button type="button" title="@L["Assistant:New"]" aria-label="@L["Assistant:New"]" disabled="@Busy" @onclick="NewAsync">＋</button>
                     <button type="button" title="@L["Assistant:Resize"]" aria-label="@L["Assistant:Resize"]" @onclick="() => _wide = !_wide">↔</button>
                     <button type="button" title="@L["Assistant:Hide"]" aria-label="@L["Assistant:Hide"]" @onclick="Collapse">−</button>
                 </header>
@@ -76,7 +75,11 @@
                         {
                             <section class="ma-confirm" @key="approval.ApprovalId">
                                 <strong>@L["Assistant:Approval"]</strong>
-                                <p>@approval.ScriptName</p>
+                                <p>@approval.ToolName</p>
+                                @if (approval.SkillScript is { } script)
+                                {
+                                    <p>@L["Assistant:ScriptApproval", script.SkillName ?? "—", script.ScriptName ?? "—"]</p>
+                                }
                                 <pre>@approval.Arguments</pre>
                                 <button type="button" class="ma-primary" @onclick="() => Runner.Decide(approval, true)">@L["Assistant:Approve"]</button>
                                 <button type="button" @onclick="() => Runner.Decide(approval, false)">@L["Assistant:Reject"]</button>

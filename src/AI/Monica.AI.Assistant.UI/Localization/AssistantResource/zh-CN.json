@@ -17,6 +17,7 @@
     "Explain": "这个页面有哪些功能？",
     "Find": "我可以从这里打开哪些页面？",
     "Approval": "请确认这项操作",
+    "ScriptApproval": "技能「{0}」请求运行外部脚本「{1}」。",
     "Approve": "确认执行",
     "Reject": "拒绝",
     "Prompt": "向 Monica 提问…",

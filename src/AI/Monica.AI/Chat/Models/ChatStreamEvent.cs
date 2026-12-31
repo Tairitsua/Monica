@@ -30,13 +30,21 @@ public sealed record ChatToolEvent(
 /// <summary>A decision for one pending function call. Supply one decision per request in the batch.</summary>
 public sealed record ChatApprovalDecision(string ApprovalId, bool Approved, string? Reason = null);
 
-/// <summary>Approval required before a tool or external script can execute.</summary>
+/// <summary>Origin of an external skill script. Missing names stay unknown when the call omits them.</summary>
+public sealed record ChatSkillScriptSource(string? SkillName, string? ScriptName);
+
+/// <summary>Requests a decision on one tool call. Only the session holds the executable call.</summary>
+/// <param name="ApprovalId">Opaque, single-use identifier for the decision in this session.</param>
+/// <param name="ToolName">Actual function requested by the model, including the script runner for skill scripts.</param>
+/// <param name="CallId">Tool call identifier for correlation with the execution record.</param>
+/// <param name="Arguments">Redacted JSON for inspection. Never reconstruct a call from this preview.</param>
+/// <param name="SkillScript">Additional origin for the skill script runner. Null for ordinary tools.</param>
 public sealed record ChatApprovalRequestEvent(
     string ApprovalId,
-    string SkillName,
-    string ScriptName,
-    string Source,
-    string Arguments) : ChatStreamEvent;
+    string ToolName,
+    string CallId,
+    string Arguments,
+    ChatSkillScriptSource? SkillScript = null) : ChatStreamEvent;
 
 /// <summary>Signals that the current stream ended successfully or was cancelled normally.</summary>
 public sealed record ChatCompletedEvent(bool WasCancelled, bool AwaitingApproval) : ChatStreamEvent;

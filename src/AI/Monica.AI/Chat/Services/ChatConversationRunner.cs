@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using Monica.AI.Facades;
 using Monica.AI.Chat.Models;
+using Monica.AI.Facades;
 using Monica.AI.Models;
 using Monica.AI.Services.Support;
 using Monica.Core.Results;
@@ -18,6 +18,8 @@ public interface IChatTurnContextSource
 /// Owns the single active generation in a scoped conversation workspace. Views subscribe and detach
 /// independently. Only explicit stop, timeout or disposing the scope cancels a generation.
 /// </summary>
+/// <remarks>Initialize <see cref="ChatSessionWorkspace"/> first. Commands run on the owning circuit and
+/// are ignored while busy, before initialization or when history needs a reload.</remarks>
 public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatFacade chatFacade,
     IEnumerable<IChatTurnContextSource> sources) : IAsyncDisposable
 {
@@ -30,7 +32,7 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
     public event Action? Changed;
     /// <summary>Captured session, independent of view selection.</summary>
     public ChatSession? ActiveSession { get; private set; }
-    /// <summary>True during generation, tool execution and approval.</summary>
+    /// <summary>True during session creation, generation, tool execution, approval or compaction.</summary>
     public bool IsRunning => _request is not null;
     /// <summary>Diagnostic for the latest request. Clear on dismissal.</summary>
     public string? Error { get; set; }
@@ -48,20 +50,114 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
         if (!_disposed && ReferenceEquals(PendingApproval, approval)) _decision?.TrySetResult(approved);
     }
 
-    /// <summary>Runs a serialized operation against the selected session. Zero timeout leaves the provider in control.</summary>
-    public async Task RunAsync(Func<CancellationToken, Task> operation, int timeoutMs = 0)
+    /// <summary>Creates, selects and saves a conversation in the initialized workspace. Returns null on failure or when busy.</summary>
+    public async Task<ChatSession?> CreateSessionAsync(ChatSessionDefaults defaults, CancellationToken ct = default)
+    {
+        ChatSession? created = null;
+        await RunAsync(async token => created = await CreateSessionCoreAsync(defaults, token), ct: ct);
+        return created;
+    }
+
+    private async Task<ChatSession?> CreateSessionCoreAsync(ChatSessionDefaults defaults, CancellationToken ct)
+    {
+        var result = await chatFacade.CreateSessionAsync(defaults.ProviderId, defaults.ModelName, defaults.SystemPrompt,
+            title: defaults.Title, ct: ct);
+        if (result.IsFailure() || result.Data is not { } session)
+        {
+            Error = result.WithoutData().Message;
+            return null;
+        }
+        if (ct.IsCancellationRequested)
+        {
+            await session.DisposeAsync();
+            return null;
+        }
+        await workspace.AddSessionAsync(session, ct);
+        return workspace.IsConflicted ? null : session;
+    }
+
+    /// <summary>Sends text followed by staged attachments. Creates a session only if the initialized workspace has none.</summary>
+    /// <param name="message">Composer text. Whitespace alone requires an attachment.</param>
+    /// <param name="defaults">Used only for a new session. Existing settings are preserved.</param>
+    /// <param name="attachments">Already persisted references in display order, copied before any asynchronous work.</param>
+    /// <param name="onAccepted">Called once when the prepared input can be removed from the draft.</param>
+    /// <param name="timeoutMs">Maximum duration including approvals. Zero leaves the provider in control.</param>
+    public Task SendAsync(string message, ChatSessionDefaults defaults, IReadOnlyList<ChatAttachmentReference>? attachments = null,
+        Action? onAccepted = null, int timeoutMs = 0)
+    {
+        var text = message.Trim();
+        if (text.Length == 0 && attachments is not { Count: > 0 }) return Task.CompletedTask;
+        var parts = new List<ChatContentPart>();
+        if (text.Length > 0) parts.Add(ChatContentPart.FromText(text));
+        if (attachments is not null) parts.AddRange(attachments.Select(ChatContentPart.FromAttachment));
+        var input = new ChatUserInput { Parts = parts };
+        return RunAsync(async ct =>
+        {
+            var session = workspace.CurrentSession ?? await CreateSessionCoreAsync(defaults, ct);
+            if (session is null) return;
+            ActiveSession = session;
+            ct.ThrowIfCancellationRequested();
+            if (session.Turns.Count == 0)
+            {
+                var title = text.Length > 0 ? text : input.Parts[0].Attachment!.FileName;
+                var renamed = await chatFacade.RenameAsync(session, FirstTitle(title));
+                if (renamed.IsFailure()) { Error = renamed.Message; return; }
+            }
+            await StartStreamAsync(session, chatFacade.SendMessageStreamingAsync(session, input, ct), ct, onAccepted);
+        }, timeoutMs);
+    }
+
+    private static string FirstTitle(string text)
+    {
+        const int limit = 50;
+        if (text.Length <= limit) return text;
+        var length = char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit;
+        return text[..length] + "...";
+    }
+
+    /// <summary>Edits a user turn and regenerates its branch. Zero timeout uses the provider default.</summary>
+    public Task EditAsync(string messageId, string newContent, int timeoutMs = 0) =>
+        RunSelectedAsync((session, ct) =>
+            StartStreamAsync(session, chatFacade.EditMessageAsync(session, messageId, newContent, ct), ct), timeoutMs);
+
+    /// <summary>Regenerates a turn with the current settings. Zero timeout uses the provider default.</summary>
+    public Task RetryAsync(string messageId, int timeoutMs = 0) =>
+        RunSelectedAsync((session, ct) =>
+            StartStreamAsync(session, chatFacade.RetryMessageAsync(session, messageId, ct), ct), timeoutMs);
+
+    /// <summary>Compacts the selected session and saves the result. Returns null when unavailable or unsuccessful.</summary>
+    public async Task<ChatCompactionResult?> CompactAsync(int timeoutMs = 0)
+    {
+        ChatCompactionResult? compacted = null;
+        await RunSelectedAsync(async (session, ct) =>
+        {
+            var result = await chatFacade.CompactAsync(session, ct);
+            if (result.IsFailure()) Error = result.WithoutData().Message;
+            else compacted = result.Data;
+        }, timeoutMs);
+        return compacted;
+    }
+
+    private Task RunSelectedAsync(Func<ChatSession, CancellationToken, Task> operation, int timeoutMs) =>
+        RunAsync(ct =>
+        {
+            ActiveSession = workspace.CurrentSession;
+            return ActiveSession is { } session ? operation(session, ct) : Task.CompletedTask;
+        }, timeoutMs);
+
+    private async Task RunAsync(Func<CancellationToken, Task> operation, int timeoutMs = 0, CancellationToken ct = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (IsRunning || workspace.IsConflicted || workspace.HasLoadFailure) return;
-        using var request = new CancellationTokenSource();
+        if (IsRunning || !workspace.IsInitialized || workspace.IsConflicted || workspace.HasLoadFailure) return;
+        using var request = ct.CanBeCanceled ? CancellationTokenSource.CreateLinkedTokenSource(ct) : new CancellationTokenSource();
         if (timeoutMs > 0) request.CancelAfter(timeoutMs);
         _request = request;
         var finished = _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        ActiveSession = workspace.CurrentSession;
         Error = null;
         try
         {
             Changed?.Invoke();
+            request.Token.ThrowIfCancellationRequested();
             await operation(request.Token);
         }
         catch (OperationCanceledException)
@@ -86,10 +182,9 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
         }
     }
 
-    /// <summary>Captures the page before consuming a new send, edit or retry stream.</summary>
-    public async Task StartStreamAsync(ChatSession session, IAsyncEnumerable<Result<ChatStreamEvent>> stream, CancellationToken ct)
+    private async Task StartStreamAsync(ChatSession session, IAsyncEnumerable<Result<ChatStreamEvent>> stream,
+        CancellationToken ct, Action? onAccepted = null)
     {
-        ActiveSession = session;
         var context = session.RuntimeContext;
         foreach (var source in sources) context = await source.CaptureAsync(session, context, ct);
         if (context != session.RuntimeContext)
@@ -97,10 +192,13 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
             var update = await chatFacade.UpdateRuntimeContextAsync(session, context);
             if (update.IsFailure()) { Error = update.Message; return; }
         }
-        await ConsumeStreamAsync(session, stream, ct);
+        ct.ThrowIfCancellationRequested();
+        onAccepted?.Invoke();
+        while (await ConsumeStreamAsync(session, stream, ct) is { } decisions)
+            stream = chatFacade.ContinueApprovalsAsync(session, decisions, ct);
     }
 
-    private async Task ConsumeStreamAsync(ChatSession session, IAsyncEnumerable<Result<ChatStreamEvent>> stream, CancellationToken ct)
+    private async Task<List<ChatApprovalDecision>?> ConsumeStreamAsync(ChatSession session, IAsyncEnumerable<Result<ChatStreamEvent>> stream, CancellationToken ct)
     {
         var approvals = new Dictionary<string, ChatApprovalRequestEvent>(StringComparer.Ordinal);
         var paintClock = Stopwatch.StartNew();
@@ -109,9 +207,8 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
         var stepStatuses = new Dictionary<string, ChatExecutionStatus>(StringComparer.Ordinal);
         await foreach (var result in stream.WithCancellation(ct))
         {
-            var error = result.WithoutData();
+            if (result.IsFailure()) { Error = result.WithoutData().Message; return null; }
             var update = result.Data;
-            if (result.IsFailure()) { Error = error.Message; return; }
             if (update is ChatApprovalRequestEvent request) approvals[request.ApprovalId] = request;
             var boundary = update is ChatApprovalRequestEvent;
             if (update is ChatStepChangedEvent changed)
@@ -137,7 +234,7 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
             }
         }
         ct.ThrowIfCancellationRequested();
-        if (approvals.Count == 0 || _disposed) return;
+        if (approvals.Count == 0 || _disposed) return null;
 
         var decisions = new List<ChatApprovalDecision>(approvals.Count);
         foreach (var approval in approvals.Values)
@@ -160,8 +257,7 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
             }
         }
         ct.ThrowIfCancellationRequested();
-        if (!_disposed)
-            await ConsumeStreamAsync(session, chatFacade.ContinueApprovalsAsync(session, decisions, ct), ct);
+        return decisions;
     }
 
     /// <inheritdoc />

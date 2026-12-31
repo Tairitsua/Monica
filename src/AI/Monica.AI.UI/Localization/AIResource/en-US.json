@@ -94,7 +94,6 @@
       "Warning": "This skill is requesting permission to run an external file or subprocess script. Review its identity and arguments before continuing.",
       "Skill": "Skill",
       "Script": "Script",
-      "Source": "Source",
       "Arguments": "Arguments",
       "Approve": "Approve",
       "Reject": "Reject"
