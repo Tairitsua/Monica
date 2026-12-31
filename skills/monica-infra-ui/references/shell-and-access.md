@@ -80,6 +80,12 @@ Import `Monica.UI.Authorization` for conditional content in an interactive compo
 
 On success, `Authorized` takes precedence over the default child fragment. The component reevaluates when parameters or authentication state change. `MoAuthorizeContext` exposes `IsAllowed`, `Availability` and nullable `Decision`. A decision awaiting a mandatory resource yields `RequiresResource` with no decision. An explicit denial or an unconfigured permission yields `Denied` with its reason even before selection. Use scoped `PermissionViewState.EvaluateBatchAsync` for multiple controls with one caller snapshot. Refresh after changes and enforce each server operation independently.
 
+## Distinguish service rules from personal access
+
+The Shell account menu opens **My access** for the current principal. It lists allowed actions and can direct users to authorized pages for resource selection. Catalog readers also see restricted actions. Full access requires every declared permission to be allowed and at least one declaration.
+
+`AddModuleSystemUI()` contributes the [service permission catalog](../../monica-infra-hosting/references/host-composition.md#module-system-workbench) under Platform. Open `/permissions?inspect=JobScheduler.Trigger` to inspect a startup rule. Executing the operation requires a separate check.
+
 ## Name and link Console workbenches
 
 Centralize built-in templates in `Monica.UI.Routing.WorkbenchRoutes` (UI.Host). Register and authorize each feature independently. Applications and extensions own their routes.

@@ -1,0 +1,379 @@
+@using Monica.Core.Modularity.Diagnostics.Facades
+@using Microsoft.Extensions.Logging
+@inject IStringLocalizer<PermissionResource> L
+@inject IPageAccess PageAccess
+@inject ModuleDiagnosticsFacade Diagnostics
+@inject PermissionPresentation Presentation
+@inject MoNotifications Notifications
+@inject NavigationManager Navigation
+@inject ILogger<ServicePermissionCatalog> Logger
+@inject IServiceProvider Services
+@inject Monica.Core.IMonicaApplicationOptions Application
+
+<PageTitle>@L["Catalog:Title"]</PageTitle>
+<div class="az-page">
+    <div class="az-mh">
+        <MoPageMasthead Icon="@MoIcons.ShieldCheck" Title="@L["Catalog:Title"]">
+            <Meta>
+                <span class="mh-meta"><strong>@_service · </strong>@L["Catalog:ScopeNote"]</span>
+                <span class="az-startup"><MoIcon Icon="@MoIcons.Clock" Size="13px" />@L["Catalog:StartupTag"]</span>
+            </Meta>
+            <Actions>
+                <MyAccessButton />
+                <button type="button" class="mo-button az-refresh" aria-label="@L["Catalog:Refresh"]" data-variant="outlined" disabled="@_busy" @onclick="LoadAsync">
+                    <MoIcon Icon="@MoIcons.Refresh" Size="15px" /><span>@L["Catalog:Refresh"]</span>
+                </button>
+            </Actions>
+        </MoPageMasthead>
+    </div>
+    @if (_model is null && _busy)
+    {
+        <MoContentState Loading="true">@L["Catalog:Loading"]</MoContentState>
+    }
+    else if (_model is null || _model.Items.Length == 0)
+    {
+        <MoContentState role="@(_model is null ? "alert" : "status")" Class="mo-vl-surface">
+            <MoIcon Icon="@(_model is null ? MoIcons.Warning : MoIcons.Shield)" Size="24px" />
+            <strong>@L[_model is null ? "Catalog:LoadFailedTitle" : "Catalog:EmptyTitle"]</strong>
+            <p>@L[_model is null ? "Catalog:LoadFailedBody" : "Catalog:EmptyBody"]</p>
+            <button class="mo-button" type="button" @onclick="LoadAsync">@L["Catalog:Retry"]</button>
+        </MoContentState>
+    }
+    else
+    {
+        var total = _model.Items.Length;
+        var gaps = _counts[PermissionRuleKind.Unconfigured];
+        var denies = _counts[PermissionRuleKind.Deny];
+        var matrix = Map == "1";
+        @if (_failed)
+        {
+            <div class="az-notice-bar" role="alert">
+                <div><strong>@L["Catalog:StaleTitle"]</strong><p>@L["Catalog:StaleBody"]</p></div>
+                <button type="button" class="mo-button" data-variant="outlined" @onclick="LoadAsync">@L["Catalog:Retry"]</button>
+            </div>
+        }
+        <section class="az-sig" aria-label="@L["Catalog:HeroLabel"]">
+            <div class="az-decision">
+                <div class="az-decision-main">
+                    <p class="display-label"><i class="sw @(gaps > 0 ? "mo-vl-role--warning hatch" : "mo-vl-role--primary")"></i>@L["Catalog:HeroLabel"]</p>
+                    <div class="display">@total<small>@L["Catalog:HeroUnit"]</small><small class="az-disp-pop">@L["Catalog:HeroGroups", _model.Groups.Length]</small></div>
+                    <div class="az-reasons">
+                        @foreach (var kind in Rules)
+                        {
+                            var active = Rule == kind.ToString();
+                            var count = _counts[kind];
+                            <button type="button" class="az-reason-btn @(active ? "is-active" : count == 0 ? "is-zero" : null)"
+                                    aria-pressed="@Bool(active)" disabled="@(count == 0)" @onclick='() => ShowResults("rule", active ? null : kind.ToString())'>
+                                <i class="sw @RoleOf(kind).ToCssClass() @(kind == PermissionRuleKind.Unconfigured ? "hatch" : null)"></i>
+                                <span>@L[$"Rules:{kind}"]</span><b class="mono">@count</b>
+                            </button>
+                        }
+                    </div>
+                </div>
+                <div class="az-decision-side">
+                    <div class="az-finding lede">
+                        <p><span class="mo-vl-mark mo-vl-role--primary">@L["Catalog:Configured", total - gaps]</span>@if (denies > 0)
+                            {
+                                @L["Catalog:Including"]<button type="button" class="mo-vl-mark vmark is-link mo-vl-role--error"
+                                    @onclick='() => ShowResults("rule", "Deny")'>@L["Catalog:Explicit", denies]</button>
+                            }</p>
+                        @if (gaps > 0)
+                        {
+                            var missing = _model.Groups.Where(g => g.Gaps > 0).ToArray();
+                            <p>@if (missing.Length == 1) { <span>@missing[0].Label </span> }<button type="button" class="mo-vl-mark vmark is-link mo-vl-role--warning"
+                                    @onclick='() => ShowResults("rule", "Unconfigured")'>@L["Catalog:Gaps", gaps]</button>@L["Catalog:DeniedDefault"]</p>
+                        }
+                    </div>
+                    <div class="az-decision-acts">
+                        <div class="mo-vl-segment az-view-seg" role="group" aria-label="@L["Catalog:ViewSwitchLabel"]">
+                            <button type="button" aria-pressed="@Bool(!matrix)" @onclick='() => Set("map", null)'>
+                                <MoIcon Icon="@MoIcons.Grid" Size="14px" />@L["Catalog:ViewAtlas"]
+                            </button>
+                            <button type="button" aria-pressed="@Bool(matrix)" @onclick='() => Set("map", "1")'>
+                                <MoIcon Icon="@MoIcons.Layers" Size="14px" />@L["Catalog:ViewMatrix"]
+                            </button>
+                        </div>
+                        <button type="button" class="mo-button mo-vl-button mo-vl-soft-action mo-vl-role--primary az-find" data-size="small"
+                                @onclick="() => _focusLedger = true"><MoIcon Icon="@MoIcons.Search" Size="14px" />@L["Catalog:Find"]</button>
+                    </div>
+                </div>
+            </div>
+            <div class="@(matrix ? "az-matrix-wrap" : "az-sig-split")">
+                <div class="@(matrix ? null : "az-atlas-panel")">
+                    <PermissionAtlas Groups="_model.Groups" Matrix="matrix" Selected="@Inspect" Group="@Group" Effect="@Effect"
+                                     Matches="@(Filtered ? Matches : null)" Clear="() => ShowResults()" Select="OpenRule" GroupChanged="ToggleGroup" EffectChanged="ToggleEffect" />
+                </div>
+                @if (!matrix)
+                {
+                    <div class="az-profile-panel">
+                        <div class="az-panel-head">
+                            <div class="az-head-with-icon">
+                                <span class="mo-vl-tile az-tile-sm @(gaps > 0 ? "mo-vl-role--warning" : "mo-vl-role--info")"><MoIcon Icon="@MoIcons.Shield" Size="14px" /></span>
+                                <div><h2>@L["Catalog:ProfileTitle"]</h2><p class="az-panel-sub">@L["Catalog:ProfileSub"]</p></div>
+                            </div>
+                        </div>
+                        <div class="az-profile-body">
+                            <div class="az-track-group" role="group" aria-label="@L["Catalog:ProfileEffectGroup"]">
+                                <span class="az-track-heading">@L["Catalog:ProfileEffectGroup"]</span>
+                                @foreach (var effect in Effects)
+                                {
+                                    var icon = effect == PermissionEffect.Read ? MoIcons.Eye : effect == PermissionEffect.Write ? MoIcons.Edit : MoIcons.Terminal;
+                                    @Track(icon, L[$"Effects:{effect}"], "effect", effect.ToString(), Effect, i => i.Effect == effect, _maxEffect)
+                                }
+                            </div>
+                            <div class="az-track-divider"></div>
+                            <div class="az-track-group" role="group" aria-label="@L["Catalog:ProfilePostureGroup"]">
+                                <span class="az-track-heading">@L["Catalog:ProfilePostureGroup"]</span>
+                                @Track(MoIcons.Warning, L["Catalog:TrackHighRisk"], "trait", "high-risk", Trait, i => i.HighRisk, total)
+                                @Track(MoIcons.Key, L["Catalog:TrackResourceReq"], "resource", "Required", Resource, Required, total)
+                            </div>
+                        </div>
+                        <div class="az-panel-foot">
+                            <div class="az-atlas-legend">
+                                <span><i class="az-leg-tok is-unconfigured mo-vl-role--warning">!</i>@L["Catalog:MapLegendUnconfigured"]</span>
+                                <span><i class="az-leg-tok is-deny mo-vl-role--error">×</i>@L["Catalog:MapLegendDeny"]</span>
+                                <span><i class="az-token-res is-req"></i>@L["Catalog:MapLegendRequired"]</span>
+                                <span><i class="az-token-res is-sup"></i>@L["Catalog:MapLegendSupported"]</span>
+                                <span><i class="az-token-risk"></i>@L["Catalog:MapLegendHighRisk"]</span>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+        <section class="mo-vl-surface az-ledger">
+            <div class="az-ledger-head">
+                <div><h2>@L["Catalog:LedgerTitle"]</h2><p class="az-panel-sub">@L[_model.CanInspect ? "Catalog:LedgerSubFull" : "Catalog:LedgerSubCatalog"]</p></div>
+                <span class="mono" role="status">@L["Catalog:CountShort", _filtered.Length, total]</span>
+            </div>
+            <div class="az-toolbar">
+                <div class="az-bar">
+                    <div class="az-search">
+                        <MoIcon Icon="@MoIcons.Search" Size="15px" />
+                        <input @ref="_search" type="text" value="@Search" placeholder="@L["Catalog:SearchHint"]"
+                               aria-label="@L[_model.CanInspect ? "Catalog:SearchFull" : "Catalog:SearchCatalog"]"
+                               @oninput="args => ChangeSearch(args.Value?.ToString())" />
+                        @if (Search.Length > 0)
+                        {
+                            <button type="button" class="mo-icon-button" aria-label="@L["Catalog:SearchClear"]" @onclick='() => ChangeSearch("")'>
+                                <MoIcon Icon="@MoIcons.Close" Size="14px" />
+                            </button>
+                        }
+                    </div>
+                    <div class="az-bar-controls">
+                        <button type="button" class="mo-button az-filters-toggle" data-variant="outlined" aria-expanded="@Bool(_showFilters)"
+                                @onclick="() => _showFilters = !_showFilters">
+                            <MoIcon Icon="@MoIcons.Filter" Size="14px" />@L["Catalog:FiltersBtn"]
+                            @if (FilterCount > 0) { <span class="az-toggle-count mono">@FilterCount</span> }
+                        </button>
+                        @Selectors("az-desktop-only")
+                    </div>
+                </div>
+                @if (Filtered)
+                {
+                    <div class="az-mobile-active">
+                        @if (Active(Rule)) { @Remove("rule", L[$"Rules:{Rule}"]) }
+                        @if (Active(Scope)) { @Remove("scope", L[$"Scopes:{Scope}"]) }
+                        @if (Active(Resource)) { @Remove("resource", L["Catalog:FilterResourceReq"]) }
+                        @if (Active(Trait)) { @Remove("trait", L[Trait == "high-risk" ? "Catalog:FilterHighRisk" : "Catalog:FilterSensitive"]) }
+                        @ActiveFilters
+                    </div>
+                }
+                <div class="az-filter-tray @(_showFilters ? "is-open" : null)">
+                    <div class="az-mobile-selects">@Selectors("")</div>
+                    <div class="fchips" role="group" aria-label="@L["Catalog:RuleFilterLabel"]">
+                        @Facet("rule", null, Rule, L["Catalog:AllRules"], MoVisualRole.Primary, _ => true)
+                        @foreach (var kind in Rules)
+                        {
+                            @Facet("rule", kind.ToString(), Rule, L[$"Rules:{kind}"], RoleOf(kind), item => item.Rule!.RuleKind == kind)
+                        }
+                    </div>
+                    <div class="az-tray-right">
+                        <label class="az-inline-select az-scope-select">
+                            <select aria-label="@L["Catalog:ScopeLabel"]" value="@Scope" @onchange='e => Set("scope", e.Value?.ToString())'>
+                                <option value="">@L["Catalog:ScopeAll"]</option>
+                                @foreach (var scope in Enum.GetValues<PermissionScope>())
+                                {
+                                    <option value="@scope">@L[$"Scopes:{scope}"]</option>
+                                }
+                            </select>
+                        </label>
+                        <div class="fchips" role="group" aria-label="@L["Catalog:AttrFilterLabel"]">
+                            @Facet("resource", "Required", Resource, L["Catalog:FilterResourceReq"], MoVisualRole.Info, Required)
+                            @Facet("trait", "high-risk", Trait, L["Catalog:FilterHighRisk"], MoVisualRole.Warning, i => i.HighRisk)
+                            @Facet("trait", "Sensitive", Trait, L["Catalog:FilterSensitive"], MoVisualRole.Third, Sensitive)
+                        </div>
+                        @if (Filtered) { @ActiveFilters }
+                    </div>
+                </div>
+            </div>
+            @if (_filtered.Length == 0)
+            {
+                <MoContentState>
+                    <MoIcon Icon="@MoIcons.Search" Size="22px" />
+                    <strong>@L["Catalog:NoMatchTitle"]</strong><p>@L["Catalog:NoMatchBody"]</p>
+                    <button type="button" class="mo-button" data-variant="outlined" @onclick="() => ShowResults()">@L["Catalog:ResetFilters"]</button>
+                </MoContentState>
+            }
+            else
+            {
+                <div class="table-wrap" role="region" aria-label="@L["Catalog:TableRegionLabel"]" tabindex="0">
+                    <table class="az-table">
+                        <thead><tr>
+                            <th scope="col">@L["Catalog:ColPermission"]</th>
+                            <th scope="col">@L["Catalog:ColScopeEffect"]</th>
+                            <th scope="col">@L["Catalog:ColRule"]</th>
+                            <th scope="col">@L["Catalog:ColResourceTraits"]</th>
+                            <th scope="col">@L[_model.CanInspect ? "Catalog:ColSource" : "Catalog:ColReason"]</th>
+                            <th class="az-col-act" aria-label="@L["Catalog:ColPermission"]"></th>
+                        </tr></thead>
+                        <tbody>
+                            @foreach (var item in _filtered)
+                            {
+                                var rule = item.Rule!;
+                                var detail = item.Details?.Source ?? rule.ReasonCode;
+                                var unconfigured = rule.RuleKind == PermissionRuleKind.Unconfigured ? "is-unconf" : "";
+                                <tr @key="item.Name" class="az-row @(Inspect == item.Name ? "is-selected" : null)" @onclick="() => OpenRule(item.Name)">
+                                    <td class="az-cell-name">
+                                        <div class="az-name-head">
+                                            <a href="@Navigation.GetUriWithQueryParameter("inspect", item.Name)" @onclick:stopPropagation class="az-perm-link"
+                                               aria-haspopup="dialog">@item.Action</a>
+                                            <span class="az-mobile-rule @unconfigured">@RuleBadge(item)</span>
+                                        </div>
+                                        <span class="az-group-sub mono">@item.Name</span>
+                                        <div class="az-mobile-meta">
+                                            <span>@item.GroupLabel · @L[$"Scopes:{item.Scope}"] · @L[$"Effects:{item.Effect}"]</span>
+                                            @if (Required(item)) { <span class="az-m-tag mo-vl-role--info">@L["Catalog:FilterResourceReq"]</span> }
+                                            @if (item.HighRisk) { <span class="az-m-tag mo-vl-role--warning">@L["Catalog:FilterHighRisk"]</span> }
+                                            <span class="mono az-mobile-detail">@detail</span>
+                                        </div>
+                                    </td>
+                                    <td class="az-cell-scope">
+                                        <span class="az-scope-text @(item.Scope == PermissionScope.Application ? "is-app" : null)">@L[$"Scopes:{item.Scope}"]</span>
+                                        <span class="az-sep"> · </span><span class="az-eff-txt">@L[$"Effects:{item.Effect}"]</span>
+                                    </td>
+                                    <td class="az-cell-rule @unconfigured">@RuleBadge(item)</td>
+                                    <td class="az-cell-traits">
+                                        <div class="az-trait-wrap">
+                                            @if (Required(item))
+                                            {
+                                                <span class="mo-vl-capsule mo-vl-role--info">@L["Catalog:FilterResourceReq"]</span>
+                                            }
+                                            else if (rule.EffectiveResourceMode == PermissionResourceMode.Supported)
+                                            {
+                                                <span class="az-res-sup">@L["Catalog:MapLegendSupported"]</span>
+                                            }
+                                            @foreach (var trait in Traits.Where(trait => rule.Traits.HasFlag(trait)))
+                                            {
+                                                <span class="mo-vl-capsule @(trait == PermissionTraits.Sensitive ? "mo-vl-role--third" : "mo-vl-role--warning")">@L[$"Traits:{trait}"]</span>
+                                            }
+                                            @if (rule.Traits == PermissionTraits.None && rule.EffectiveResourceMode == PermissionResourceMode.None)
+                                            {
+                                                <span class="az-muted">—</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td class="az-cell-detail"><code class="mono @(_model.CanInspect ? "az-source-code" : "az-reason-code")">@(detail ?? "—")</code></td>
+                                    <td class="az-cell-act"><MoIcon Icon="@MoIcons.ChevronRight" Size="15px" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+        @if (_accountItem is not null)
+        {
+            <MyAccess InitialPermission="@_accountItem" Dismissed="() => _accountItem = null" />
+        }
+        else if (!string.IsNullOrWhiteSpace(Inspect))
+        {
+            <PermissionEvidence Name="@Inspect" Item="@_model.Items.FirstOrDefault(item => item.Name == Inspect)"
+                                Dismissed="CloseRule" CheckAccess="ShowAccess" FilterGroup='group => ShowResults("group", group)' />
+        }
+    }
+</div>
+
+@code {
+    private static string Bool(bool value) => value ? "true" : "false";
+
+    private RenderFragment Selectors(string extra) => @<text>
+        <label class="az-inline-select @extra">
+            <select aria-label="@L["Catalog:GroupLabel"]" value="@Group" @onchange='e => Set("group", e.Value?.ToString())'>
+                <option value="">@L["Catalog:GroupAll"]</option>
+                @foreach (var group in _model!.Groups.OrderBy(g => g.Label))
+                {
+                    <option value="@group.Name">@group.Label (@Count("group", i => i.Group == group.Name))</option>
+                }
+            </select>
+        </label>
+        <label class="az-inline-select @extra">
+            <span>@L["Catalog:SortLabel"]</span>
+            <select aria-label="@L["Catalog:SortLabel"]" value="@(Sort ?? "attention")" @onchange='e => Set("sort", e.Value?.ToString() == "attention" ? null : e.Value?.ToString())'>
+                <option value="attention">@L["Sorts:Attention"]</option>
+                <option value="group">@L["Sorts:Group"]</option>
+                <option value="name">@L["Sorts:Name"]</option>
+            </select>
+        </label>
+    </text>;
+
+    private RenderFragment Facet(string key, string? value, string? active, string label, MoVisualRole role,
+        Func<PermissionItem, bool> include) => @<button type="button" class="fchip @role.ToCssClass()" aria-pressed="@Bool(active == value)"
+                @onclick="() => Set(key, active == value ? null : value)">
+        @if (key == "rule" && value is not null)
+        {
+            <i class="sw @(value == "Unconfigured" ? "hatch" : null)"></i>
+        }
+        <span>@label</span><span class="n">@Count(key, include)</span>
+    </button>;
+
+    private RenderFragment Remove(string key, string label) => @<button type="button" class="mo-vl-capsule mo-vl-capsule--outline"
+            @onclick="() => Set(key, null)">@label<MoIcon Icon="@MoIcons.Close" Size="12px" /></button>;
+
+    private RenderFragment ActiveFilters => @<text>
+        @if (Active(Group)) { @Remove("group", L["Catalog:ActiveGroupTag", _model!.Groups.FirstOrDefault(g => g.Name == Group)?.Label ?? Group!]) }
+        @if (Active(Effect)) { @Remove("effect", L["Catalog:ActiveEffectTag", L[$"Effects:{Effect}"].Value]) }
+        <button type="button" class="mo-button" data-size="small" @onclick="() => ShowResults()">@L["Catalog:ResetFilters"]</button>
+    </text>;
+
+    private RenderFragment RuleBadge(PermissionItem item) => @<span class="chip mo-vl-capsule @item.Role.ToCssClass()">
+        <MoIcon Icon="@RuleIcon(item.Rule!.RuleKind)" Size="13px" />@L[$"Rules:{item.Rule.RuleKind}"]
+    </span>;
+
+    private RenderFragment Track(string icon, string label, string key, string value, string? selected,
+        Func<PermissionItem, bool> include, int max) => @<button type="button" class="az-track-row @(selected == value ? "is-selected" : null)"
+                aria-pressed="@Bool(selected == value)" @onclick="() => Set(key, selected == value ? null : value)">
+        @{
+            var items = _model!.Items.Where(include).ToArray();
+            var gaps = items.Count(i => i.Rule!.RuleKind == PermissionRuleKind.Unconfigured);
+            var denied = items.Count(i => i.Rule!.RuleKind == PermissionRuleKind.Deny);
+            var supported = _model.Items.Count(i => i.Rule!.EffectiveResourceMode == PermissionResourceMode.Supported);
+        }
+        <span class="az-track-label"><MoIcon Icon="@icon" Size="14px" />@label</span>
+        <span class="az-track-vals mono">
+            @if (key == "resource")
+            {
+                @if (items.Any(Blocked)) { <span class="az-track-note mo-vl-role--error">@L["Catalog:TrackResBlocked", items.Count(Blocked)]</span> }
+                @if (supported > 0) { <span class="az-track-note mo-vl-role--neutral">@L["Catalog:TrackResSupported", supported]</span> }
+            }
+            else
+            {
+                @if (gaps > 0) { <span class="az-track-note mo-vl-role--warning">@L["Catalog:TrackUnconfShort", gaps]</span> }
+                @if (denied > 0) { <span class="az-track-note mo-vl-role--error">@L["Catalog:TrackDenyShort", denied]</span> }
+            }
+            <b>@items.Length</b>
+            @if (key != "effect") { <span class="az-track-of">/ @max</span> }
+        </span>
+        <span class="az-track-rail" aria-hidden="true">
+            <span class="az-track-span" style="@FormattableString.Invariant($"width:{100d * items.Length / max:0.##}%")">
+                @foreach (var kind in Rules)
+                {
+                    var count = items.Count(item => item.Rule!.RuleKind == kind);
+                    if (count == 0) continue;
+                    <span class="az-track-seg @RoleOf(kind).ToCssClass() @(kind == PermissionRuleKind.Unconfigured ? "is-unconf" : null)"
+                          style="flex:@count"></span>
+                }
+            </span>
+        </span>
+    </button>;
+}

@@ -1,0 +1,82 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IStringLocalizer<JobSchedulerResource> L
+@inject AuthenticationStateProvider Authentication
+@inject IServiceProvider Services
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject UIBrowserLifetime Browser
+@inject MoNotifications Notifications
+
+<section class="trigger-notice" aria-label="@L["Access:Trigger:Action"]">
+    <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Lock" Size="16px" /></span>
+    <div>
+        <h3 id="job-trigger-denied">@L[ReadOnlyDemo ? "Access:Trigger:Demo" : "Access:Trigger:Denied"]</h3>
+        <p>@L[ReadOnlyDemo ? "Access:Trigger:DemoHint" : "Access:Trigger:Next"]</p>
+        @if (_showFallback)
+        {
+            <p role="status">@L["Access:Trigger:ManualCopy"]<br /><strong>@_details</strong></p>
+        }
+    </div>
+    @if (_details is not null)
+    {
+        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                title="@_details" aria-description="@_details"
+                aria-busy="@(_copying ? "true" : null)" aria-disabled="@(_copying ? "true" : null)" @onclick="CopyAsync">
+            <MoIcon Icon="@MoIcons.Copy" Size="14px" />@L["Access:Trigger:Copy"]
+        </button>
+    }
+</section>
+
+@code {
+    /// <summary>Gets the visible job. Recreate this notice when the caller, job, name or demo decision changes.</summary>
+    [Parameter, EditorRequired] public JobDefinition Definition { get; set; } = null!;
+
+    /// <summary>Indicates an explicit read-only demo denial. Other denials offer support details.</summary>
+    [Parameter] public bool ReadOnlyDemo { get; set; }
+
+    private readonly OperationLifetime _lifetime = new();
+    private string? _details;
+    private bool _copying;
+    private bool _showFallback;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ReadOnlyDemo) return;
+
+        var identity = (await Authentication.GetAuthenticationStateAsync()).User.Identity;
+        if (_lifetime.IsRetired) return;
+        var account = identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(identity.Name)
+            ? identity.Name : L["Access:Trigger:CurrentAccount"].Value;
+        // Without the optional Shell, use the browser-visible host, excluding route and query data.
+        var service = Services.GetService<ModuleShellUIOption>()?.GetAppName() ?? new Uri(Navigation.BaseUri).Authority;
+        _details = string.Join(" / ", account, service, Definition.OwnerKey, Definition.EffectiveConfiguration.JobName,
+            L["Access:Trigger:Action"].Value, L["Access:Trigger:Denied"].Value);
+    }
+
+    private Task CopyAsync()
+    {
+        if (_copying || _details is null || _lifetime.IsRetired) return Task.CompletedTask;
+        _copying = true;
+        return _lifetime.RunAsync(async token =>
+        {
+            using var call = Browser.StartCall();
+            using var retirement = token.Register(call.Cancel);
+            bool copied;
+            try { copied = await JS.InvokeAsync<bool>("MoClipboard.copyText", call.Token, _details); }
+            catch (Exception error) when (error is JSException or JSDisconnectedException or OperationCanceledException)
+            {
+                copied = false;
+            }
+            if (token.IsCancellationRequested || Browser.Closed.IsCancellationRequested) return;
+            _copying = false;
+            _showFallback = !copied;
+            if (copied) Notifications.Publish(L["Access:Trigger:Copied"], MoNoticeKind.Success);
+        });
+    }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _lifetime.DisposeAsync();
+}

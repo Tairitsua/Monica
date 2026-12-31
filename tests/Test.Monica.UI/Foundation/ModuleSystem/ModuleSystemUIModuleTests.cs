@@ -34,9 +34,11 @@ public sealed class ModuleSystemUIModuleTests
             $"{route}/discovery");
         var catalogPage = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(ModuleSystemCatalogPage));
         catalogPage.RequiredPermissions.Should().Equal(ModuleSystemPermissions.ViewCatalog);
-        catalogPage.RouteTemplates.Should().BeEquivalentTo(
-            $"{route}/dependencies",
-            $"{route}/permissions");
+        catalogPage.RouteTemplates.Should().Equal($"{route}/dependencies");
+        var permissions = Assert.Single(catalog.GetNavItems(), item => item.Page.ComponentType == typeof(ServicePermissionsPage));
+        permissions.Href.Should().Be(WorkbenchRoutes.Permissions);
+        permissions.CategoryId.Should().Be(BuiltInNavigationCategoryIds.Platform);
+        permissions.Page.RequiredPermissions.Should().Equal(ModuleSystemPermissions.ViewCatalog);
         var workbenchCategory = catalog.GetNavigationCategories()
             .Single(definition => definition.Id == BuiltInNavigationCategoryIds.Module);
         workbenchCategory.ParentId.Should().Be(BuiltInNavigationCategoryIds.Platform);
@@ -46,8 +48,7 @@ public sealed class ModuleSystemUIModuleTests
                 $"{route}/performance",
                 $"{route}/catalog",
                 $"{route}/dependencies",
-                $"{route}/discovery",
-                $"{route}/permissions");
+                $"{route}/discovery");
     }
 
     [Fact]
@@ -59,7 +60,7 @@ public sealed class ModuleSystemUIModuleTests
         var access = services.GetRequiredService<IPageAccess>();
         var ct = TestContext.Current.CancellationToken;
         Assert.True(await access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.ModuleDependencies, ct));
-        Assert.True(await access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.ModulePermissions, ct));
+        Assert.True(await access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.Permissions, ct));
         Assert.False(await access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.Modules, ct));
 
         var facade = services.GetRequiredService<ModuleDiagnosticsFacade>();

@@ -149,9 +149,30 @@
                                 {
                                     <button type="button" disabled="@(IsMutating || _paging.Loading || !definition.IsPresent || JobSchedulerUiPresentation.IsManualOnlySuppressed(context) || !CanEdit(context))" title="@(!definition.IsPresent ? L["Architecture:ScheduleHelp:Unpublished"] : CanEdit(context) ? GetToggleDisabledTooltip(context) : L["Access:ActionDenied"])" aria-label="@($"{GetToggleDisabledLabel(context)} · {effective.JobName}")" @onclick="@(() => DispatchAsync(revision, DisabledStateToggled, context))"><MoIcon Icon="@(IsOperatorPaused(context) ? MoIcons.PlayCircle : MoIcons.PauseCircle)" Size="13px" />@GetToggleDisabledLabel(context)</button>
                                 }
-                                <SchedulerAction Permission="@JobSchedulerPermissions.Trigger" Resource="@definition.Resource()">
-                                    <button type="button" class="is-primary" disabled="@(IsMutating || _paging.Loading || !definition.IsPresent || (!IsRecurring(context) && definition.IsDisabled))" aria-label="@($"{L["Catalog:Actions:Run"]} · {effective.JobName}")" @onclick="@(() => DispatchAsync(revision, RunRequested, context))"><MoIcon Icon="@MoIcons.Play" Size="13px" />@L["Catalog:Actions:Run"]</button>
-                                </SchedulerAction>
+                                @if (!definition.IsPresent)
+                                {
+                                    <button type="button" class="is-primary" disabled title="@L["Architecture:ScheduleHelp:Unpublished"]">
+                                        <MoIcon Icon="@MoIcons.Play" Size="13px" />@L["Catalog:Actions:Run"]
+                                    </button>
+                                }
+                                else
+                                {
+                                    <MoAuthorize Permission="@JobSchedulerPermissions.Trigger" Resource="@definition.Resource()" Context="trigger">
+                                        <Authorized>
+                                            <button type="button" class="is-primary" disabled="@(IsMutating || _paging.Loading || (!IsRecurring(context) && definition.IsDisabled))"
+                                                    aria-label="@($"{L["Catalog:Actions:Run"]} · {effective.JobName}")"
+                                                    @onclick="@(() => DispatchAsync(revision, RunRequested, context))">
+                                                <MoIcon Icon="@MoIcons.Play" Size="13px" />@L["Catalog:Actions:Run"]
+                                            </button>
+                                        </Authorized>
+                                        <NotAuthorized>
+                                            <a class="catalog-table__locked" href="@detailHref" title="@L["Access:Trigger:Explain"]"
+                                               aria-label="@($"{L["Access:Trigger:Explain"]} · {effective.JobName}")">
+                                                <MoIcon Icon="@MoIcons.Lock" Size="13px" />@L["Access:Trigger:Locked"]
+                                            </a>
+                                        </NotAuthorized>
+                                    </MoAuthorize>
+                                }
                             </div>
                         </td>
                     </tr>

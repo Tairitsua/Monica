@@ -1,0 +1,122 @@
+@inject IStringLocalizer<PermissionResource> L
+
+<MoModal DismissRequested="Dismissed" FocusSelector=".az-sheet-close" Context="modal">
+    <dialog @attributes="modal.Dialog" closedby="none" class="az-sheet" aria-labelledby="az-sheet-title">
+        <header class="az-sheet-head @((Item?.Role ?? MoVisualRole.Neutral).ToCssClass())">
+            <div class="az-sheet-head-top">
+                <span class="mo-vl-tile"><MoIcon Icon="@(Item is null ? MoIcons.Search : RuleIcon(Item.Rule!.RuleKind))" Size="20px" /></span>
+                <div class="az-sheet-id">
+                    <h2 id="az-sheet-title">@(Item?.Action ?? L["Catalog:UnknownTitle"].Value)</h2>
+                    <div class="az-sheet-name-row">
+                        <code class="mono">@Name</code>
+                        <MoCopyButton Value="@Name" Label="@L["Catalog:Copy", Name]" />
+                    </div>
+                    @if (Item is { } item)
+                    {
+                        <div class="az-sheet-meta">
+                            <span class="mo-vl-capsule @item.Role.ToCssClass()">@L[$"Rules:{item.Rule!.RuleKind}"]</span>
+                            <span class="az-sheet-sub">@item.GroupLabel · @L[$"Scopes:{item.Scope}"] · @L[$"Effects:{item.Effect}"]</span>
+                        </div>
+                    }
+                </div>
+                <button type="button" class="mo-icon-button az-sheet-close" aria-label="@L["Catalog:SheetClose"]" @onclick="Dismissed">
+                    <MoIcon Icon="@MoIcons.Close" Size="18px" />
+                </button>
+            </div>
+        </header>
+        <div class="az-sheet-body">
+            @if (Item is not { Rule: { } rule } row)
+            {
+                <MoContentState Compact="true">
+                    <p>@L["Catalog:UnknownBody"]</p>
+                    <button type="button" class="mo-button" data-variant="outlined" @onclick="Dismissed">@L["Catalog:Close"]</button>
+                </MoContentState>
+            }
+            else
+            {
+                var blocked = rule.RuleKind is PermissionRuleKind.Deny or PermissionRuleKind.Unconfigured;
+                <div class="az-sheet-stack">
+                    @if (blocked)
+                    {
+                        <p class="az-advice @row.Role.ToCssClass()">@L[rule.RuleKind == PermissionRuleKind.Deny ? "Catalog:DeniedNote" : "Catalog:UnconfiguredNote"]</p>
+                    }
+                    @if (rule.EffectiveResourceMode == PermissionResourceMode.Required)
+                    {
+                        <p class="az-advice mo-vl-role--info">@L[blocked ? "Catalog:ResourceBlockedNote" : "Catalog:ResourceRequiredNote"]</p>
+                    }
+                    @if (row.Places.Length > 0)
+                    {
+                        <section class="az-usage">
+                            <h3>@L[row.PageRequirement ? "Catalog:PageLinks" : "Catalog:ActionLinks"]</h3>
+                            <div class="az-page-links">
+                                @foreach (var link in row.Places)
+                                {
+                                    @if (link.Href is not null)
+                                    {
+                                        <a class="mo-button mo-vl-button mo-vl-soft-action mo-vl-role--primary" data-size="small"
+                                           href="@link.Href.TrimStart('/')">@link.Title <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+                                    }
+                                    else
+                                    {
+                                        <span class="mo-vl-capsule mo-vl-capsule--outline">@link.Title</span>
+                                    }
+                                }
+                            </div>
+                            @if (!row.PageRequirement)
+                            {
+                                <p>@L[row.Name == "JobScheduler.Trigger" && !blocked ? "Catalog:JobTarget" : "Catalog:ActionHint"]</p>
+                            }
+                        </section>
+                    }
+                    <dl class="kv is-single">
+                        @if (row.Details is { } policy)
+                        {
+                            @Field("Catalog:FieldSource", policy.Source)
+                            @Field("Catalog:FieldPolicyName", policy.PolicyName)
+                        }
+                        @Field("Catalog:FieldReasonCode", rule.ReasonCode)
+                        <div><dt>@L["Catalog:FieldResourceMode"]</dt><dd>@L[$"Modes:{rule.EffectiveResourceMode}"]</dd></div>
+                        @if (row.Details is not null)
+                        {
+                            @Field("Catalog:FieldResourceType", row.Details.ResourceType?.FullName)
+                        }
+                        <div>
+                            <dt>@L["Catalog:FieldTraits"]</dt>
+                            <dd><div class="az-trait-wrap">
+                                @if (rule.Traits == PermissionTraits.None) { @L["Traits:None"] }
+                                @foreach (var trait in Traits.Where(t => rule.Traits.HasFlag(t)))
+                                {
+                                    <span class="mo-vl-capsule @(trait == PermissionTraits.Sensitive ? "mo-vl-role--third" : "mo-vl-role--warning")">@L[$"Traits:{trait}"]</span>
+                                }
+                            </div></dd>
+                        </div>
+                    </dl>
+                    @if (row.Details is null) { <p class="az-sheet-note">@L["Catalog:CatalogBoundaryNote"]</p> }
+                    <p class="az-sheet-note">@L["Catalog:DrawerNonCallerNote"]</p>
+                    <div class="az-sheet-actions">
+                        <button type="button" data-size="small" class="mo-button mo-vl-button mo-vl-soft-action mo-vl-role--primary"
+                                @onclick="() => CheckAccess.InvokeAsync(Name)"><MoIcon Icon="@MoIcons.User" Size="15px" />@L["Catalog:MyAccess"]</button>
+                        <button type="button" data-size="small" class="mo-button" data-variant="outlined"
+                                @onclick="() => FilterGroup.InvokeAsync(row.Group)">@L["Catalog:FilterByGroup", row.GroupLabel]</button>
+                    </div>
+                </div>
+            }
+        </div>
+    </dialog>
+</MoModal>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public PermissionItem? Item { get; set; }
+    [Parameter, EditorRequired] public EventCallback Dismissed { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> CheckAccess { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> FilterGroup { get; set; }
+
+    private RenderFragment Field(string label, string? value) => @<div>
+        <dt>@L[label]</dt>
+        <dd>
+            <code class="mono">@(value ?? "—")</code>
+            @if (!string.IsNullOrEmpty(value)) { <MoCopyButton Value="@value" Label="@L["Catalog:Copy", L[label].Value]" /> }
+        </dd>
+    </div>;
+}

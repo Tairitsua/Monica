@@ -378,7 +378,9 @@
 .module-workbench-page ::deep .ms-table :is(th, td) { border-bottom: 1px solid var(--mo-color-table-border); }
 .module-workbench-page ::deep .ms-table :is(th, td):last-child { text-align: end; }
 .module-workbench-page ::deep .ms-res-table td:last-child,
-.module-workbench-page ::deep .ms-permissions-table :is(th, td):last-child { text-align: start; }
+.ms-navigation-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ms-navigation-row ::deep .mo-workbench-navigation { flex: 1; min-width: min(100%, 380px); }
+.ms-navigation-row > a { margin-inline-start: auto; }
 .module-workbench-page ::deep .ms-table td { overflow-wrap: anywhere; }
 .module-workbench-page ::deep .mo-vl-surface .ms-toolbar { padding-inline: 0; }
 .module-workbench-page ::deep .mo-vl-surface .ms-table-wrap { padding-inline: 0; }

@@ -73,8 +73,9 @@ public static class WorkbenchRoutes
     public const string ModuleDependencies = Modules + "/dependencies";
     /// <summary>Module discovery results.</summary>
     public const string ModuleDiscovery = Modules + "/discovery";
-    /// <summary>Module permission inventory.</summary>
-    public const string ModulePermissions = Modules + "/permissions";
+
+    /// <summary>Read-only service permission catalog, separate from the module dashboard.</summary>
+    public const string Permissions = "/permissions";
 
     /// <summary>Application building blocks.</summary>
     public const string BuildingBlocks = "/building-blocks";

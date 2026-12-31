@@ -331,6 +331,19 @@
     "LogScale": "Log scale"
   },
   "Access": {
+    "Trigger": {
+      "Locked": "Locked",
+      "Explain": "See why this run is restricted",
+      "Action": "Run job manually",
+      "Denied": "You can’t run this job manually",
+      "Next": "If you need to run it, share these details with the job owner to check your access.",
+      "Demo": "Manual runs are disabled in this demo",
+      "DemoHint": "You can still view the schedule and execution history.",
+      "CurrentAccount": "Current account",
+      "Copy": "Copy details",
+      "Copied": "Details copied",
+      "ManualCopy": "Copy these details manually"
+    },
     "SensitiveUnavailable": "Execution arguments and diagnostic messages could not be loaded. Refresh to try again.",
     "SensitiveDenied": "Read-only view. Execution arguments and diagnostic messages require additional permission.",
     "ActionDenied": "You do not have permission to perform this action.",
@@ -411,7 +424,7 @@
       "Trigger": "Trigger job",
       "Pause": "Pause",
       "Resume": "Resume",
-      "PauseUnavailableManual": "Automatic materialization is already suppressed by Manual mode. Use Run job now for an explicit execution.",
+      "PauseUnavailableManual": "Manual mode already stops automatic scheduling. You can’t pause it again.",
       "RunDuringManual": "Run job now remains available because explicit admission does not advance the recurring cursor.",
       "PauseSelected": "Pause selected",
       "ResumeSelected": "Resume selected",
@@ -423,11 +436,11 @@
       "ManualSuppressed": "Manual run only",
       "AutomaticDescription": "Automatic recurring materialization is active.",
       "OperatorPausedDescription": "Operator policy prevents automatic recurring materialization.",
-      "ManualSuppressedDescription": "Manual mode suppresses automatic materialization; explicit Run job now remains available.",
+      "ManualSuppressedDescription": "Manual mode stops automatic scheduling. Running this job manually requires permission.",
       "OperatorAndManualDescription": "Operator policy and Manual mode both suppress automatic recurring materialization.",
       "AwaitingDescription": "The recurring cursor is waiting for the active declaration to synchronize.",
       "ExhaustedDescription": "No automatic occurrence remains within the declared schedule boundaries.",
-      "TriggeredEnabledDescription": "Operator admission is enabled for this triggered job.",
+      "TriggeredEnabledDescription": "This job accepts manual runs from authorized operators.",
       "TriggeredDisabledDescription": "Operator policy blocks new admissions for this triggered job."
     },
     "NextRun": {
@@ -456,8 +469,8 @@
     "Messages": {
       "Paused": "Recurring materialization is paused.",
       "Resumed": "Recurring materialization will resume from the next future occurrence.",
-      "PauseUnavailableManual": "Automatic materialization is already suppressed by Manual mode. Run job now remains available.",
-      "ResumedManualRemains": "Operator pause was cleared. Manual mode still keeps automatic materialization suppressed; Run job now remains available.",
+      "PauseUnavailableManual": "Manual mode already stops automatic scheduling.",
+      "ResumedManualRemains": "The operator pause was cleared. Manual mode still prevents automatic runs.",
       "UpdateFailed": "The policy update failed.",
       "PolicyConflict": "The policy for {0} changed. Your action was not applied. Review the latest settings before trying again.",
       "RunFailed": "The job could not be queued.",
@@ -1208,7 +1221,7 @@
     "ScheduleHelp": {
       "Scheduled": "The stored cursor determines the next occurrence. Admission depends on capacity.",
       "AwaitingSynchronization": "This published job has no cursor. Check the declaration and schedule policy.",
-      "Suspended": "Automatic recurring admission is suspended. An explicit execution can still be requested.",
+      "Suspended": "Automatic scheduling is paused. Authorized operators can still run this job manually.",
       "Exhausted": "No later occurrence exists within the current expression and time bounds. Inspect the schedule.",
       "NotRecurring": "An explicit trigger creates an execution.",
       "Unpublished": "New admission is rejected; existing policy and history remain available."

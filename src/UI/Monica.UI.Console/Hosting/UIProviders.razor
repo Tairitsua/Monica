@@ -6,12 +6,17 @@
         <CascadingValue Name="MoPageModules" Value="@PageModules" IsFixed="true">
             <MoDialogOutlet />
             <MoNotificationOutlet />
-            @ChildContent
+            <CascadingValue Name="MoForbiddenActions" Value="@AccessActions" IsFixed="true">
+                @ChildContent
+            </CascadingValue>
         </CascadingValue>
     </CascadingValue>
 </ThemeProviderHost>
 
 @code {
+    private static RenderFragment AccessActions => @<Monica.UI.Authorization.MyAccessButton />;
+
+
     /// <summary>The interactive Console content. Layouts must not duplicate these providers.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 

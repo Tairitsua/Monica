@@ -1,0 +1,233 @@
+@inject IStringLocalizer<PermissionResource> L
+
+<mo-permission-atlas class="@(Personal ? "is-personal" : null)" data-matrix="@(Matrix ? "true" : null)">
+    @if (!Personal)
+    {
+        <div class="az-panel-head">
+            <div class="az-head-with-icon">
+                <span class="mo-vl-tile mo-vl-role--primary az-tile-sm"><MoIcon Icon="@(Matrix ? MoIcons.Layers : MoIcons.Grid)" /></span>
+                <div><h2>@L[Matrix ? "Catalog:MapTitle" : "Catalog:AtlasTitle"]</h2>
+                    <p class="az-panel-sub">@L[Matrix ? "Catalog:MapSub" : "Catalog:AtlasSub"]</p></div>
+            </div>
+            @if (Matrix && Matches is not null)
+            {
+                <button type="button" class="mo-button" data-size="small" @onclick="Clear">
+                    <MoIcon Icon="@MoIcons.Close" Size="13px" />@L["Catalog:MapClearFilter"]
+                </button>
+            }
+        </div>
+    }
+    @if (Matrix)
+    {
+        <div class="az-matrix" role="table" aria-label="@L["Catalog:MapTitle"]">
+            <div class="az-matrix-row is-header" role="row">
+                <div class="az-m-group-hd" role="columnheader">@L["Catalog:MapGroupCol"]</div>
+                @foreach (var effect in Effects)
+                {
+                    <button type="button" class="az-m-col-hd @(Effect == effect.ToString() ? "is-active" : null)"
+                            aria-pressed="@(Effect == effect.ToString() ? "true" : "false")" @onclick="() => EffectChanged.InvokeAsync(effect.ToString())">
+                        @L[$"Effects:{effect}"] <b>@Groups.Sum(g => g.Items.Count(i => i.Rule!.Effect == effect))</b>
+                    </button>
+                }
+            </div>
+            @foreach (var group in Groups)
+            {
+                <div @key="group.Name" class="az-matrix-row @(Group == group.Name ? "is-active" : null)" role="row">
+                    <button class="az-m-group" type="button" aria-pressed="@(Group == group.Name ? "true" : "false")"
+                            @onclick="() => GroupChanged.InvokeAsync(group.Name)">
+                        <span class="az-m-group-top">@GroupLabel(group)
+                            @if (group.Gaps > 0) { <span class="az-m-flag mo-vl-role--warning" title="@L["Catalog:AtlasGapBadge", group.Gaps]">@group.Gaps</span> }
+                        </span>
+                    </button>
+                    @foreach (var effect in Effects)
+                    {
+                        var items = group.Items.Where(i => i.Rule!.Effect == effect).ToArray();
+                        <div class="az-m-cell @(Effect == effect.ToString() ? "is-col-active" : null)" role="cell" data-effect-label="@L[$"Effects:{effect}"]">
+                            @if (items.Length == 0) { <span class="az-m-empty">—</span> }
+                            else { <div class="az-tokens">@foreach (var item in items) { @Token(item) }</div> }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="az-atlas-grid" role="region" aria-label="@L["Catalog:AtlasTitle"]">
+            @for (var index = 0; index < Groups.Length; index++)
+            {
+                var group = Groups[index];
+                var active = Group == group.Name;
+                <section @key="group.Name" style="--az-span:@_spans[index]"
+                         class="az-gcard @(group.Gaps > 0 ? "has-gap" : null) @(active ? "is-selected" : null) @(Matches is not null && !group.Items.Any(Matches) ? "is-muted" : null)">
+                    <div class="az-gcard-head">
+                        @if (Personal)
+                        {
+                            <h4 class="az-gcard-label">@GroupLabel(group)</h4>
+                        }
+                        else
+                        {
+                            <button type="button" class="az-gcard-btn @(active ? "is-active" : null)" title="@group.Name"
+                                    aria-pressed="@(active ? "true" : "false")" @onclick="() => GroupChanged.InvokeAsync(group.Name)">
+                                @GroupLabel(group)
+                            </button>
+                        }
+                        <div class="az-gcard-stat">
+                            @if (group.Gaps > 0)
+                            {
+                                <span class="az-gcard-gap mo-vl-role--warning">@(group.Gaps == group.Items.Length
+                                    ? L["Catalog:AtlasGapBadge", group.Gaps] : L["Catalog:AtlasGapRatio", group.Gaps, group.Items.Length])</span>
+                            }
+                            else { <span class="az-gcard-count mono">@group.Items.Length</span> }
+                        </div>
+                    </div>
+                    <div class="az-gcard-spine" aria-hidden="true">
+                        @foreach (var segment in group.Items.GroupBy(i => i.Role).OrderBy(g => Rank(g.First())))
+                        {
+                            <span class="az-gcard-seg @segment.Key.ToCssClass() @(segment.First().Rule?.RuleKind == PermissionRuleKind.Unconfigured ? "is-unconf" : null)"
+                                  style="flex:@segment.Count() 0 0"></span>
+                        }
+                    </div>
+                    <div class="az-gblocks">@foreach (var item in group.Items) { @Token(item) }</div>
+                </section>
+            }
+        </div>
+    }
+    @if (!Personal)
+    {
+        <div class="az-atlas-readout @(_preview is not null ? "is-active" : null)" aria-live="polite">
+            @if (_preview is { Rule: { } rule } item)
+            {
+                <div class="az-readout-lead">
+                    <strong>@item.Action</strong><code class="az-readout-name">@item.Name</code>
+                    <span class="az-readout-kind @item.Role.ToCssClass()">@L[$"Rules:{rule.RuleKind}"]</span>
+                    <span>@L[$"Effects:{rule.Effect}"]</span>
+                </div>
+                <div class="az-readout-meta">
+                    <code class="az-readout-src">@(item.Details?.Source ?? rule.ReasonCode)</code>
+                    @if (rule.EffectiveResourceMode != PermissionResourceMode.None)
+                    {
+                        <span class="az-readout-pill mo-vl-role--info">@L[$"Modes:{rule.EffectiveResourceMode}"]</span>
+                    }
+                    @foreach (var trait in Traits.Where(t => rule.Traits.HasFlag(t)))
+                    {
+                        <span class="az-readout-pill @(trait == PermissionTraits.Sensitive ? "mo-vl-role--warning" : "mo-vl-role--error")">@L[$"Traits:{trait}"]</span>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="az-readout-idle"><MoIcon Icon="@MoIcons.Info" Size="14px" /> @L[Matrix ? "Catalog:MapHintDefault" : "Catalog:AtlasHintDefault"]</div>
+            }
+        </div>
+        @if (Matrix)
+        {
+            <div class="az-matrix-legend">
+                <span><i class="az-token-res is-req"></i>@L["Catalog:MapLegendRequired"]</span>
+                <span><i class="az-token-res is-sup"></i>@L["Catalog:MapLegendSupported"]</span>
+                <span><i class="az-token-risk"></i>@L["Catalog:MapLegendHighRisk"]</span>
+            </div>
+        }
+    }
+</mo-permission-atlas>
+
+@code {
+    [Parameter, EditorRequired] public PermissionGroup[] Groups { get; set; } = [];
+    [Parameter] public bool Personal { get; set; }
+    [Parameter] public bool Matrix { get; set; }
+    [Parameter] public string? Selected { get; set; }
+    [Parameter] public string? Group { get; set; }
+    [Parameter] public string? Effect { get; set; }
+    [Parameter] public Func<PermissionItem, bool>? Matches { get; set; }
+    [Parameter] public EventCallback Clear { get; set; }
+    [Parameter] public EventCallback<string> GroupChanged { get; set; }
+    [Parameter] public EventCallback<string> EffectChanged { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> Select { get; set; }
+
+    private int[] _spans = [];
+    private PermissionItem? _preview;
+    private string? _tab;
+    private PermissionGroup[]? _previous;
+
+    protected override void OnParametersSet()
+    {
+        if (_previous == Groups) return;
+        _previous = Groups;
+        _preview = null;
+        _tab = Groups.SelectMany(g => g.Items).FirstOrDefault(i => i.Name == Selected)?.Name ?? Groups.FirstOrDefault()?.Items[0].Name;
+        _spans = PackGroups();
+    }
+
+    private static int Rank(PermissionItem item) => item.Access is { } state
+        ? Array.IndexOf(States, state) : Array.IndexOf(Rules, item.Rule!.RuleKind);
+
+    private RenderFragment GroupLabel(PermissionGroup group) => @<text>
+        <MoIcon Icon="@group.Icon" Size="14px" />
+        <span class="az-gcard-name">@group.Label</span>
+        @if (!Personal && !Matrix && !group.Name.Equals(group.Label.Replace(" ", ""), StringComparison.OrdinalIgnoreCase))
+        {
+            <span class="az-group-code mono">@group.Name</span>
+        }
+        @if (group.Scope == PermissionScope.Application)
+        {
+            <span class="az-scope-tag mo-vl-role--primary">@L["Scopes:Application"]</span>
+        }
+    </text>;
+
+    private RenderFragment Token(PermissionItem item) => @<button @key="item.Name" type="button"
+        class="az-token @item.Role.ToCssClass() @(item.Rule?.RuleKind == PermissionRuleKind.Unconfigured ? "is-unconfigured" : item.Rule?.RuleKind == PermissionRuleKind.Deny ? "is-deny" : null) @(item.Name == Selected ? "is-selected" : null) @(Matches is not null && !Matches(item) ? "is-dimmed" : null)"
+        tabindex="@(item.Name == _tab ? 0 : -1)" aria-label="@Describe(item)" title="@Describe(item)"
+        aria-pressed="@(Personal ? item.Name == Selected ? "true" : "false" : null)"
+        @onmouseenter="Hover(item)" @onmouseleave="Hover(null)"
+        @onfocus="() => { _tab = item.Name; Preview(item); }" @onblur="() => Preview(null)"
+        @onclick="() => Select.InvokeAsync(item.Name)">
+        <span class="az-token-mark" aria-hidden="true">
+            @if (item.Access is { } state) { <MoIcon Icon="@StateIcon(state)" Size="12px" /> }
+            else if (item.Rule!.RuleKind == PermissionRuleKind.Unconfigured) { <text>!</text> }
+            else if (item.Rule.RuleKind == PermissionRuleKind.Deny) { <text>×</text> }
+            else { <i class="az-token-dot"></i> }
+        </span>
+        <span class="az-token-name">@item.ShortAction</span>
+        @if (item.Rule is { EffectiveResourceMode: not PermissionResourceMode.None } rule)
+        {
+            <i class="az-token-res @(rule.EffectiveResourceMode == PermissionResourceMode.Required ? "is-req" : "is-sup")" aria-hidden="true"></i>
+        }
+        @if (item.HighRisk) { <i class="az-token-risk" aria-hidden="true"></i> }
+    </button>;
+
+    private EventCallback<MouseEventArgs> Hover(PermissionItem? item) =>
+        Personal ? default : EventCallback.Factory.Create<MouseEventArgs>(this, () => Preview(item));
+
+    private void Preview(PermissionItem? item) => _preview = Personal ? null : item;
+
+    private string Describe(PermissionItem item)
+    {
+        if (item.Access is { } state) return $"{item.Action} · {L[$"Access:{state}"]}";
+        var rule = item.Rule!;
+        var labels = new List<string> { item.Action, item.Name, L[$"Effects:{rule.Effect}"], L[$"Rules:{rule.RuleKind}"] };
+        if (rule.EffectiveResourceMode != PermissionResourceMode.None)
+            labels.Add(L[rule.EffectiveResourceMode == PermissionResourceMode.Required ? "Catalog:MapLegendRequired" : "Catalog:MapLegendSupported"]);
+        labels.AddRange(Traits.Where(t => rule.Traits.HasFlag(t)).Select(t => L[$"Traits:{t}"].Value));
+        return string.Join(" · ", labels);
+    }
+
+    // Distribute the remainder of each 12-column row over the trailing cards.
+    private int[] PackGroups()
+    {
+        var widths = Groups.Select((group, index) =>
+        {
+            var count = group.Items.Length;
+            if (!Personal) return count >= 6 ? 8 : count >= 3 ? 4 : 3;
+            return count >= 6 ? 8 : count <= 3 && index + 1 < Groups.Length && Groups[index + 1].Items.Length >= 6 ? 4 : 6;
+        }).ToArray();
+        for (var start = 0; start < widths.Length;)
+        {
+            var end = start;
+            var free = 12;
+            while (end < widths.Length && free >= widths[end]) free -= widths[end++];
+            for (var i = 0; i < free; i++) widths[end - 1 - i % (end - start)]++;
+            start = end;
+        }
+        return widths;
+    }
+}

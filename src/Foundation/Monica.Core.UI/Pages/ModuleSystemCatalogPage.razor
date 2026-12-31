@@ -1,5 +1,4 @@
 @attribute [Route(WorkbenchRoutes.ModuleDependencies)]
-@attribute [Route(WorkbenchRoutes.ModulePermissions)]
 
-@* Keep the catalog aliases in a distinct route group so they never require the sensitive dashboard grant. *@
+@* The public dependency graph has a different admission requirement from module diagnostics. *@
 <ModuleSystemPage />

@@ -87,16 +87,16 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
             Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Dependencies"),
             PrimaryRoute = WorkbenchRoutes.ModuleDependencies,
             RequiredPermissions = [ModuleSystemPermissions.ViewCatalog],
-            Navigation =
-            [
-                new(category, MoIcons.Workflow, 40),
-                new(category, MoIcons.ShieldCheck, 60)
-                {
-                    Route = WorkbenchRoutes.ModulePermissions,
-                    Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Permissions"),
-                    Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Permissions")
-                }
-            ]
+            Navigation = [new(category, MoIcons.Workflow, 40)]
+        });
+
+        registry.AddPage<ServicePermissionsPage>(new()
+        {
+            Title = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Permissions"),
+            Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Permissions"),
+            PrimaryRoute = WorkbenchRoutes.Permissions,
+            RequiredPermissions = [ModuleSystemPermissions.ViewCatalog],
+            Navigation = [new(BuiltInNavigationCategoryIds.Platform, MoIcons.ShieldCheck, 60)]
         });
     }
 }

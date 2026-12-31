@@ -45,21 +45,29 @@
                                BaselineSelected="ImportBaselineAsync" CaptureBaselineRequested="CaptureBaselineAsync"
                                HelpRequested="OpenHelp" />
 
-        <MoWorkbenchNavigation Compact="true" Label="@L["Aria:SectionNavigation"]">
-            @foreach (var section in Sections)
+        <div class="ms-navigation-row">
+            <MoWorkbenchNavigation Compact="true" Label="@L["Aria:SectionNavigation"]">
+                @foreach (var section in Sections)
+                {
+                    if (!_canReadCatalog && IsCatalog(section)) continue;
+                    var (badge, role) = SectionBadge(section, _session);
+                    <a href="@_route.To(section)" aria-current="@(section == _route.Section ? "page" : null)">
+                        <MoIcon Icon="@SectionIcon(section)" Size="15px" />
+                        @L[$"Sections:{section}"]
+                        @if (badge is not null)
+                        {
+                            <span class="ms-wbn-count @role.ToCssClass()">@badge</span>
+                        }
+                    </a>
+                }
+            </MoWorkbenchNavigation>
+            @if (_canBrowsePermissions)
             {
-                if (!_canReadCatalog && IsCatalog(section)) continue;
-                var (badge, role) = SectionBadge(section, _session);
-                <a href="@_route.To(section)" aria-current="@(section == _route.Section ? "page" : null)">
-                    <MoIcon Icon="@SectionIcon(section)" Size="15px" />
-                    @L[$"Sections:{section}"]
-                    @if (badge is not null)
-                    {
-                        <span class="ms-wbn-count @role.ToCssClass()">@badge</span>
-                    }
+                <a class="ms-action" href="@($"{WorkbenchRoutes.Permissions.TrimStart('/')}?search=ModuleSystem")">
+                    <MoIcon Icon="@MoIcons.ShieldCheck" Size="15px" /> @L["Actions:Permissions"]
                 </a>
             }
-        </MoWorkbenchNavigation>
+        </div>
 
         <ModuleWorkbenchNotices Session="_session" Route="_route" RefreshRequested="Refresh" />
 
@@ -95,9 +103,6 @@
                     case ModuleSystemWorkbenchSection.Dependencies:
                         <ModuleWorkbenchDependencies Session="_session" Route="_route" />
                         break;
-                    case ModuleSystemWorkbenchSection.Permissions:
-                        <ModuleWorkbenchPermissions />
-                        break;
                     case ModuleSystemWorkbenchSection.Discovery:
                         <ModuleWorkbenchDiscovery Session="_session" Route="_route" />
                         break;
@@ -119,10 +124,11 @@
     private Task _pendingRender = Task.CompletedTask;
     private bool _accessChecked;
     private bool _canReadCatalog;
+    private bool _canBrowsePermissions;
     private bool _disposed;
 
     private static bool IsCatalog(ModuleSystemWorkbenchSection section) =>
-        section is ModuleSystemWorkbenchSection.Dependencies or ModuleSystemWorkbenchSection.Permissions;
+        section == ModuleSystemWorkbenchSection.Dependencies;
 
     protected override async Task OnInitializedAsync()
     {
@@ -130,6 +136,7 @@
         Navigation.LocationChanged += UpdateRoute;
         var authorized = await PageAccess.IsAuthorizedAsync<ModuleSystemPage>();
         _canReadCatalog = await PageAccess.IsAuthorizedAsync<ModuleSystemCatalogPage>();
+        _canBrowsePermissions = await PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.Permissions);
         if (_disposed) return;
 
         _accessChecked = true;
@@ -233,7 +240,6 @@
         ModuleSystemWorkbenchSection.Modules => MoIcons.Grid,
         ModuleSystemWorkbenchSection.Dependencies => MoIcons.Workflow,
         ModuleSystemWorkbenchSection.Discovery => MoIcons.FileSearch,
-        ModuleSystemWorkbenchSection.Permissions => MoIcons.ShieldCheck,
         _ => MoIcons.Package
     };
 

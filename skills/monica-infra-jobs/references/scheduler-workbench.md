@@ -8,6 +8,8 @@ When configuring Console shortcuts, import `Monica.UI.Routing`. Use `WorkbenchRo
 
 See `examples/JobSchedulerMinimal` for `UseInMemoryStore()` with a distinct scope and read-only access. Check `/jobs/executions` for the heartbeat. Restart clears in-memory history. If the page is unresponsive, check `$monica-infra-ui` → `references/troubleshooting/static-assets.md`.
 
+If manual trigger is unavailable, check the selected job in the catalog or its details. The workbench checks `JobScheduler.Trigger` with that job’s `JobAuthorizationResource`. A `DemoReadOnly` denial identifies the read-only example. Other denials offer a copyable message for the service owner. Opening the catalog requires `JobScheduler.View` and grants no additional operations.
+
 ## Use a durable store
 
 Supply `builder`, the Npgsql connection string, authentication and both named ASP.NET Core policies. Apply scheduler migrations before startup.

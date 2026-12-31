@@ -48,6 +48,7 @@ else
                             RecoveryHint="@L["RouteAccess:DeniedRecovery"]"
                             Tone="warning"
                             IsChecking="false"
+                            ChildContent="@(Denied ? ForbiddenActions : null)"
                             HomeHref="@_homeHref"
                             HomeLabel="@L[_returnHref is null ? "Common:GoHome" : "RouteAccess:ReturnToWorkspace"]" />
         }
@@ -63,6 +64,7 @@ else
 }
 
 @code {
+    [CascadingParameter(Name = "MoForbiddenActions")] private RenderFragment? ForbiddenActions { get; set; }
     [CascadingParameter] private PagePresentation? Presentation { get; set; }
 
     private static readonly RouteData NOT_FOUND_ROUTE = new(typeof(NotFoundPage), new Dictionary<string, object?>());

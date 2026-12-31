@@ -1,0 +1,14 @@
+@inject IStringLocalizer<PermissionResource> L
+
+<button type="button" class="mo-button mo-vl-button mo-vl-soft-action mo-vl-role--primary" data-size="small"
+        aria-haspopup="dialog" @onclick="() => _open = true">
+    <MoIcon Icon="@MoIcons.User" Size="15px" />@L["Catalog:MyAccess"]
+</button>
+@if (_open)
+{
+    <MyAccess Dismissed="() => _open = false" />
+}
+
+@code {
+    private bool _open;
+}

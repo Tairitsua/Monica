@@ -7,7 +7,22 @@
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
 
-<header class="job-detail-header">
+<MoAuthorize Permission="@JobSchedulerPermissions.Trigger" Resource="@Definition.Resource()" Context="trigger">
+    <Checking>@Header(null)</Checking>
+    <Authorized>@Header(true)</Authorized>
+    <NotAuthorized>
+        @Header(false)
+        @if (Definition.IsPresent)
+        {
+            var readOnlyDemo = trigger.Decision?.ReasonCode == "DemoReadOnly";
+            <JobTriggerAccessNotice @key="(Definition.Id, Definition.EffectiveConfiguration.JobName, readOnlyDemo)"
+                                    Definition="@Definition" ReadOnlyDemo="@readOnlyDemo" />
+        }
+    </NotAuthorized>
+</MoAuthorize>
+
+@code {
+    private RenderFragment Header(bool? canTrigger) => @<header class="job-detail-header">
     <div class="job-detail-header__main">
         <section class="job-detail-header__identity">
             <p class="job-detail-header__eyebrow">@L[$"JobTypes:{Definition.Declaration.JobType}"] · @Definition.OwnerKey</p>
@@ -31,23 +46,28 @@
         </section>
         <div class="job-detail-header__operations">
             <div class="job-detail-header__actions">
-                <SchedulerAction Permission="@JobSchedulerPermissions.Trigger" Resource="@Definition.Resource()"
-                                 DeniedLabel="@L[Definition.Declaration.JobType == JobType.Triggered ? "Catalog:Actions:Trigger" : "Workspace:RunNow"]">
-                    @if (Definition.Declaration.JobType == JobType.Triggered)
-                    {
-                        <span class="job-detail-header__primary-action">
-                            <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@(!Definition.IsPresent || Definition.IsDisabled || IsMutating)" @onclick="OnTrigger"><MoIcon Icon="@MoIcons.Play" />
-                                @L["Catalog:Actions:Trigger"]
-                            </button>
-                        </span>
-                    }
-                    @if (Definition.Declaration.JobType == JobType.Recurring)
-                    {
-                        <span title="@(IsManualSuppressed ? L["Catalog:Actions:RunDuringManual"] : L["Catalog:Actions:Run"])" class="job-detail-header__primary-action">
-                                <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@(!Definition.IsPresent || IsMutating)" @onclick="OnRunNow" aria-description="@(IsManualSuppressed ? L["Catalog:Actions:RunDuringManual"] : L["Catalog:Actions:Run"])"><MoIcon Icon="@MoIcons.Play" />@L["Workspace:RunNow"]</button>
-                            </span>
-                    }
-                </SchedulerAction>
+                @{ var triggered = Definition.Declaration.JobType == JobType.Triggered; }
+                @if (!Definition.IsPresent || canTrigger is false)
+                {
+                    <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled
+                            aria-describedby="@(Definition.IsPresent ? "job-trigger-denied" : null)"
+                            title="@(Definition.IsPresent ? null : L["Architecture:ScheduleHelp:Unpublished"].Value)">
+                        <MoIcon Icon="@(Definition.IsPresent ? MoIcons.Lock : MoIcons.Play)" />
+                        @L[triggered ? "Catalog:Actions:Trigger" : "Workspace:RunNow"]
+                    </button>
+                }
+                else if (canTrigger is true)
+                {
+                    var hint = triggered ? null : L[IsManualSuppressed ? "Catalog:Actions:RunDuringManual" : "Catalog:Actions:Run"].Value;
+                    <span title="@hint" class="job-detail-header__primary-action">
+                        <button type="button" class="mo-button" data-variant="filled" data-tone="primary"
+                                disabled="@(IsMutating || (triggered && Definition.IsDisabled))"
+                                @onclick="@(triggered ? OnTrigger : OnRunNow)" aria-description="@hint">
+                            <MoIcon Icon="@MoIcons.Play" />
+                            @L[triggered ? "Catalog:Actions:Trigger" : "Workspace:RunNow"]
+                        </button>
+                    </span>
+                }
                 <SchedulerAction Permission="@JobSchedulerPermissions.UpdatePolicy" Resource="@Definition.Resource()"
                                  DeniedLabel="@L[Definition.Declaration.JobType == JobType.Recurring ? "Workspace:ScheduleAndPolicy" : "Workspace:EditPolicy"]">
                     @if (Definition.Declaration.JobType == JobType.Recurring)
@@ -87,9 +107,8 @@
                 : Definition.Declaration.JobType == JobType.Recurring ? "Architecture:ScheduleHelp:Suspended" : "Catalog:Lifecycle:TriggeredDisabledDescription"]
         </p>
     }
-</header>
+</header>;
 
-@code {
     /// <summary>Gets retained execution evidence for the same standing vocabulary as the catalog.</summary>
     [Parameter] public JobExecutionActivitySlice RecentActivity { get; set; } = JobExecutionActivitySlice.Empty;
     /// <summary>Gets the accepted observation instant used to assess running durations.</summary>

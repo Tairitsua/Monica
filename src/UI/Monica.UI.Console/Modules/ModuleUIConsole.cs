@@ -5,6 +5,7 @@ using Monica.Core.Localization.Abstractions;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
+using Monica.UI.Authorization;
 using Monica.UI.Diff;
 using Monica.UI.Hosting;
 using Monica.UI.Localization;
@@ -40,7 +41,12 @@ public class ModuleUIConsole : MonicaModule<ModuleUIConsoleOption>, IWebHostRequ
             options.AddStyleSheet(UISurface.Console, "_content/Monica.UI.Console/Monica.UI.Console.bundle.scp.css");
         });
         module.Require<ModuleClock>();
-        module.Require<ModuleLocalization, ModuleLocalizationOption>(options => options.AddResource<SharedResource>());
+        module.Require<ModuleLocalization, ModuleLocalizationOption>(options =>
+        {
+            options.AddResource<SharedResource>();
+            options.AddResource<PermissionResource>();
+            options.AddResource<PermissionLabelResource>();
+        });
     }
 
     /// <inheritdoc />
@@ -49,6 +55,7 @@ public class ModuleUIConsole : MonicaModule<ModuleUIConsoleOption>, IWebHostRequ
         var services = context.Services;
         services.AddSingleton<MoTimeFormatter>();
         services.AddSingleton<IDiffHighlight, DiffHighlightService>();
+        services.AddScoped<PermissionPresentation>();
         services.AddScoped<MoDialogs>();
         services.AddScoped<MoNotifications>();
         services.AddScoped<IBrowserStorage, BrowserStorage>();

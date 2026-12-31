@@ -86,10 +86,12 @@ Class `Skill<TSelf>` definitions and `[SkillSource]` metadata in `Monica.Core` a
 
 Register `monica.AddModuleSystemUI()` from `Monica.Core.UI` for Console pages. Add `monica.AddUIShell()` for shared navigation. Grant either permission independently or both for the complete workbench.
 
-| Grant | Routes under `/modules` and access |
+| Grant | Console routes and access |
 | --- | --- |
-| `ModuleSystem.ViewCatalog` | `/dependencies` and `/permissions`. `GetCatalogAsync()` exposes topology, counts, timings and compiled rule metadata without policy sources, raw messages, option values or exports. |
-| `ModuleSystem.View` | Overview at the base route, plus `/performance`, `/catalog` and `/discovery`. Allows full snapshots, options, assembly inventory, activations and exports. |
+| `ModuleSystem.ViewCatalog` | `/modules/dependencies` and `/permissions`. `GetCatalogAsync()` exposes topology, counts, timings and compiled rule metadata without policy sources, raw messages, option values or exports. |
+| `ModuleSystem.View` | `/modules`, `/modules/performance`, `/modules/catalog` and `/modules/discovery`. Allows full snapshots, options, assembly inventory, activations and exports. |
+
+The service permission catalog is a separate Platform destination. Link to it with `WorkbenchRoutes.Permissions` or open `/permissions?search=ModuleSystem` from module diagnostics. Its route always requires `ModuleSystem.ViewCatalog`. A caller with both grants can also search and inspect policy sources, native policy names and resource types.
 
 `GetPermissionsAsync()` requires `ModuleSystem.View`. It shows compiled policies. To check an individual caller use the [permission authorizer](../../monica-infra-web/references/access-control.md).
 

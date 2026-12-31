@@ -1,3 +1,4 @@
+import "./permission-atlas.js";
 import * as theme from "./theme-helper.js";
 import * as culture from "./culture-helper.js";
 import * as storage from "./mo-browser-storage.js";

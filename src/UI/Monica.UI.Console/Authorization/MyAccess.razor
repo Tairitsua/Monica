@@ -1,0 +1,236 @@
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.Extensions.Logging
+@using Monica.Core
+@implements IDisposable
+@inject IStringLocalizer<PermissionResource> L
+@inject PermissionPresentation Presentation
+@inject ILogger<MyAccess> Logger
+@inject IServiceProvider Services
+@inject IMonicaApplicationOptions Application
+@inject NavigationManager Navigation
+
+<MoModal DismissRequested="DismissAsync" FocusSelector=".ma-close" Context="modal">
+    <dialog @attributes="modal.Dialog" class="my-access" aria-labelledby="my-access-title" closedby="none">
+        <header class="ma-head">
+            <span class="ma-print"><MoIcon Icon="@MoIcons.Fingerprint" Size="32px" /></span>
+            <div>
+                <h2 id="my-access-title">@L["Catalog:MyAccess"]</h2>
+                <p>@L["Access:Current"] <strong>@_account</strong> · @_service</p>
+            </div>
+            <button class="mo-icon-button ma-close" type="button" aria-label="@L["Catalog:Close"]" @onclick="Dismissed">
+                <MoIcon Icon="@MoIcons.Close" Size="18px" />
+            </button>
+        </header>
+        <div class="ma-body">
+            @if (_failed)
+            {
+                <MoContentState role="alert">
+                    <p>@L["Access:Failed"]</p>
+                    <button class="mo-button" type="button" @onclick="LoadAsync">@L["Catalog:Retry"]</button>
+                </MoContentState>
+            }
+            else if (_model is null)
+            {
+                <MoContentState Loading="true">@L["Catalog:Loading"]</MoContentState>
+            }
+            else if (_model.Items.Length == 0)
+            {
+                <h3>@L["Access:Empty"]</h3><p>@L["Access:Help"]</p>
+            }
+            else
+            {
+                @if (_model.AllGranted || _readOnly)
+                {
+                    <div class="ma-summary @(_model.AllGranted ? "mo-vl-role--success" : "mo-vl-role--info")">
+                        <MoIcon Icon="@(_model.AllGranted ? MoIcons.ShieldCheck : MoIcons.Eye)" Size="32px" />
+                        <div>
+                            <h3>@L[_model.AllGranted ? "Access:Full" : "Access:ViewOnly"]</h3>
+                            <p>@(_model.AllGranted ? L["Access:Coverage", _model.Groups.Length, _model.Items.Length]
+                                : L["Access:Limited", _model.Items.Length])</p>
+                        </div>
+                    </div>
+                }
+                @if (_model.AllGranted)
+                {
+                    <button class="ma-expand" type="button" aria-expanded="@Bool(_expanded)" @onclick="ToggleExpansion">
+                        <MoIcon Icon="@MoIcons.Grid" />@L[_expanded ? "Access:Collapse" : "Access:Expand"]
+                        <MoIcon Icon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" />
+                    </button>
+                }
+                @if (!_expanded && _shortcuts.Length > 0)
+                {
+                    <section class="ma-shortcuts">
+                        <h3>@L["Access:Links"]</h3>
+                        @foreach (var link in _shortcuts)
+                        {
+                            <a href="@link.Place.Href!.TrimStart('/')" @onclick="Dismissed">
+                                <MoIcon Icon="@link.Icon" Size="17px" />@link.Place.Title<MoIcon Icon="@MoIcons.ArrowUpRight" Size="15px" />
+                            </a>
+                        }
+                    </section>
+                }
+                @if (_expanded)
+                {
+                    @if (_model.Items.Any(item => item.Access != PermissionAvailability.Allowed))
+                    {
+                        <div class="ma-filters" role="group" aria-label="@L["Access:Filter"]">
+                            <button class="mo-vl-role--primary" type="button" aria-pressed="@Bool(_filter is null)" @onclick="() => Filter(null)">
+                                <b>@_model.Items.Length</b><span><MoIcon Icon="@MoIcons.Grid" Size="13px" />@L["Access:All"]</span>
+                            </button>
+                            @foreach (var choice in States)
+                            {
+                                var count = _model.Items.Count(i => i.Access == choice);
+                                if (count == 0) continue;
+                                <button type="button" class="@RoleOf(choice).ToCssClass()" data-access-filter="@choice"
+                                        aria-pressed="@Bool(_filter == choice)" @onclick="() => Filter(choice)">
+                                    <b>@count</b><span><MoIcon Icon="@StateIcon(choice)" Size="13px" />@L[$"Access:{choice}"]</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                    <div class="ma-intro"><h3>@L["Catalog:AtlasTitle"]</h3><p>@L["Access:Hint"]</p></div>
+                    <PermissionAtlas Groups="_groups" Personal="true" Selected="@_selected?.Name" Select="Select" />
+                }
+                @if (_selected is null)
+                {
+                    <p class="ma-note"><MoIcon Icon="@MoIcons.Info" Size="14px" />@L["Access:Foot"]</p>
+                }
+            }
+        </div>
+        @if (_selected is { Access: { } state } item && _model is not null)
+        {
+            var choose = item.Name == "JobScheduler.Trigger" && state == PermissionAvailability.RequiresResource;
+            <section class="ma-detail @item.Role.ToCssClass()" aria-live="polite">
+                <div class="ma-detail-title">
+                    <span class="ma-status"><MoIcon Icon="@StateIcon(state)" Size="14px" />@L[$"Access:{state}"]</span>
+                    <h3>@item.Action</h3>
+                    <button type="button" class="mo-icon-button" aria-label="@L["Access:Dismiss"]" @onclick="DismissAsync"><MoIcon Icon="@MoIcons.Close" Size="15px" /></button>
+                </div>
+                <p>@L[DetailKey(item)] @if (state == PermissionAvailability.Denied) { @L["Access:Help"] }</p>
+                <div class="ma-links">
+                    @foreach (var link in item.Places)
+                    {
+                        <a class="mo-button mo-vl-button @(choose ? null : "mo-vl-soft-action mo-vl-role--primary")"
+                           data-size="small" data-tone="primary" data-variant="@(choose ? "filled" : null)"
+                           href="@link.Href!.TrimStart('/')" @onclick="Dismissed">
+                            @(choose ? L["Access:Choose"].Value : link.Title)<MoIcon Icon="@MoIcons.ArrowRight" Size="13px" />
+                        </a>
+                    }
+                    @if (_model.CanBrowse)
+                    {
+                        <a class="ma-rule" href="@($"{WorkbenchRoutes.Permissions.TrimStart('/')}?inspect={Uri.EscapeDataString(item.Name)}")" @onclick="Dismissed">
+                            @L["Access:Rule"]<MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" />
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+    </dialog>
+</MoModal>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> Authentication { get; set; } = null!;
+    [Parameter] public string? InitialPermission { get; set; }
+    [Parameter, EditorRequired] public EventCallback Dismissed { get; set; }
+
+    private Task<AuthenticationState>? _identity;
+    private CancellationTokenSource? _load;
+    private string? _account;
+    private string? _service;
+    private PermissionAtlasModel? _model;
+    private PermissionGroup[] _groups = [];
+    private PermissionAvailability? _filter;
+    private PermissionItem? _selected;
+    private (PermissionPlace Place, string Icon)[] _shortcuts = [];
+    private bool _expanded;
+    private bool _readOnly;
+    private bool _failed;
+
+    protected override Task OnParametersSetAsync() => _identity == Authentication ? Task.CompletedTask : LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        _load = new();
+        var token = _load.Token;
+        _identity = Authentication;
+        _account = null;
+        _model = null;
+        _selected = null;
+        _filter = null;
+        _failed = false;
+        try
+        {
+            var identity = (await Authentication).User.Identity;
+            if (token.IsCancellationRequested) return;
+            _account = identity?.IsAuthenticated != true ? L["Access:Guest"].Value
+                : string.IsNullOrWhiteSpace(identity.Name) ? L["Access:SignedIn"].Value : identity.Name;
+            _service = Services.GetService<ModuleShellUIOption>()?.GetAppName() ?? Application.ResolveAppName(fallback: nameof(Monica));
+            var model = await Presentation.ForAccountAsync(token);
+            if (token.IsCancellationRequested) return;
+            _model = model;
+            _groups = model.Groups;
+            _selected = model.Items.FirstOrDefault(i => i.Name == InitialPermission);
+            _expanded = !model.AllGranted || _selected is not null;
+            _readOnly = model.Items.All(i => i.Access == PermissionAvailability.Allowed && i.Effect == PermissionEffect.Read);
+            if (model.AllGranted)
+            {
+                string[] preferred = [WorkbenchRoutes.JobCatalog, WorkbenchRoutes.JobExecutions, WorkbenchRoutes.Logs, WorkbenchRoutes.Runtime, WorkbenchRoutes.RuntimeHealth, WorkbenchRoutes.Permissions];
+                var links = model.Groups.SelectMany(group => group.Items.SelectMany(item => item.Places)
+                        .Select(place => (Place: place, group.Icon)))
+                    .DistinctBy(link => link.Place.Href)
+                    .OrderBy(link => Array.IndexOf(preferred, link.Place.Href) is var index && index >= 0 ? index : preferred.Length)
+                    .ToArray();
+                _shortcuts = links.DistinctBy(link => link.Icon).Concat(links).Distinct().Take(4).ToArray();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Unable to load the current account permissions");
+            if (!token.IsCancellationRequested) _failed = true;
+        }
+    }
+
+    private static string Bool(bool value) => value ? "true" : "false";
+
+    private static string DetailKey(PermissionItem item) => item.Access switch
+    {
+        PermissionAvailability.Denied => "Access:Restricted",
+        PermissionAvailability.RequiresResource when item.Name == "JobScheduler.Trigger" => "Access:Job",
+        PermissionAvailability.RequiresResource when item.Name == "JobScheduler.RemoveDefinition" => "Access:Remove",
+        PermissionAvailability.RequiresResource => "Access:Resource",
+        _ => item.Places.Length > 0 ? "Access:Pages" : "Access:Available"
+    };
+
+    private void ToggleExpansion()
+    {
+        _expanded = !_expanded;
+        _selected = null;
+    }
+
+    private void Filter(PermissionAvailability? state)
+    {
+        _selected = null;
+        _filter = state == _filter ? null : state;
+        _groups = _filter is null ? _model!.Groups : _model!.Groups
+            .Select(g => g with { Items = g.Items.Where(i => i.Access == _filter).ToArray() })
+            .Where(g => g.Items.Length > 0).ToArray();
+    }
+
+    private void Select(string name) => _selected = _selected?.Name == name ? null : _model!.Items.First(i => i.Name == name);
+
+    private Task DismissAsync()
+    {
+        if (_selected is null) return Dismissed.InvokeAsync();
+        _selected = null;
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+}
