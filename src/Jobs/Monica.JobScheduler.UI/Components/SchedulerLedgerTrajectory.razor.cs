@@ -39,7 +39,9 @@ public partial class SchedulerLedgerTrajectory
     private JobExecutionDistribution? _distribution;
     private string? _error;
     private int _version, _selected, _initial;
-    private int? _preview;
+    private (string Position, string Label)[] _ticks = [];
+    private string? _tickClass;
+    private string[] _edges = [];
     private Lane[] _available = [], _visible = [];
     private long[] _totals = [];
     private string[] _labels = [];
@@ -117,6 +119,21 @@ public partial class SchedulerLedgerTrajectory
         MatchingCount = _visible.Sum(lane => lane.Total);
         _totals = capture.Buckets.Select(bucket => _visible.Sum(lane => bucket.Counts[lane.State])).ToArray();
         _labels = capture.Buckets.Select((bucket, index) => Label(bucket, _totals[index])).ToArray();
+        var span = capture.EndTimeUtc - capture.StartTimeUtc;
+        _ticks = Ticks(capture.StartTimeUtc, span).ToArray();
+        _tickClass = _ticks.Select(tick => tick.Label.Length).DefaultIfEmpty().Max() switch
+        {
+            <= 5 => "is-compact",
+            > 8 => "is-wide",
+            _ => null
+        };
+        var sameDay = TimePresentation.SameDisplayDay(capture.StartTimeUtc, capture.EndTimeUtc);
+        _edges = capture.Buckets.Select(bucket => bucket.StartTimeUtc).Append(capture.EndTimeUtc)
+            .Select(at => !sameDay
+                ? TimePresentation.FormatTimestamp(at)
+                : span.TotalSeconds < capture.Buckets.Count
+                    ? TimePresentation.FormatExecutionClock(at)
+                    : TimePresentation.FormatClock(at)).ToArray();
         var indices = Enumerable.Range(0, capture.Buckets.Count);
         _failures = !Filtered || IsSelected(JobExecutionState.Failed)
             ? indices.Where(index => capture.Buckets[index].Counts[JobExecutionState.Failed] > 0).ToArray() : [];
@@ -135,11 +152,7 @@ public partial class SchedulerLedgerTrajectory
         return string.Join(" · ", counts.Prepend(L["Workspace:DistributionBucket", Interval(bucket), total.ToString("N0")].Value));
     }
 
-    private void Pin(int index)
-    {
-        _selected = index;
-        _preview = null;
-    }
+    private void Pin(int index) => _selected = index;
 
     private void Activate(int index)
     {
@@ -164,8 +177,27 @@ public partial class SchedulerLedgerTrajectory
         ? Exact(bucket.StartTimeUtc, bucket.EndTimeUtc)
         : TimePresentation.FormatRange(bucket.StartTimeUtc, bucket.EndTimeUtc);
 
-    private string Axis(DateTimeOffset instant) => _distribution!.EndTimeUtc - _distribution.StartTimeUtc > TimeSpan.FromDays(1)
-        ? TimePresentation.FormatChartTimestamp(instant) : TimePresentation.FormatClock(instant);
+    // Align guides to the clock rather than moving the actual half-open bucket boundaries.
+    private IEnumerable<(string Position, string Label)> Ticks(DateTimeOffset start, TimeSpan span)
+    {
+        long[] seconds = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 432000];
+        // The exclusive end can be one tick beyond a rolling preset. Keep the same clock divisions.
+        var wholeSeconds = span.Ticks / TimeSpan.TicksPerSecond;
+        var step = wholeSeconds < 8 ? 0 : seconds.FirstOrDefault(value => value * 8 >= wholeSeconds);
+        var stride = step == 0 ? Math.Max(1, span.Ticks / 6) : step * TimeSpan.TicksPerSecond;
+        var first = step == 0 ? stride : stride - start.UtcTicks % stride;
+        for (var offset = first; offset < span.Ticks; offset += stride)
+        {
+            var fraction = (double)offset / span.Ticks;
+            if (fraction is < .04 or > .96) continue;
+            yield return (FormattableString.Invariant($"{fraction * 100:0.###}%"),
+                TimePresentation.FormatPlotTime(start.AddTicks(offset), span));
+        }
+    }
+
+    // Unfiltered markers describe occupied intervals, not individual timestamps.
+    private bool IsMarker(JobExecutionState state) => !Filtered &&
+        state is JobExecutionState.Running or JobExecutionState.Queued or JobExecutionState.Cancelled;
 
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _lifetime.RetireAsync(() => ValueTask.CompletedTask);

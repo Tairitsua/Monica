@@ -11,10 +11,9 @@
     <div class="job-detail-header__main">
         <section class="job-detail-header__identity">
             <p class="job-detail-header__eyebrow">@L[$"JobTypes:{Definition.Declaration.JobType}"] · @Definition.OwnerKey</p>
-            <h2>@Definition.EffectiveConfiguration.JobName</h2>
-            <div class="job-detail-header__key"><code>@Definition.Declaration.JobKey</code><MoCopyButton Value="@Definition.Declaration.JobKey" Label="@L["Workspace:CopyJobKey"]" /></div>
-            <div class="job-detail-header__chips">
-                <span class="job-detail-header__status" data-tone="@StandingTone"><i></i>@L[$"Workspace:Standings:{Standing}"]</span>
+            <div class="job-detail-header__title">
+                <h2>@Definition.EffectiveConfiguration.JobName</h2>
+                <span class="job-detail-header__status" data-tone="@StandingTone"><i></i>@StandingLabel</span>
                 @if (IsManualSuppressed)
                 {
                     <span title="@L["Catalog:Lifecycle:ManualSuppressedDescription"]" class="job-detail-header__status" data-tone="info">
@@ -28,10 +27,12 @@
                     </span>
                 }
             </div>
+            <div class="job-detail-header__key"><code>@Definition.Declaration.JobKey</code><MoCopyButton Value="@Definition.Declaration.JobKey" Label="@L["Workspace:CopyJobKey"]" /></div>
         </section>
         <div class="job-detail-header__operations">
             <div class="job-detail-header__actions">
-                <SchedulerAction Permission="@JobSchedulerPermissions.Trigger" Resource="@Definition.Resource()">
+                <SchedulerAction Permission="@JobSchedulerPermissions.Trigger" Resource="@Definition.Resource()"
+                                 DeniedLabel="@L[Definition.Declaration.JobType == JobType.Triggered ? "Catalog:Actions:Trigger" : "Workspace:RunNow"]">
                     @if (Definition.Declaration.JobType == JobType.Triggered)
                     {
                         <span class="job-detail-header__primary-action">
@@ -47,7 +48,8 @@
                             </span>
                     }
                 </SchedulerAction>
-                <SchedulerAction Permission="@JobSchedulerPermissions.UpdatePolicy" Resource="@Definition.Resource()">
+                <SchedulerAction Permission="@JobSchedulerPermissions.UpdatePolicy" Resource="@Definition.Resource()"
+                                 DeniedLabel="@L[Definition.Declaration.JobType == JobType.Recurring ? "Workspace:ScheduleAndPolicy" : "Workspace:EditPolicy"]">
                     @if (Definition.Declaration.JobType == JobType.Recurring)
                     {
                         <span title="@ToggleDisabledTooltip" class="job-detail-header__semantic-action" data-tone="@(IsOperatorPaused ? "success" : "warning")">
@@ -97,6 +99,9 @@
         RecentActivity.Error is null && RecentActivity.Items.Count >= RecentActivity.TotalCount);
     private string Standing => !Definition.IsPresent ? "absent" : IsPolicyDisabled || IsManualSuppressed ? "paused" : Evidence.NeedsAttention || Summary.LatestExecution?.State == JobExecutionState.Failed ? "attention"
         : !Evidence.IsAssessed ? "unknown" : Definition.Declaration.JobType == JobType.Triggered ? "ondemand" : "healthy";
+    private string StandingLabel => Standing == "attention" && Evidence.FailureStreak > 0
+        ? L[Evidence.FailureStreakIsLowerBound ? "Architecture:AtLeastStreak" : "Workspace:FailureStreak", Evidence.FailureStreak]
+        : L[$"Workspace:Standings:{Standing}"];
     private string StandingTone => Standing == "paused" ? "paused"
         : Standing == "attention" && Summary.LatestExecution?.State == JobExecutionState.Failed ? "error" : Evidence.Tone;
 

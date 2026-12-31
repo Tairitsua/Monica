@@ -244,14 +244,20 @@
     "DurationSample": "{0} measured completions in the past 30 days",
     "RetainedHistory": "Retained history",
     "RetainedHistoryDescription": "Current durable records. Retention limits apply to terminal history.",
-    "LedgerCountFinding": "{0} failures occurred across {1} intervals. The busiest interval had {2} failures.",
+    "LedgerCountFinding": "Failures {0} · Affected intervals {1} · Peak per interval {2}",
     "IndependentPeaks": "Independent scales",
     "Peak": "Peak {0}",
-    "ZoomHint": "Select an interval to pin it. Select it again or press Enter to zoom. Drag across intervals to zoom to a range.",
-    "ZoomSelection": "Zoom in",
+    "ChooseStates": "Select one or more states",
+    "JumpFailures": "Jump to failure",
+    "MarkerHint": "Dots, rings and diamonds mark populated intervals. Select a state for counts.",
+    "ScheduleAndPolicy": "Edit schedule and policy",
+    "CompareDuration": "Compare durations",
+    "ClearStateFilter": "Clear state filter",
+    "ZoomHint": "Click to pin, click again or press Enter to zoom. Drag for a range. ← → move, ↑ ↓ jump to failures.",
+    "ZoomSelection": "Zoom",
     "BucketData": "Show interval data",
     "Interval": "Interval",
-    "DistributionBucket": "{0} · {1} records",
+    "DistributionBucket": "{0} · Records {1}",
     "TimeBasis": "Time basis",
     "RecordedTime": "Recorded",
     "CompletedTime": "Completed",
@@ -484,7 +490,7 @@
       "matrix": "Owner × cadence"
     },
     "Tally": "{0:N0} definitions · {1:N0} recurring · {2:N0} on demand · {3:N0} unpublished",
-    "MatrixHelp": "Select a heading to filter. Use the arrow keys to move between jobs and Enter to open one.",
+    "MatrixHelp": "Select an owner or cadence to filter. Open a job by its mark or use the arrow keys and Enter.",
     "Clock": {
       "Peak": "Most at one time",
       "Focus": "Next occurrence",
@@ -866,7 +872,7 @@
   },
   "Executions": {
     "PageTitle": "Job Scheduler · Executions",
-    "Title": "Execution ledger",
+    "Title": "Execution records",
     "Empty": "No durable executions match the current filters.",
     "Filters": {
       "Search": "Execution",
@@ -932,7 +938,7 @@
       "Selected": "Pinned interval",
       "PreviousRecord": "Previous execution",
       "NextRecord": "Next execution",
-      "ReadInterval": "Browse all {0} records in this interval",
+      "ReadInterval": "Browse records ({0})",
       "Empty": "No matching records in this interval.",
       "Changed": "Records changed after capture. Refresh the ledger to read this interval again."
     }

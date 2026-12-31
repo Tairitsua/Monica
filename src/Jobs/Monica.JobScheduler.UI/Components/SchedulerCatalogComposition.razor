@@ -138,7 +138,12 @@
                             @foreach (var bucket in _buckets)
                             {
                                 <td class="@(Cadence == bucket || Owner == owner.Key ? "is-active" : null)">
-                                    <div class="catalog-composition__marks">@foreach (var mark in cells[bucket]) { @MarkLink(mark) }</div>
+                                    @if (cells.Contains(bucket))
+                                    {
+                                        <a class="catalog-composition__bucket" href="@CadenceUrl(bucket)"
+                                           aria-current="@(Cadence == bucket ? "true" : null)">@L[$"Workspace:Cadences:{bucket}"]</a>
+                                        <div class="catalog-composition__marks">@foreach (var mark in cells[bucket]) { @MarkLink(mark) }</div>
+                                    }
                                 </td>
                             }
                             <td class="catalog-composition__total">@owner.Count()</td>

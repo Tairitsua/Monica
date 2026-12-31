@@ -247,7 +247,13 @@
     "LedgerCountFinding": "{0} 次失败分布在 {1} 个时段，单个时段最多失败 {2} 次。",
     "IndependentPeaks": "独立刻度",
     "Peak": "峰值 {0}",
-    "ZoomHint": "单击固定时段，再次单击或按 Enter 放大。横向拖动可放大一段范围。",
+    "ChooseStates": "点状态行可多选",
+    "JumpFailures": "按失败跳转",
+    "MarkerHint": "圆点、空心圈和菱形标记有记录的时段，选中状态查看数量。",
+    "ScheduleAndPolicy": "调整调度与策略",
+    "CompareDuration": "耗时对比",
+    "ClearStateFilter": "清除状态筛选",
+    "ZoomHint": "单击定位，再次单击或按 Enter 放大。拖动框选，← → 移动，↑ ↓ 跳转失败时段。",
     "ZoomSelection": "放大",
     "BucketData": "查看区间数据",
     "Interval": "时间区间",
@@ -484,7 +490,7 @@
       "matrix": "所有者 × 节奏"
     },
     "Tally": "{0:N0} 个定义 · 周期 {1:N0} · 按需 {2:N0} · 未发布 {3:N0}",
-    "MatrixHelp": "点击表头或所有者筛选作业。用方向键选择方块，按 Enter 打开详情。",
+    "MatrixHelp": "点所有者或节奏筛选，点方块查看作业。方向键移动，Enter 打开。",
     "Clock": {
       "Peak": "同一时点最多",
       "Focus": "核对时点",
@@ -866,7 +872,7 @@
   },
   "Executions": {
     "PageTitle": "任务调度 · 执行账本",
-    "Title": "执行账本",
+    "Title": "执行记录",
     "Empty": "没有符合当前筛选条件的持久化执行。",
     "Filters": {
       "Search": "执行",
