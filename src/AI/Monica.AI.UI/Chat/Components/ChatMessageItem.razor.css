@@ -12,7 +12,7 @@
 .user-text, .plain-text { white-space: pre-wrap; }
 .assistant-message { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; }
 .assistant-message .message-content { display: flex; flex-direction: column; gap: 10px; }
-.assistant-avatar { margin-top: 2px; }
+
 .message-prose { min-width: 0; }
 .message-prose ::deep .mo-markdown-body {
     display: flex;
@@ -88,5 +88,5 @@
 .message-prose ::deep a[href^="#mo-ai-capability-"]:hover { text-decoration: underline; }
 @media (max-width: 600px) {
     .assistant-message { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-    .assistant-avatar { display: none; }
+    .assistant-message ::deep .assistant-mark { display: none; }
 }

@@ -187,6 +187,8 @@ public static class WorkbenchRoutes
     public const string AICapabilities = AI + "/capabilities";
     /// <summary>MCP clients.</summary>
     public const string AIMcp = AI + "/mcp";
+    /// <summary>Assistant tools and published host contracts.</summary>
+    public const string AITools = AI + "/tools";
 
     /// <summary>Markdown document viewer.</summary>
     public const string Markdown = "/markdown";

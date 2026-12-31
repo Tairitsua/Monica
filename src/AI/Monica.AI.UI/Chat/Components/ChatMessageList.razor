@@ -12,7 +12,7 @@
     @if (Session?.Turns.Count is not > 0)
     {
         <div class="welcome-panel">
-            <span class="welcome-mark mo-vl-tile mo-vl-role--primary" aria-hidden="true"><MoIcon Icon="@MoIcons.Sparkle" Size="20px" /></span>
+            <span class="welcome-mark" aria-hidden="true"><ChatAssistantMark /></span>
             <h2 class="welcome-title">@L["Workbench:WelcomeTitle"]</h2>
             <p class="welcome-subtitle">@L["Workbench:WelcomeDescription"]</p>
             <div class="welcome-starters">
@@ -35,7 +35,7 @@
                     @if (turn.AssistantMessage is { } assistant)
                     {
                         <ChatMessageItem Message="@assistant" SessionId="@Session.SessionId" EnableMarkdown="@EnableMarkdown"
-                                         Steps="@turn.Steps" Status="@turn.Status" Running="@(turn.Status is ChatExecutionStatus.Running or ChatExecutionStatus.AwaitingApproval)"
+                                         Steps="@turn.Steps" Latest="@(turn.Id == Session.Turns[^1].Id)" Status="@turn.Status" Running="@(turn.Status is ChatExecutionStatus.Running or ChatExecutionStatus.AwaitingApproval)"
                                          Disabled="@(!CanSend || IsSending)" OnRetry="@OnRetryMessage" OnInspect="@OnInspect" SystemChanges="@_systemChanges" OnInspectSystem="OnInspectSystem" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel" />
                     }
                     @foreach (var error in turn.ErrorMessages)

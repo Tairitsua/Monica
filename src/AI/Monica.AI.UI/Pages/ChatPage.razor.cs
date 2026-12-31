@@ -57,7 +57,6 @@ public partial class ChatPage : IAsyncDisposable
     private bool _loadingEvidence;
     private bool _canManageProviders;
     private Task<bool>? _capabilityLoad;
-    private long _readinessVersion;
     private bool IsTrajectory => ViewInUrl == "trajectory";
     private bool IsModelEvidence => InspectInUrl?.StartsWith("model:", StringComparison.OrdinalIgnoreCase) == true;
     private int EvidenceTab => TabInUrl switch { "tools" => 1, "resources" when CapabilityEvidence?.Kind == AgentCapabilityKind.Skill => 2, _ => 0 };
@@ -251,7 +250,6 @@ public partial class ChatPage : IAsyncDisposable
     {
         if (_disposed) return;
         await PageState.RefreshCapabilityCandidatesAsync();
-        if (!_disposed) _readinessVersion++;
     }
 
     private async Task ProbeChatMcpAsync(AgentCapabilityEntryInfo entry)

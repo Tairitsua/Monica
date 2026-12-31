@@ -46,6 +46,17 @@ internal static class ChatExecutionPresentation
         ? value.TotalSeconds < 1 ? $"{value.TotalMilliseconds:0} ms" : $"{value.TotalSeconds:0.00} s"
         : "—";
 
+    internal static string Elapsed(TimeSpan duration, IStringLocalizer<AIResource> l)
+    {
+        var seconds = (int)Math.Round(duration.TotalSeconds);
+        return duration.TotalSeconds switch
+        {
+            < 1 => Duration(duration),
+            < 60 => l["Activity:Seconds", duration.TotalSeconds],
+            _ => l["Activity:Minutes", seconds / 60, seconds % 60]
+        };
+    }
+
     internal static string Tokens(int? count) => count is { } value ? $"{value:N0}" : "—";
 
     internal static string SearchText(ChatExecutionStep step) => string.Join(' ',

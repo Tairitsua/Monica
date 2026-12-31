@@ -1,0 +1,218 @@
+@attribute [Route(WorkbenchRoutes.AITools)]
+@rendermode InteractiveServer
+@using Monica.AI.Skills
+@using Monica.AI.UI.Shared.Components
+@using Monica.AI.UI.AgentCapabilities.State
+@using Monica.AI.UI.Chat.Support
+@using Monica.UI.Shared.Components.Json
+
+<PageTitle>@L["Pages:AITools:Title"]</PageTitle>
+<AIWorkspacePage>
+    <AIAdministrationHeader Title="@L["Pages:AITools:Title"]" Description="@L["Directory:Scope"]" Current="@WorkbenchRoutes.AITools"
+                            CapabilitySnapshot="_snapshot" CapturedAt="_captured">
+        <Actions>
+            <button type="button" class="mo-button" data-variant="outlined" disabled="@_loading" @onclick="Load"><MoIcon Icon="@MoIcons.Refresh" />@L["Common:Actions:Refresh"]</button>
+            @if (_snapshot is not null && _export is not null)
+            {
+                <a class="mo-button" data-tone="primary" data-variant="filled" href="@_export" download="@($"{_endpoint}-manifest.json")" title="@L["Directory:ExportHelp"]">
+                    <MoIcon Icon="@MoIcons.Download" />@L["Directory:Export"]
+                </a>
+            }
+        </Actions>
+    </AIAdministrationHeader>
+    @if (_snapshot is null)
+    {
+        <MoContentState Loading="_loading">@(_error ?? L["Administration:Loading"])</MoContentState>
+    }
+    else
+    {
+        <section class="aiw-sig scope">
+            <div class="scope-bar">
+                <label for="tool-endpoint">@L["Directory:Consumer"]</label><AIHelp Label="@L["Directory:Consumer"]" Help="@L["Directory:ConsumerHelp"]" />
+                <select id="tool-endpoint" class="mo-input" value="@_endpoint" @onchange="e => Navigation.NavigateTo(Scope(e.Value?.ToString()))">
+                    <option value="">@L["Catalog:Assistant"]</option>
+                    @foreach (var server in _manifests.Keys) { <option value="@server">@server</option> }
+                </select>
+                @if (_denied) { <small>@L["Directory:Management"]</small> }
+                @if (_target is not null)
+                {
+                    <label for="tool-compare">@L["Directory:CompareWith"]</label>
+                    <select id="tool-compare" class="mo-input" value="@_compareTo" @onchange="ChangeComparison">
+                        @foreach (var server in _manifests.Keys.Where(s => s != _endpoint)) { <option value="@server">@server</option> }
+                    </select>
+                }
+                @if (_manifests.Count > 1)
+                {
+                    <div class="mode">
+                        <a href="@Scope(_endpoint)" aria-current="@(_target is null ? "page" : null)">@L["Directory:Current"]</a>
+                        <a href="@Scope(_manifest is null ? _manifests.Keys.First() : _endpoint, "diff")" aria-current="@(_target is not null ? "page" : null)">@L["Directory:Compare"]</a>
+                    </div>
+                }
+            </div>
+            @if (_manifest is null && _endpoint.Length > 0)
+            {
+                <p role="alert">@L["Directory:Unavailable"]</p>
+            }
+            else
+            {
+                <div class="flow">
+                    <div class="total">
+                        <strong>@(_target is not null ? _all.Length : _all.Count(t => t.State == "Enabled"))</strong>
+                        <b>@L[_target is null ? "Directory:Enabled" : "Directory:Changes"]</b>
+                        @if (_manifest is not null && _target is null) { <div>@L["Directory:Published",_all.Count(t => t.State != "Omitted"), _all.Length]</div> }
+                        <p>@L[_target is not null ? "Directory:CompareHelp" : _manifest is null ? "Directory:AssistantHelp" : "Directory:ProjectHelp"]</p>
+                    </div>
+                    @if (_all.Length > 0)
+                    {
+                        @FlowFilter(true)
+                        <svg viewBox="0 0 500 160" preserveAspectRatio="none" aria-hidden="true">
+                            @foreach (var band in _bands)
+                            {
+                                <path d="@band.Path" stroke-width="@band.Width" fill="none" stroke="currentColor" class="@band.Origin"
+                                      opacity="@(band.Highlighted ? "1" : band.Filtered ? ".12" : ".49")" />
+                            }
+                        </svg>
+                        @FlowFilter(false)
+                    }
+                </div>
+            }
+        </section>
+        <section class="aiw-sig tool-desk">
+            <div class="directory" tabindex="-1" @ref="_list">
+                <div class="search">
+                    <input class="mo-input" type="search" value="@Query" @oninput="Search" placeholder="@L["Directory:Search"]" aria-label="@L["Directory:Search"]" />
+                    <small aria-live="polite">@_visible.Length / @_all.Length</small>
+                </div>
+                @if (State is not null || Origin is not null || Query is not null || Source is not null)
+                {
+                    <div class="applied">
+                        @if (Source is not null) { <code>@Source</code> }
+                        <a href="@Scope(_endpoint, View, Against)">@L["Directory:Reset"]</a>
+                    </div>
+                }
+                @if (_visible.Length == 0)
+                {
+                    <MoContentState Compact="true">@L[_all.Length > 0 ? "Capabilities:Administration:NoMatches" : _target is not null ? "Directory:CompareNone" : "Directory:NoTools"]</MoContentState>
+                }
+                @foreach (var row in _visible.Take(_limit))
+                {
+                    <button class="tool" type="button" @key="(_endpoint, row.Id)" @ref="_buttons[row.Id]" aria-pressed="@(row == _selected ? "true" : "false")"
+                            @onclick="() => Pick(row)" @onkeydown="e => Move(e, row)">
+                        <span class="token @row.Origin"><MoIcon Icon="@Symbol(row.Origin)" Size="17px" /></span>
+                        <span class="name"><code>@row.Name</code><small>@row.Owner</small></span>
+                        <span class="state @row.State">@L[LabelKey(row.State)]</span><MoIcon Icon="@MoIcons.ChevronRight" Size="13px" />
+                    </button>
+                }
+                @if (_visible.Length > _limit)
+                {
+                    <button type="button" class="mo-button" data-variant="text" @onclick="() => _limit += PageSize">@L["Directory:More",Math.Min(PageSize,_visible.Length-_limit)]</button>
+                }
+            </div>
+            @if (_selected is { } selected)
+            {
+                <article class="tool-detail" tabindex="-1" @ref="_detail" @onkeydown="OnDetailKey">
+                    <button type="button" class="mo-button back" data-variant="text" @onclick="BackAsync"><MoIcon Icon="@MoIcons.ChevronLeft" />@L["Directory:Return"]</button>
+                    <div class="title"><span class="token @selected.Origin"><MoIcon Icon="@Symbol(selected.Origin)" Size="21px" /></span>
+                        <div><h2>@selected.Name</h2><code>@selected.Id</code></div></div>
+                    @if (selected.Change is { } diff)
+                    {
+                        @Version(_endpoint,diff.Before)
+                        @Version(_compareTo!,diff.After)
+                    }
+                    else
+                    {
+                        <nav aria-label="@L["Directory:Details"]">
+                            @foreach (var tab in new[] { "Paths", "Contract", "Calls" })
+                            {
+                                <a href="@Route(("tab",tab.ToLowerInvariant()))" aria-current="@(string.Equals(Tab ?? "paths",tab,StringComparison.OrdinalIgnoreCase) ? "page" : null)">
+                                    @L[tab == "Paths" ? "Catalog:Paths" : tab == "Calls" ? "Directory:Calls" : "Directory:Contract"]
+                                </a>
+                            }
+                        </nav>
+                        @if (Tab == "contract")
+                        {
+                            @Schema("Directory:Input", selected.Input)
+                            @Schema("Directory:Output", selected.Output)
+                        }
+                        else if (Tab == "calls")
+                        {
+                            @if (_manifest is not null) { <p>@L["Directory:HostCalls"]</p> }
+                            else if (_chat && Sessions.CurrentSession is { } session)
+                            {
+                                var calls = session.ExecutionSteps.Where(step => step.Tool is not null)
+                                    .Select((step, index) => new TurnCall(index + 1, step))
+                                    .Where(item => item.Step.Tool!.Name == selected.Name).ToArray();
+                                <p>@L["Directory:CallsHelp"]</p>
+                                @if (calls.Length == 0) { <p>@L["Directory:NoCalls"]</p> }
+                                else
+                                {
+                                    <ChatCallGroup @key="selected.Id" Directory="true" Calls="calls"
+                                        Inspect="@(step => OpenStep(session.SessionId, step))" />
+                                }
+                            }
+                            else { <p>@L["Directory:NoChat"]</p> }
+                        }
+                        else
+                        {
+                            <p>@selected.Description</p>
+                            <dl>
+                                <dt>@L["Directory:Source"]</dt><dd>@L[LabelKey(selected.Origin)] · @selected.Owner</dd>
+                                <dt>@L["Directory:State"]</dt><dd class="state @selected.State">@L[LabelKey(selected.State)]</dd>
+                                @if (selected.Contract is { } entry) { @Facts(entry) }
+                            </dl>
+                            @if (_manifest is not null || selected.Origin is "External" or "Local")
+                            {
+                                <a href="@(WorkbenchRoutes.AIMcp.TrimStart('/') + "?pick=" + Uri.EscapeDataString(_manifest is null ? selected.Owner : _endpoint))">@L["Pages:AIMcp:Title"] · @(_manifest is null ? selected.Owner : _endpoint) ↗</a>
+                            }
+                            @if ((selected.Origin is "Skill" or "Native") && _snapshot.Skills.Any(e=>e.Name == selected.Owner))
+                            {
+                                <a href="@(WorkbenchRoutes.AICapabilities.TrimStart('/') + "?pick=" + Uri.EscapeDataString(selected.Owner))">@L["Pages:AISkills:Title"] · @selected.Owner ↗</a>
+                            }
+                        }
+                    }
+                </article>
+            }
+        </section>
+    }
+</AIWorkspacePage>
+
+@code {
+    private void ChangeComparison(ChangeEventArgs e) => Navigation.NavigateTo(Scope(_endpoint,"diff",e.Value?.ToString()));
+    private Task BackAsync() => Back().AsTask();
+    private Task OnDetailKey(KeyboardEventArgs e) => e.Key == "Escape" ? BackAsync() : Task.CompletedTask;
+    private static string Symbol(string origin) => origin switch
+    {
+        "Native" or "Operation" => MoIcons.Code, "Skill" => MoIcons.Puzzle, "External" => MoIcons.Globe,
+        "Server" or "Local" => MoIcons.Server, _ => MoIcons.Layers
+    };
+    private RenderFragment FlowFilter(bool origins) => @<div class="legend">
+        @foreach (var group in _all.GroupBy(t => origins ? t.Origin : t.State))
+        {
+            var picked = (origins ? Origin : State) == group.Key;
+            <a href="@Filter(origins ? "origin" : "state", picked ? null : group.Key)" aria-current="@(picked ? "true" : null)">
+                <span class="@group.Key"><MoIcon Icon="@(origins ? Symbol(group.Key) : MoIcons.Eye)" Size="15px" /></span>@L[LabelKey(group.Key)] <b>@group.Count()</b>
+            </a>
+        }
+    </div>;
+    private RenderFragment Facts(ToolManifestEntry entry) => @<text>
+        <dt>@L["Directory:Reason"]</dt><dd>@L[DecisionKey(entry.Disposition)]</dd>
+        @if (entry.Permission is { } policy) { <dt>@L["Directory:Access"]</dt><dd>@policy</dd> }
+        @if (entry.Method.Length > 0) { <dt>@L["Directory:Method"]</dt><dd><code>@entry.Method</code></dd> }
+        @if (entry.Route is { } path) { <dt>@L["Directory:Route"]</dt><dd><code>@path</code></dd> }
+    </text>;
+    private RenderFragment Version(string name, ToolManifestEntry? entry) => @<section>
+        <h3>@name</h3>
+        @if (entry is null) { <p>@L["Directory:Absent"]</p> }
+        else
+        {
+            <dl>@Facts(entry)</dl>
+            @Schema("Directory:Input", entry.InputSchema?.GetRawText())
+            @Schema("Directory:Output", entry.OutputSchema?.GetRawText())
+        }
+    </section>;
+    private RenderFragment Schema(string label, string? schema) => @<div class="contract">
+        <h4>@L[label]</h4>
+        @if (schema is not null) { <MoJson Value="@schema" AllowPlainText="true" /> }
+        else { <p>@L["Directory:NoSchema"]</p> }
+    </div>;
+}

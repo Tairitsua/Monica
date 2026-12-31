@@ -3,7 +3,7 @@ using Monica.AI.Chat.Models;
 namespace Monica.AI.Chat.Services;
 
 /// <summary>Conservative text-only estimate used when a provider has not reported the next request's usage.</summary>
-internal static class ChatContextEstimator
+public static class ChatContextEstimator
 {
     internal static int Estimate(IEnumerable<ChatContextMessage> messages, string? instructions = null,
         IEnumerable<ChatToolSchema>? tools = null)
@@ -23,7 +23,8 @@ internal static class ChatContextEstimator
         return (int)Math.Min(count, int.MaxValue);
     }
 
-    private static int EstimateText(string? text)
+    /// <summary>Estimates plain-text tokens for draft planning. Excludes message framing, attachments and tool definitions.</summary>
+    public static int EstimateText(string? text)
     {
         if (string.IsNullOrEmpty(text)) return 0;
         // ASCII averages around four characters per token; non-ASCII receives a conservative one-rune allowance.

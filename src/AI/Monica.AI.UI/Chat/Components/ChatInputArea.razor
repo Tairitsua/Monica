@@ -85,7 +85,8 @@
                 <ChatContextIndicator Usage="@ContextUsage" AutomaticCompaction="@AutomaticCompaction" AutomaticCompactionChanged="@AutomaticCompactionChanged" Disabled="@(IsSending || IsUploading || Disabled)" OnCompact="@OnCompact" CompactionThreshold="@CompactionThreshold" RetainedTurns="@RetainedTurns" OutputBudget="@OutputBudget" CompactionPreferencesChanged="@CompactionPreferencesChanged" />
             </div>
             <div class="input-model">
-                <ChatModelSelector Providers="@Providers" ProviderId="@ProviderId" ModelName="@ModelName" CurrentModel="@CurrentModel" ReasoningLevel="@ReasoningLevel" AllowProviderSelection="@ShowProviderInfo" Disabled="@(IsSending || IsUploading || Disabled)" OnModelChanged="@OnModelChanged" ReasoningLevelChanged="@ReasoningLevelChanged" />
+                <ChatModelSelector DraftText="@InputText" Attachments="@Attachments" Usage="@ContextUsage" OutputBudget="@OutputBudget" ContextOverride="@ContextOverride"
+                                   Providers="@Providers" ProviderId="@ProviderId" ModelName="@ModelName" CurrentModel="@CurrentModel" ReasoningLevel="@ReasoningLevel" AllowProviderSelection="@ShowProviderInfo" Disabled="@(IsSending || IsUploading || Disabled)" OnModelChanged="@OnModelChanged" ReasoningLevelChanged="@ReasoningLevelChanged" />
             </div>
             <div class="input-send">
                 @if (IsSending)
@@ -122,6 +123,10 @@
     [Parameter] public EventCallback<string?> ReasoningLevelChanged { get; set; }
     [Parameter] public IReadOnlyList<AIProviderInfo> Providers { get; set; } = [];
     [Parameter] public string? ProviderId { get; set; }
+    /// <summary>Editor state retained while this conversation is loaded.</summary>
+    [Parameter] public ChatComposerDraft? Draft { get; set; }
+    /// <summary>Optional session limit that can narrow the effective model context.</summary>
+    [Parameter] public int? ContextOverride { get; set; }
     [Parameter] public ChatContextUsage? ContextUsage { get; set; }
     [Parameter] public bool AutomaticCompaction { get; set; }
     [Parameter] public EventCallback<bool> AutomaticCompactionChanged { get; set; }
@@ -193,14 +198,16 @@
         {
             _draftInitialized = true;
             _draftSessionId = SessionId;
+            InputText = Draft?.Text ?? string.Empty;
+            _caretIndex = Draft?.Caret ?? 0;
             return;
         }
         if (string.Equals(_draftSessionId, SessionId, StringComparison.Ordinal)) return;
         _sessionDrafts.TryAdd(_draftSessionId ?? string.Empty, (InputText, _caretIndex, _draftGeneration));
         _draftSessionId = SessionId;
         var draft = _sessionDrafts.GetValueOrDefault(SessionId ?? string.Empty);
-        InputText = draft.Text ?? string.Empty;
-        _caretIndex = Math.Clamp(draft.Caret, 0, InputText.Length);
+        InputText = draft.Text ?? Draft?.Text ?? string.Empty;
+        _caretIndex = Math.Clamp(draft.Text is null ? Draft?.Caret ?? 0 : draft.Caret, 0, InputText.Length);
         CloseReferencePicker();
         _draftGeneration++;
         _draftSynchronizationVersion++;
@@ -274,6 +281,7 @@
         if (_disposed || !string.Equals(draftSession, SessionId, StringComparison.Ordinal) || draftGeneration != _draftGeneration) return;
         InputText = string.Empty;
         _caretIndex = 0;
+        if (Draft is not null) (Draft.Text, Draft.Caret) = (string.Empty, 0);
         CloseReferencePicker();
         _draftGeneration++;
         _draftSynchronizationPending = true;
@@ -534,6 +542,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        if (Draft is not null) (Draft.Text, Draft.Caret) = (InputText, _caretIndex);
         _disposed = true;
         var interopSession = _interopSession;
         _interopSession = null;

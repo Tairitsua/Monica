@@ -27,7 +27,7 @@
 }
 <div class="ai-chat-page">
 <AIWorkspaceRecordFocus Record="@(InspectInUrl ?? (!IsTrajectory ? StepInUrl : null))" />
-<AIWorkspaceNavigation Current="@WorkbenchRoutes.AIChat" ShowReadiness="true" SessionCount="@PageState.Sessions.Count" RefreshVersion="@_readinessVersion" />
+<AIWorkspaceNavigation Current="@WorkbenchRoutes.AIChat" />
 <div class="ai-chat-shell" @ref="_shellElement" data-view="@(IsTrajectory ? "trajectory" : "chat")" data-short="@(_layout.IsObserved && _layout.Height <= 600 ? "true" : "false")">
     <div class="ai-chat-layout">
         @if (PageState.ShowSessionList && _compactHistory && _sessionDrawerOpen)

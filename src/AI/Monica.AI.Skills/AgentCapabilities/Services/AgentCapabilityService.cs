@@ -11,7 +11,8 @@ internal sealed class AgentCapabilityService(
     IAgentCapabilityStateSource stateStore,
     IEnumerable<IAgentCapabilitySource> sources,
     IOptionsEditor<AgentCapabilityState>? editor = null,
-    ReadProfileRevision? readProfileRevision = null) : IAgentCapabilityService
+    ReadProfileRevision? readProfileRevision = null,
+    Publication? assistant = null) : IAgentCapabilityService
 {
     private readonly IReadOnlyList<IAgentCapabilitySource> _sources = sources.ToList();
 
@@ -48,7 +49,13 @@ internal sealed class AgentCapabilityService(
             generation,
             skills,
             mcpEntries,
-            fileSkillSources);
+            fileSkillSources)
+        {
+            NativeTools = assistant?.Tools.Select(tool => new AssistantToolInfo(
+                tool.Entry.Id, tool.Entry.Name, tool.SkillName, tool.Entry.Description,
+                ScopedTool.Enabled(state, null, tool.SkillName),
+                tool.Entry.InputSchema, tool.Entry.OutputSchema)).ToArray() ?? []
+        };
     }
 
     public async Task<IReadOnlyList<AgentCapabilityReferenceCandidate>> GetReferenceCandidatesAsync(

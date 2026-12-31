@@ -1,14 +1,7 @@
+@using Monica.AI.UI.Shared.Components
 <div class="setting-label">
     <span>@Label</span>
-    <MoPopover Context="help">
-        <span @attributes="help.Root">
-            <button type="button" class="mo-icon-button" data-size="small" aria-label="@Label" title="@Help"
-                    aria-describedby="@help.Popup["id"]" @attributes="help.Trigger">
-                <MoIcon Icon="@MoIcons.Info" Size="15px" />
-            </button>
-            <span popover="manual" @attributes="help.Popup" class="setting-guidance">@Help</span>
-        </span>
-    </MoPopover>
+    <AIHelp Label="@Label" Help="@Help" />
 </div>
 
 @code {

@@ -1,10 +1,12 @@
 using Monica.UI.Hosting;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
 using ModelContextProtocol.Client;
 using Monica.AI.Skills.AgentCapabilities.Models;
+using Monica.AI.Skills;
 using Monica.AI.Facades;
 using Monica.AI.Mcp.Facades;
 using Monica.AI.Mcp.Models;
@@ -39,12 +41,16 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     [Inject] private NavigationManager NavigationManager { get; set; } = null!;
 
     [Inject] private AIWorkspaceProbeJournal Observations { get; set; } = null!;
+    [SupplyParameterFromQuery(Name = "view")] private string? View { get; set; }
+    [SupplyParameterFromQuery(Name = "pick")] private string? Pick { get; set; }
     [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
     [SupplyParameterFromQuery(Name = "source")] private string? Source { get; set; }
     [SupplyParameterFromQuery(Name = "avail")] private string? Availability { get; set; }
     [SupplyParameterFromQuery(Name = "inspect")] private string? Inspect { get; set; }
     [SupplyParameterFromQuery(Name = "tab")] private string? Tab { get; set; }
 
+    [Inject] private AIWorkspacePublications Publications { get; set; } = null!;
+    private ILookup<string, (string Service, int Count)>? _published;
     private readonly OperationLifetime _ui = new();
     private AgentCapabilityAdministrationState _state = null!;
     private AIAdministrationDialogSession _dialogs = null!;
@@ -56,24 +62,60 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     private string ActiveRoute => IsSkill ? WorkbenchRoutes.AICapabilities : WorkbenchRoutes.AIMcp;
     private string PageTitleText => L[IsSkill ? "Administration:Skills" : "Administration:Mcp"];
     private string PageSubtitleText => L[IsSkill ? "Workspace:SkillScope" : "Workspace:McpScope"];
+    private bool Map => !IsSkill && View != "list";
+    private bool HasIssue(AgentCapabilityEntryInfo entry) =>
+        _state.Probe(entry.Key) is { } probe ? probe.Error is not null || probe.Result is { Success: false } : entry.DiscoveryError is not null;
+    private void Select(AgentCapabilityEntryInfo entry) => NavigationManager.NavigateTo(Route(("pick", entry.Name)), replace: true);
+    private void SelectSource(ChangeEventArgs e) => NavigationManager.NavigateTo(Route(("source", Normalize(e.Value))), replace: true);
+    private async Task MoveSkill(KeyboardEventArgs args, AgentCapabilityEntryInfo entry)
+    {
+        var visible = VisibleEntries.ToList();
+        var i = visible.IndexOf(entry);
+        var next = args.Key switch { "ArrowUp" => i - 1, "ArrowDown" => i + 1, "Home" => 0, "End" => visible.Count - 1, _ => i };
+        if (next == i || next < 0 || next >= visible.Count) return;
+        var choice = visible[next];
+        await _buttons[choice.Key].FocusAsync();
+        Select(choice);
+    }
+    private readonly Dictionary<string, ElementReference> _buttons = [];
     private bool HasFilters => !string.IsNullOrWhiteSpace(Query) || Source is not null || Availability is not null;
     private int InspectorTab => Tab switch { "tools" => 1, "resources" when Inspected?.Kind == AgentCapabilityKind.Skill => 2, _ => 0 };
     private IReadOnlyList<AgentCapabilityEntryInfo> Entries => IsSkill ? _state.Management?.Skills ?? [] : _state.Management?.McpEntries ?? [];
     private AgentCapabilityEntryInfo? Inspected => _state.Management?.Entries.FirstOrDefault(entry => Same(entry.Key, Inspect));
     private IReadOnlyList<AgentCapabilityEntryInfo> VisibleEntries => Entries.Where(entry =>
         (string.IsNullOrWhiteSpace(Query) || Matches(entry.Name) || Matches(entry.Title) || Matches(entry.Description)
-            || Matches(entry.SourcePath) || Matches((entry as McpCapabilityEntry)?.ExternalProfile?.Endpoint) || entry.Tools.Any(tool => Matches(tool.Name)))
-        && (Availability is null || !IsSkill || Standing(entry) == Availability)
+            || entry.RequiredModules.Any(Matches) || Matches(entry.SourcePath) || Matches((entry as McpCapabilityEntry)?.ExternalProfile?.Endpoint) || entry.Tools.Any(tool => Matches(tool.Name)))
+        && (Availability is null || (IsSkill ? Standing(entry) == Availability : Availability != "issues" || HasIssue(entry)))
         && (Source is null || string.Equals(Source, IsSkill ? entry.SourceKind?.ToString() : (entry as McpCapabilityEntry)?.Origin.ToString(), StringComparison.OrdinalIgnoreCase))).ToArray();
 
     protected override Task OnInitializedAsync()
     {
         _state = new(CapabilityFacade, McpFacade, L, Observations, CatalogKind);
         _dialogs = new(Dialogs);
-        return _state.LoadAsync();
+        return LoadCatalogAsync(false);
     }
 
-    private Task ReloadAsync() => _state.ReloadAsync();
+    private Task ReloadAsync() => LoadCatalogAsync(true);
+
+    private async Task LoadCatalogAsync(bool reload)
+    {
+        await (reload ? _state.ReloadAsync() : _state.LoadAsync());
+        if (!IsSkill || _state.Management is not { } snapshot || _ui.IsRetired) return;
+        try
+        {
+            await _ui.RunAsync(async ct =>
+            {
+                var manifests = await Publications.ReadAsync(snapshot, ct);
+                if (_state.Management != snapshot || ct.IsCancellationRequested) return;
+                _published = manifests.SelectMany(pair => pair.Value.Entries
+                        .Where(item => item.Origin == ToolOrigin.Skill && item.Disposition == ToolDisposition.Published)
+                        .GroupBy(item => item.Owner, StringComparer.OrdinalIgnoreCase)
+                        .Select(group => (Skill: group.Key, Service: pair.Key, Count: group.Count())))
+                    .ToLookup(row => row.Skill, row => (row.Service, row.Count), StringComparer.OrdinalIgnoreCase);
+            });
+        }
+        catch (OperationCanceledException) when (_ui.IsRetired) { }
+    }
     private void OnSearch(ChangeEventArgs args) => NavigationManager.NavigateTo(Route(("q", Normalize(args.Value))), replace: true);
     private void DismissInspection() => NavigationManager.NavigateTo(Route(("inspect", null), ("tab", null)), replace: true);
     private void SetInspectorTab(int tab) => NavigationManager.NavigateTo(Route(("tab", tab switch

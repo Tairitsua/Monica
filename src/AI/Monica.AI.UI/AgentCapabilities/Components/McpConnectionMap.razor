@@ -1,0 +1,87 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.Mcp.Models
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Components
+@using static Monica.AI.UI.AgentCapabilities.State.AgentCapabilityPresentation
+@inject IStringLocalizer<AIResource> L
+
+<div class="connection-map">
+    @foreach (var project in new[] { false, true })
+    {
+        var items = project ? _project : _external;
+        var title = L[project ? "Catalog:Project" : "Catalog:External"];
+        <section class="bank @(project ? "project" : "external")">
+            <header><h3>@title <small>@items.Length</small></h3>
+                @if (project) { <AIHelp Label="@title" Help="@L["Catalog:ProjectInfo"]" /> }
+            </header>
+            <p>@L[project ? "Catalog:ProjectHelp" : "Catalog:ExternalHelp"]</p>
+            <div class="ports">
+                @if (items.Length == 0) { <p>@L["Catalog:NoConnections"]</p> }
+                @foreach (var entry in items)
+                {
+                    var fault = HasIssue(entry);
+                    var current = entry.Key == Selected?.Key;
+                    var icon = !project ? MoIcons.Globe : entry.Origin == McpCatalogSourceKind.Publication ? MoIcons.Layers : MoIcons.Server;
+                    <button type="button" class="port @(fault ? "broken" : "")" @key="entry.Key" aria-pressed="@(current ? "true" : "false")" @onclick="() => Pick.InvokeAsync(entry)"
+                            @onkeydown="e => Move(e.Key, items, entry)" @ref="_buttons[entry.Key]">
+                        <span class="symbol"><MoIcon Icon="@icon" Size="17px" /></span>
+                        <span class="identity"><strong>@entry.Name</strong>
+                            <span><small>@(project ? L[entry.Origin == McpCatalogSourceKind.Publication ? "Catalog:Publication" : "Catalog:Service"].Value : entry.ExternalProfile?.TransportMode.ToString())</small>
+                            @if (fault) { <b class="failure">@L["Workspace:ProbeFailed"]</b> }
+                            else if (IsReady(entry)) { <b class="ready">@(project ? L["Catalog:Also"] : L["Catalog:AssistantCount", entry.Tools.Count(t => t.IsEnabled)])</b> }
+                            else if (!project) { @L[!entry.IsBuiltInEnabled ? "Catalog:Unavailable" : "Catalog:ToolsOff"] }
+                            else { @L[IsHostServed(entry) ? "Catalog:Only" : "Catalog:NotMounted"] }
+                            </span>
+                        </span>
+                    </button>
+                }
+            </div>
+        </section>
+    }
+    <div class="bridge" aria-hidden="true">
+        <svg viewBox="@($"0 0 306 {Height}")" preserveAspectRatio="none">
+            @foreach (var project in new[] { false, true })
+            {
+                var items = project ? _project : _external;
+                @for (var i = 0; i < items.Length; i++)
+                {
+                    var entry = items[i];
+                    var active = project ? IsHostServed(entry) : IsReady(entry);
+                    var y = Height / 2 + (2 * i + 1 - items.Length) * 34;
+                    var port = Height / 2 + (2 * i + 1 - items.Length) * 52 / items.Length;
+                    <g transform="@(project ? "translate(306 0) scale(-1 1)" : null)" class="@(HasIssue(entry) ? "broken" : !active ? "inactive" : project ? "project" : "external")">
+                        <path d="@($"M0 {y}H18C53 {y} 52 {port} 86 {port}H108")" fill="none" stroke="currentColor" stroke-width="@(entry.Key == Selected?.Key ? 3 : 1.5)" stroke-dasharray="@(active && !HasIssue(entry) ? null : "5 4")" />
+                        <circle cx="4" cy="@y" r="3.5" fill="currentColor" />
+                        <path d="@(project ? $"M24 {y-4}l-5 4 5 4" : $"M19 {y-4}l5 4-5 4")" fill="none" stroke="currentColor" stroke-width="1.5" />
+                    </g>
+                }
+            }
+        </svg>
+        <div class="hub"><span><MoIcon Icon="@MoIcons.Bot" Size="32px" /></span><span><MoIcon Icon="@MoIcons.Server" Size="30px" /></span></div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AgentCapabilityEntryInfo> Entries { get; set; } = [];
+    [Parameter] public AgentCapabilityEntryInfo? Selected { get; set; }
+    [Parameter, EditorRequired] public Func<AgentCapabilityEntryInfo, bool> HasIssue { get; set; } = null!;
+    [Parameter] public EventCallback<AgentCapabilityEntryInfo> Pick { get; set; }
+    private McpCapabilityEntry[] _project = [], _external = [];
+    private readonly Dictionary<string, ElementReference> _buttons = [];
+    private int Height => Math.Max(3, Math.Max(_project.Length, _external.Length)) * 68;
+
+    protected override void OnParametersSet()
+    {
+        _project = Entries.OfType<McpCapabilityEntry>().Where(e => e.Origin != McpCatalogSourceKind.ExternalClient).ToArray();
+        _external = Entries.OfType<McpCapabilityEntry>().Where(e => e.Origin == McpCatalogSourceKind.ExternalClient).ToArray();
+    }
+
+    private async Task Move(string key, McpCapabilityEntry[] list, McpCapabilityEntry item)
+    {
+        var i = Array.IndexOf(list, item);
+        var next = key switch { "Home" => 0, "End" => list.Length - 1, "ArrowUp" => Math.Max(0, i - 1), "ArrowDown" => Math.Min(list.Length - 1, i + 1), _ => i };
+        if (next == i) return;
+        await _buttons[list[next].Key].FocusAsync();
+        await Pick.InvokeAsync(list[next]);
+    }
+}

@@ -60,8 +60,10 @@ public sealed class ModuleSkillSystem : MonicaModule<ModuleSkillSystemOption>
         services.TryAddSingleton<ReadOnlyFileAccessService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<Skill, ReadOnlyFileAccessSkill>());
         if (Option.Tools is { } tools)
-            services.AddSingleton<IAgentToolSource>(sp => new AssistantTools(
-                sp.GetRequiredService<ToolCatalog>().Compose("assistant", tools, mcp: false)));
+        {
+            services.AddSingleton(sp => sp.GetRequiredService<ToolCatalog>().Compose("assistant", tools, mcp: false));
+            services.AddSingleton<IAgentToolSource, AssistantTools>();
+        }
 
         foreach (var registration in Option.ExternalFileSkillRegistrations)
         {

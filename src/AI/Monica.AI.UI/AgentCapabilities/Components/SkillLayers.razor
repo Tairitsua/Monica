@@ -1,0 +1,49 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Components
+@using static Monica.AI.UI.AgentCapabilities.State.AgentCapabilityPresentation
+@inject IStringLocalizer<AIResource> L
+
+<div class="layers">
+    <svg viewBox="0 0 215 226" aria-hidden="true" fill="none">
+        <path d="M24 46V163M182 46V163M103 80V212" stroke="var(--mo-color-border)" stroke-dasharray="3 3" />
+        @for (var i = 2; i >= 0; i--)
+        {
+            var active = i == 2 ? Entry.IsCatalogEnabled : i == 1 ? Entry.IsEntryEnabled : IsSkillImplementationReady(Entry);
+            <g transform="translate(103 @(46 + 63 * i))" class="@(active ? i == 0 ? "top" : "middle" : "off")">
+                <path d="M-78 0V9Q-78 13-69 17L-10 44Q0 49 10 44L69 17Q78 13 78 9V0" fill="currentColor" />
+                <path d="M-70-7L-11-34Q0-39 11-34L70-7Q86 0 70 7L11 34Q0 39-11 34L-70 7Q-86 0-70-7Z" stroke="currentColor" class="plate" />
+                <path d="M-66-4L-9-30Q0-34 9-30L66-4Q76 0 66 4L9 30Q0 34-9 30L-66 4Q-76 0-66-4Z" stroke="var(--edge)" opacity=".55"/>
+                <path d="M-69 1L-41 14H-18L-8 19M69 0L43-12H25L13-18M-59-5L-37 5H-24M58 5L36-5H25" stroke="var(--edge)" opacity=".38" />
+                <path d="M-71 12L-48 23M-71 15L-48 26" stroke="var(--mo-color-surface)" opacity=".74" />
+                <path d="M78 4H111" stroke="currentColor" stroke-dasharray="@(active ? null : "3 3")" />
+                <circle cx="107" cy="4" r="2.5" fill="currentColor" />
+                @if (i == 0)
+                {
+                    <path d="M-27-6L-3-17Q6-18 9-13L29-4L3 10Q0 7-6 5ZM-27-6V2L-5 13Q0 14 3 17L29 4V-4M3 10V17M-5 4L18-8" stroke="var(--edge)" stroke-width="2.4" stroke-linejoin="round" />
+                }
+            </g>
+        }
+    </svg>
+    <div class="levels">
+        <a href="@Details"><span>@L["Catalog:Prerequisites"]<small>@L[IsSkillImplementationReady(Entry) ? "Catalog:Ready" : "Catalog:Blocked"]</small></span><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a>
+        @Level(false, Entry.IsEntryEnabled, EntryChanged)
+        @Level(true, Entry.IsCatalogEnabled, CatalogChanged)
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public AgentCapabilityEntryInfo Entry { get; set; } = null!;
+    [Parameter, EditorRequired] public string Details { get; set; } = "";
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<bool> EntryChanged { get; set; }
+    [Parameter] public EventCallback<bool> CatalogChanged { get; set; }
+
+    private RenderFragment Level(bool catalog, bool enabled, EventCallback<bool> change) => @<div>
+        <span>@L[catalog ? "Catalog:SkillGate" : "Catalog:SkillSwitch"]<small>@L[enabled ? "Catalog:On" : "Catalog:Off"]</small></span>
+        <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
+            <AIWorkspaceSwitch Value="@enabled" ValueChanged="@change" Compact="true" Disabled="@Disabled"
+                               AccessibleName="@L[catalog ? "Catalog:SkillGate" : "Catalog:SkillSwitch"]" />
+        </MoAuthorize>
+    </div>;
+}

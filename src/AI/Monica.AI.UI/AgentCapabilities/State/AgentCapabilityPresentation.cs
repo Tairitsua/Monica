@@ -44,6 +44,8 @@ internal static class AgentCapabilityPresentation
 
     internal static string? FormatDisabledReason(IStringLocalizer localizer, AgentCapabilityEntryInfo entry)
     {
+        if (entry is McpCapabilityEntry { Origin: McpCatalogSourceKind.ExternalClient, IsBuiltInEnabled: false } client)
+            return localizer[client.IsUserManaged ? "Catalog:AgentHelp" : "Catalog:AccessCode"];
         if (entry.DisabledReason is not { } reason) return null;
         if (SkillCapabilityMessageCode.DisabledReason.TryParseRequiredModulesMissing(reason, out var modules))
             return localizer["Capabilities:Skill:DisabledReason:RequiredModulesMissing", modules];

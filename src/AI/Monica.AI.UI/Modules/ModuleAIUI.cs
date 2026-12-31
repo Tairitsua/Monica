@@ -24,7 +24,7 @@ public static class ModuleAIUIBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Registers the AI Console for chat, provider settings, skills and MCP.
+        /// Registers the AI Console for chat, provider settings, skills, MCP and tool inspection.
         /// </summary>
         public ModuleRegistration<ModuleAIUI, ModuleAIUIOption> AddAIUI(
             Action<ModuleAIUIOption>? action = null)
@@ -85,11 +85,18 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
             RequiredPermissions = [McpPermissions.View],
             Navigation = [new(BuiltInNavigationCategoryIds.AI, MoIcons.Workflow, 4)]
         });
+        registry.AddPage<ToolCatalogPage>(new()
+        {
+            Title = UIRegistryText.Localized<AIResource>("Pages:AITools:Title"),
+            RequiredPermissions = [AIPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.AI, MoIcons.Wrench, 5)]
+        });
     }
 
     public override void ConfigureServices(ModuleContext<ModuleAIUIOption> context)
     {
         context.Services.AddScoped<Monica.AI.UI.Shared.Support.AIWorkspaceProbeJournal>();
+        context.Services.AddScoped<Monica.AI.UI.Shared.Support.AIWorkspacePublications>();
         context.Services.AddScoped<ChatPageStateFactory>();
         context.Services.Replace(ServiceDescriptor.Scoped<IChatUserIdentityAccessor, BlazorChatUserIdentityAccessor>());
         context.Services.AddScoped<ChatSessionWorkspace>();

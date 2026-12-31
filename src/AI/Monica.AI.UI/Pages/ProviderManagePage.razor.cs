@@ -1,8 +1,13 @@
 using Microsoft.AspNetCore.Components;
 using Monica.AI.Chat.Models;
 using Monica.AI.Configuration.Models;
+using Monica.AI.Facades;
 using Monica.AI.Models;
 using Monica.AI.UI.Shared.Support;
+using Monica.AI.UI.Chat.State;
+using Monica.AI.UI.Chat.Support;
+using Monica.UI.Authorization;
+using Monica.UI.Routing;
 using Monica.AI.UI.Provider.Components;
 using Monica.AI.UI.Provider.State;
 using Monica.Core.Results;
@@ -20,7 +25,19 @@ public partial class ProviderManagePage
     [SupplyParameterFromQuery(Name = "kind")] private string? Kind { get; set; }
     [SupplyParameterFromQuery(Name = "inspect")] private string? Inspect { get; set; }
 
-    private static readonly int[] CapacityTicks = [8 * 1024, 32 * 1024, 128 * 1024, 256 * 1024, 1024 * 1024];
+    [Inject] private ProviderFacade ProviderCatalog { get; set; } = null!;
+    [Inject] private IPageAccess PageAccess { get; set; } = null!;
+    [Inject] private ChatSessionWorkspace Chats { get; set; } = null!;
+    [Inject] private ChatPageStateFactory ChatFactory { get; set; } = null!;
+    private AIConfigurationSnapshot? _routedSnapshot;
+    private AIProviderInfo? _preferred;
+    private bool _chatAllowed;
+    private bool _matching;
+    private bool _switching;
+    private string? _matchError;
+    private readonly CancellationTokenSource _lifetime = new();
+    private ChatModelMatch _match;
+    private ChatSession? _conversation;
 
     private ProviderAdministrationState State = null!;
     private AIAdministrationDialogSession _dialogs = null!;
@@ -28,7 +45,6 @@ public partial class ProviderManagePage
         .OrderBy(provider => Role(provider) switch { MoVisualRole.Success => 0, MoVisualRole.Error => 1, _ => 2 })
         .ThenByDescending(provider => provider.Configuration.IsDefault).ToArray();
     private AIProviderSettings? Focused => Providers.FirstOrDefault(item => Same(item.Configuration.ProviderId, ProviderId));
-    private AIProviderInfo? DefaultProvider { get; set; }
     private bool IsModelInspection => Inspect?.StartsWith("model:", StringComparison.OrdinalIgnoreCase) == true;
     private AIProviderSettings? InspectedProvider => IsModelInspection
         ? ModelRows.FirstOrDefault(row => Same(Inspect, ModelKey(row.Provider, row.Model)))?.Provider
@@ -36,26 +52,89 @@ public partial class ProviderManagePage
     private AIModelConfiguration? InspectedModel => IsModelInspection
         ? InspectedProvider?.Configuration.Models.FirstOrDefault(model => Same(Inspect, ModelKey(InspectedProvider!, model))) : null;
     private IReadOnlyList<ModelRow> ModelRows => Providers.SelectMany(provider => provider.Configuration.Models.Select(model => new ModelRow(provider, model))).ToArray();
-    private IReadOnlyList<ModelRow> VisibleModels => ModelRows.Where(row =>
-        (Focused is null || row.Provider == Focused)
-        && (!Enum.TryParse<AIModelKind>(Kind, out var kind) || row.Model.Kind == kind)
-        && (string.IsNullOrWhiteSpace(Query) || Matches(row.Model.ModelName) || Matches(row.Model.DisplayName)
-            || Matches(DisplayName(row.Provider.Configuration)) || Matches(row.Model.Description))).ToArray();
+    private IReadOnlyList<ModelRow> FilterModels(IReadOnlyList<ModelRow> rows, AIProviderSettings? focused)
+    {
+        var kind = _matching ? AIModelKind.Chat : Enum.TryParse<AIModelKind>(Kind, out var selected) ? selected : (AIModelKind?)null;
+        return rows.Where(row => (focused is null || row.Provider == focused)
+            && (kind is null || row.Model.Kind == kind)
+            && (string.IsNullOrWhiteSpace(Query) || Matches(row.Model.ModelName) || Matches(row.Model.DisplayName)
+                || Matches(row.Provider.Configuration.ProviderId) || Matches(DisplayName(row.Provider.Configuration))
+                || Matches(row.Model.Description))).ToArray();
+    }
 
-    protected override Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync()
     {
         State = new(Configuration, L, Observations);
         _dialogs = new(Dialogs);
-        return RefreshAsync();
+        _chatAllowed = await PageAccess.IsAuthorizedAsync<ChatPage>(_lifetime.Token);
+        await RefreshAsync();
     }
 
-    private async Task RefreshAsync()
+    private Task RefreshAsync() => State.RefreshAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await State.RefreshAsync();
-        DefaultProvider = (await ProviderCatalog.GetProvidersAsync()).Data?.FirstOrDefault(provider => provider.IsDefault);
+        if (!State.HasLoaded || ReferenceEquals(_routedSnapshot, State.Snapshot)) return;
+        var snapshot = _routedSnapshot = State.Snapshot;
+        var providers = await ProviderCatalog.GetProvidersAsync();
+        if (State.IsRetired || !ReferenceEquals(snapshot, State.Snapshot)) return;
+        _preferred = ChatProviderResolver.GetPreferredChatProvider(providers.Data ?? []);
+        StateHasChanged();
+    }
+
+    private async Task ToggleMatchAsync()
+    {
+        if (_switching || !_chatAllowed) return;
+        _matchError = null;
+        if (_matching) { _matching = false; return; }
+        _switching = true;
+        try
+        {
+            await Chats.InitializeAsync(_lifetime.Token);
+            _conversation = Chats.CurrentSession;
+            if (_conversation is { } session)
+                _match = ChatModelMatch.Create(session.ContextUsage, session.Settings.MaxOutputTokens, session.Settings.ContextWindow,
+                    Chats.Draft?.Text ?? string.Empty, Chats.Draft?.Attachments ?? []);
+            _matching = true;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        finally { _switching = false; }
+    }
+
+    private async Task ApplyModelAsync(AIProviderSettings provider, AIModelConfiguration model)
+    {
+        if (!_matching || _switching || _conversation is null || Chats.CurrentSession != _conversation ||
+            !IsReady(provider) || _match.Issue(model) is not null || IsInvalid(model)) return;
+        _switching = true;
+        _matchError = null;
+        try
+        {
+            if (!await PageAccess.IsAuthorizedAsync<ChatPage>(_lifetime.Token)) return;
+            await using var chat = ChatFactory.Create();
+            await chat.InitializeAsync();
+            if (_lifetime.IsCancellationRequested || chat.CurrentSession != _conversation) return;
+            await chat.SelectModelAsync((provider.Configuration.ProviderId, model.ModelName));
+            if (_lifetime.IsCancellationRequested) return;
+            if (chat.CurrentSession != _conversation || !Same(chat.CurrentModelName, model.ModelName) ||
+                !Same(chat.CurrentProviderId, provider.Configuration.ProviderId))
+                _matchError = chat.ErrorMessage ?? L["Match:Changed"];
+            else Navigation.NavigateTo(ChatHref);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        finally { _switching = false; }
+    }
+
+    private string ChatHref => WorkbenchRoutes.AIChat.TrimStart('/') +
+        (_conversation is null ? "" : "?session=" + Uri.EscapeDataString(_conversation.SessionId));
+
+    private static string Percent(int? value, int scale) => FormattableString.Invariant($"{Math.Clamp((value ?? 0) / (double)scale, 0, 1):0.###%}");
+
+    private bool ShowProvider(AIProviderSettings provider, AIProviderSettings? focused)
+    {
+        return (focused is null || focused == provider) && !_matching && Kind is null && provider.Configuration.Models.Count == 0 &&
+            (string.IsNullOrWhiteSpace(Query) || Matches(DisplayName(provider.Configuration)) || Matches(provider.Configuration.ProviderId));
     }
     private void OnSearch(ChangeEventArgs args) => Navigation.NavigateTo(Route(("q", Normalize(args.Value))), replace: true);
-    private void SetProviderFilter(string? providerId) => Navigation.NavigateTo(Route(("provider", providerId)));
     private void DismissInspection() => Navigation.NavigateTo(Route(("inspect", null), ("tab", null)), replace: true);
     private string Route(params (string Key, object? Value)[] values) => Navigation.GetUriWithQueryParameters(values.ToDictionary(item => item.Key, item => item.Value));
     private string FocusHref(AIProviderSettings provider) => Route(("provider", provider.Configuration.ProviderId));
@@ -127,13 +206,6 @@ public partial class ProviderManagePage
         });
     }
 
-    private string? _capacityReadout;
-
-    private void ShowCapacity(AIProviderSettings provider, AIModelConfiguration model) =>
-        _capacityReadout = L["Workspace:CapacityReadout", DisplayName(provider.Configuration), model.ModelName, CapacityLabel(model)];
-
-    private void ClearCapacity() => _capacityReadout = null;
-
     private async Task TestAsync(AIProviderSettings provider, AIModelConfiguration? model)
     {
         if (State.IsBusy || State.IsRetired) return;
@@ -177,26 +249,20 @@ public partial class ProviderManagePage
     private string ProviderStatus(AIProviderSettings provider) => L[provider.ValidationErrors.Count > 0 ? "Administration:InvalidConfiguration" : IsReady(provider) ? "Workspace:Ready" : "Administration:ConfigOff"];
     private static MoVisualRole Role(AIProviderSettings provider) => provider.ValidationErrors.Count > 0 ? MoVisualRole.Error : IsReady(provider) ? MoVisualRole.Success : MoVisualRole.Neutral;
 
-    private static string CapacityLabel(AIModelConfiguration model)
+    private string CapacityLabel(AIModelConfiguration model)
     {
-        var context = UsesFallback(model) ? "~256K" : CompactTokens(model.ContextWindow);
+        var context = UsesFallback(model) ? "~" + CompactTokens(ChatContextCapacity.DefaultTokens) : CompactTokens(model.ContextWindow);
         return model.Kind == AIModelKind.Embedding
-            ? $"{context} · {model.EmbeddingDimensions?.ToString() ?? "—"}d"
+            ? $"{context} / {L["Router:Dimensions", (object?)model.EmbeddingDimensions ?? "—"]}"
             : $"{context} / {CompactTokens(model.MaxOutputTokens)}";
     }
 
     private static string CompactTokens(int? count) => WorkspaceModelMetadata.CompactTokens(count);
 
-    private static string CapacityPosition(int tokens)
-    {
-        const int minimum = 4 * 1024;
-        const int maximum = 1024 * 1024;
-        var fraction = Math.Log2((double)Math.Clamp(tokens, minimum, maximum) / minimum) / Math.Log2(maximum / minimum);
-        return FormattableString.Invariant($"{fraction:0.####%}");
-    }
-
     public async ValueTask DisposeAsync()
     {
+        await _lifetime.CancelAsync();
+        _lifetime.Dispose();
         if (State is not null) await Task.WhenAll(_dialogs.DisposeAsync().AsTask(), State.DisposeAsync().AsTask());
     }
 
