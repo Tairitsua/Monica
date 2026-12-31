@@ -42,6 +42,10 @@ public sealed class RoleReadinessTests
         var snapshot = (await facade.GetSnapshotAsync()).Data!;
         var probe = Assert.IsType<ReadinessProbeSnapshot>(snapshot.LastReadinessProbe);
         Assert.Equal(HealthStatus.Unhealthy, probe.Status);
+        var source = app.Services.GetRequiredService<IReadinessProbeSource>();
+        Assert.True(source.IsMapped);
+        Assert.Same(probe, source.Last);
+        Assert.Equal((int)ready.StatusCode, probe.StatusCode);
         Assert.Equal("worker", Assert.Single(probe.Entries, item => item.Name == "test.worker").RoleId);
         Assert.Equal(RoleHealthStatus.Unobserved, Assert.Single(snapshot.Host.Roles).Status);
         Assert.Equal(checks, state.Created);

@@ -10,7 +10,7 @@ public enum FileOpsCapability { All, Dir, Editable, Preview, Binary, Blocked }
 public sealed record FileOpsViewQuery(
     string? Path = null, string? File = null, string Search = "",
     FileOpsCapability Capability = FileOpsCapability.All, FileOpsSortField Sort = FileOpsSortField.Name,
-    bool Descending = false, bool LegacyPolicy = false)
+    bool Descending = false)
 {
     internal static FileOpsViewQuery Read(Uri uri)
     {
@@ -33,7 +33,7 @@ public sealed record FileOpsViewQuery(
                 "Modified" => FileOpsSortField.Modified,
                 _ => FileOpsSortField.Name
             },
-            Get("dir") == "desc", Get("policy") == "edit");
+            Get("dir") == "desc");
     }
 
     internal string Href() => QueryHelpers.AddQueryString(WorkbenchRoutes.Files.TrimStart('/'), new Dictionary<string, string?>

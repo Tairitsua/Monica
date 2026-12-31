@@ -14,7 +14,7 @@ Use `$monica-application-ui` for business features, `$monica-architecture` for f
 | Task | Read |
 | --- | --- |
 | Add or rename a Console page, link workbenches or group navigation | `$monica-infra-ui` → `references/shell-and-access.md#name-and-link-console-workbenches` |
-| Change a workbench, implement an accepted design or consolidate shared parts | [Prototype handoff and change scope](references/prototype-replication.md) |
+| Replicate a prototype, check visual fidelity or consolidate workbench components | [Design handoff, implementation and matched review](references/prototype-replication.md) |
 | Choose inputs, preserve numeric drafts or handle local time | [Native controls](references/native-controls.md) · [Numeric drafts](references/native-controls.md#preserve-an-editable-numeric-draft) |
 | Apply Console queries and preserve history | [URL filters](references/native-controls.md#compose-url-filters) |
 | Implement reflow, sorting, server paging or selection | [Lists and tables](references/adaptive-list-table-pattern.md) |

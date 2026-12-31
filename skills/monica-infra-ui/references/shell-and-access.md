@@ -86,7 +86,7 @@ Centralize built-in templates in `Monica.UI.Routing.WorkbenchRoutes` (UI.Host). 
 
 - Choose a short lowercase noun per workbench. Omit `/ui`, `-monitor`, `-manage` and `-dashboard`. Reserve the prefix for the overview.
 - Use subpaths and separately escaped keys for destinations (`/jobs/catalog/{OwnerKey}/{JobKey}`). Keep filters and views in the query (`/discovery?view=atlas`).
-- Preserve APIs, hubs and probes. `GET /channels` and `GET /ai/providers` serve data. Use `/channels/status` and `/ai/models` for pages.
+- Preserve APIs, hubs and probes. `GET /channels` and `GET /ai/providers` serve data. Use `/channels/status` for channels, `/ai/models` for providers and `WorkbenchRoutes.AITools` (`/ai/tools`) for the tool directory.
 - Declare `@attribute [Route(WorkbenchRoutes.RuntimeRoles)]`. Check links with `await Access.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.RuntimeRoles)`. Render `href="@WorkbenchRoutes.RuntimeRoles.TrimStart('/')"` for mounted hosts.
 - Retire obsolete UI paths without aliases or redirects. Update consumers, examples and guidance. Reference UI projects from `Test.Monica.UI` for `WorkbenchRouteTests`. Check refresh, denied and absent destinations.
 

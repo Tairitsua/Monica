@@ -146,20 +146,6 @@ public record AgentCapabilityEntryInfo
     /// </summary>
     public string Key => AgentCapabilityKey.Create(Kind, Name);
 
-    /// <summary>
-    /// Converts this entry into a reference-completion candidate.
-    /// </summary>
-    public AgentCapabilityReferenceCandidate ToReferenceCandidate()
-    {
-        return new AgentCapabilityReferenceCandidate(
-            Kind,
-            Name,
-            Description,
-            IsEnabled,
-            DisabledReason,
-            Tools.Select(tool => tool.Name).ToList());
-    }
-
     // Keep the discovery cache intact for independently authorized callers.
     internal virtual AgentCapabilityEntryInfo WithoutSensitiveDetails() => this with
     {

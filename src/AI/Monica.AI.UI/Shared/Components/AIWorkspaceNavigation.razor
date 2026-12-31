@@ -1,126 +1,124 @@
-@using Microsoft.Extensions.Localization
 @using Monica.AI.Chat.Facades
 @using Monica.AI.Configuration.Facades
 @using Monica.AI.Configuration.Models
-@using Monica.AI.Facades
+@using Monica.AI.Mcp.Models
+@using Monica.AI.UI.Chat.State
+@using Monica.AI.UI.Shared.Support
+@using Monica.Core.Results
+@using static Monica.AI.UI.AgentCapabilities.State.AgentCapabilityPresentation
+@using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Pages
-@using Monica.Core.Results
 @using Monica.UI.Shared.Components.Navigation
-@using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Authorization
 @inject IStringLocalizer<AIResource> L
-@inject AIConfigurationFacade Configuration
-@inject ProviderFacade ProviderCatalog
 @inject IPageAccess PageAccess
-@inject AgentCapabilityFacade Capabilities
+@inject ChatSessionWorkspace Chat
 @inject ChatHistoryFacade History
+@inject AIConfigurationFacade Configuration
+@inject AIWorkspaceProbeJournal Probes
 @implements IAsyncDisposable
 
 <link rel="stylesheet" href="@Assets["_content/Monica.AI.UI/css/ai-workspace-evidence.css"]" />
 <div class="ai-workspace-navigation">
     <MoWorkbenchNavigation Compact="true" Label="@L["Administration:Navigation"]">
-        @NavLink(WorkbenchRoutes.AIChat, MoIcons.Bot, L["Pages:AIChat:Title"], (SessionCount ?? _historyCount)?.ToString(), MoVisualRole.Warning)
-        @if (_canManageProviders) { @NavLink(WorkbenchRoutes.AIModels, MoIcons.Network, L["Workspace:Providers"], Fraction(ReadyProviders, Providers?.Providers.Count), ReadyProviders < Providers?.Providers.Count ? MoVisualRole.Error : MoVisualRole.Success) }
-        @if (_canManageSkills) { @NavLink(WorkbenchRoutes.AICapabilities, MoIcons.Puzzle, L["Administration:Skills"], Fraction(Skills, SkillTotal), Skills < SkillTotal ? MoVisualRole.Warning : MoVisualRole.Success) }
-        @if (_canManageMcp) { @NavLink(WorkbenchRoutes.AIMcp, MoIcons.Workflow, L["Administration:Mcp"], Fraction(Mcp, McpTotal), Mcp < McpTotal ? MoVisualRole.Warning : MoVisualRole.Success) }
+        @if (_chat) { @NavLink(WorkbenchRoutes.AIChat, MoIcons.Bot, L["Pages:AIChat:Title"]) }
+        @if (_providers) { @NavLink(WorkbenchRoutes.AIModels, MoIcons.Network, L["Workspace:Providers"]) }
+        @if (_skills) { @NavLink(WorkbenchRoutes.AICapabilities, MoIcons.Puzzle, L["Administration:Skills"]) }
+        @if (_mcp) { @NavLink(WorkbenchRoutes.AIMcp, MoIcons.Workflow, L["Administration:Mcp"]) }
+        @if (_tools) { @NavLink(WorkbenchRoutes.AITools, MoIcons.Wrench, L["Pages:AITools:Title"]) }
     </MoWorkbenchNavigation>
-    @if (ShowReadiness)
-    {
-        <div class="ai-readiness" role="group" aria-label="@L["Workspace:Readiness"]">
-            @{ var ready = ReadyModels; }
-            @if (_canManageProviders)
-            {
-                <a href="@WorkbenchRoutes.AIModels.TrimStart('/')" class="mo-vl-capsule @(ready == 0 ? "mo-vl-role--error" : "mo-vl-role--warning")"><MoIcon Icon="@MoIcons.Network" Size="14px" />@L["Workspace:ReadyModelCount", ready]</a>
-            }
-            else
-            {
-                <span class="mo-vl-capsule @(ready == 0 ? "mo-vl-role--error" : "mo-vl-role--warning")"><MoIcon Icon="@MoIcons.Network" Size="14px" />@L["Workspace:ReadyModelCount", ready]</span>
-            }
-            @if (_canManageSkills && Skills is { } skills)
-            {
-                <a href="@WorkbenchRoutes.AICapabilities.TrimStart('/')" class="mo-vl-capsule mo-vl-role--third"><MoIcon Icon="@MoIcons.Puzzle" Size="14px" />@L["Workspace:SkillCount", skills]</a>
-            }
-            @if (_canManageMcp && Mcp is { } mcp)
-            {
-                <a href="@WorkbenchRoutes.AIMcp.TrimStart('/')" class="mo-vl-capsule mo-vl-role--info"><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@L["Workspace:McpCount", mcp]</a>
-            }
-        </div>
-    }
 </div>
 
 @code {
+    /// <summary>Active workbench route, marked as the current page.</summary>
     [Parameter, EditorRequired] public string Current { get; set; } = string.Empty;
-    [Parameter] public bool ShowReadiness { get; set; }
-    [Parameter] public AIConfigurationSnapshot? ProviderSnapshot { get; set; }
-    [Parameter] public AgentCapabilityManagementInfo? CapabilitySnapshot { get; set; }
-    [Parameter] public int? SessionCount { get; set; }
-    [Parameter] public long RefreshVersion { get; set; }
+    /// <summary>Provider settings already authorized and loaded by the models page.</summary>
+    [Parameter] public AIConfigurationSnapshot? Providers { get; set; }
+    /// <summary>Page-owned catalog. The MCP route receives an MCP-only projection.</summary>
+    [Parameter] public AgentCapabilityManagementInfo? Capabilities { get; set; }
 
     private readonly OperationLifetime _lifetime = new();
-    private long? _readVersion;
-    private int? _historyCount;
-    private bool _canManageProviders, _canManageSkills, _canManageMcp;
-    private AIConfigurationSnapshot? _providers;
-    private IReadOnlyList<AgentCapabilityReferenceCandidate>? _capabilities;
-    private AIConfigurationSnapshot? Providers => ProviderSnapshot ?? _providers;
-    private int? ReadyProviders => Providers?.Providers.Count(IsReady);
-    private int ReadyModels { get; set; }
-    private int? Skills => CapabilitySnapshot?.Skills.Count(entry => entry.IsEnabled) ?? _capabilities?.Count(entry => entry.Kind == AgentCapabilityKind.Skill && entry.IsEnabled);
-    private int? Mcp => CapabilitySnapshot?.McpEntries.Count(entry => entry.IsEnabled && entry.DiscoveryError is null) ?? _capabilities?.Count(entry => entry.Kind == AgentCapabilityKind.Mcp && entry.IsEnabled);
-    private int? SkillTotal => CapabilitySnapshot?.Skills.Count ?? _capabilities?.Count(entry => entry.Kind == AgentCapabilityKind.Skill);
-    private int? McpTotal => CapabilitySnapshot?.McpEntries.Count ?? _capabilities?.Count(entry => entry.Kind == AgentCapabilityKind.Mcp);
+    private bool _chat, _providers, _skills, _mcp, _tools;
 
-    private static bool IsReady(AIProviderSettings item) => item.Configuration.Enabled && item.ValidationErrors.Count == 0;
-    private static string? Fraction(int? value, int? total) => value is { } count && total is { } population ? $"{count}/{population}" : null;
+    private int? _conversations;
+    private Badge? _providerStatus;
+    private sealed record Badge(string Text, string Hint, string? Tone = null);
 
-    private RenderFragment NavLink(string route, string icon, string label, string? count, MoVisualRole role) => @<a href="@route.TrimStart('/')" aria-current="@(route == Current ? "page" : null)">
+    private RenderFragment NavLink(string route, string icon, string label) => @<a href="@route.TrimStart('/')"
+        aria-current="@(route == Current ? "page" : null)">
         <MoIcon Icon="@icon" Size="15px" />@label
-        @if (count is not null) { <span class="ai-nav-count @role.ToCssClass()">@count</span> }
+        @if (Current != WorkbenchRoutes.AIChat && Summary(route) is { } badge)
+        {
+            <span class="count @badge.Tone" title="@badge.Hint" aria-label="@badge.Hint" role="img">@badge.Text</span>
+        }
     </a>;
 
-    protected override async Task OnParametersSetAsync()
+    private Badge? Summary(string route)
     {
-        if (_readVersion == RefreshVersion || _lifetime.IsRetired) return;
-        var version = RefreshVersion;
-        _readVersion = version;
+        if (route == WorkbenchRoutes.AIChat && _conversations is { } count)
+            return new(count.ToString(), L["Workspace:ActiveConversations", count]);
+        if (route == WorkbenchRoutes.AIModels)
+            return Providers is null ? _providerStatus : ProviderStatus(Providers);
+        if (Capabilities is not { } catalog) return null;
+        if (route == WorkbenchRoutes.AICapabilities && Current != WorkbenchRoutes.AIMcp)
+        {
+            var ready = catalog.Skills.Count(IsReady);
+            var total = catalog.Skills.Count;
+            var warning = catalog.Skills.Any(e => Standing(e) == "blocked") || IssueCount(catalog.FileSkillSources) > 0;
+            return new($"{ready}/{total}", L["Workspace:SkillsReady", ready, total], warning ? "warning" : null);
+        }
+        if (route == WorkbenchRoutes.AIMcp)
+        {
+            var failed = catalog.McpEntries.OfType<McpCapabilityEntry>().Count(e => Probes.HasIssue(catalog.Revision, e));
+            return failed > 0
+                ? new(L["Workspace:ConnectionIssues", failed], L["Catalog:Failures", failed], "error")
+                : new(catalog.McpEntries.Count.ToString(), L["Workspace:ServiceCount", catalog.McpEntries.Count]);
+        }
+        return null;
+    }
+
+    private Badge ProviderStatus(AIConfigurationSnapshot snapshot)
+    {
+        var total = snapshot.Providers.Count;
+        var ready = snapshot.Providers.Count(p => p.Configuration.Enabled && p.ValidationErrors.Count == 0);
+        var invalid = snapshot.Providers.Any(p => p.ValidationErrors.Count > 0);
+        return new($"{ready}/{total}", L["Router:Available", ready, total], invalid ? "error" : null);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
         try
         {
-            await _lifetime.RunAsync(async token =>
+            await _lifetime.RunAsync(async ct =>
             {
-                var runtime = await ProviderCatalog.GetProvidersAsync();
-                if (_readVersion != version || _lifetime.IsRetired) return;
-                ReadyModels = runtime.Data?.Where(provider => provider.IsValid)
-                    .Sum(provider => provider.SupportedModels?.OfType<LLMModelInfo>().Count() ?? 0) ?? 0;
-                var providers = await PageAccess.IsAuthorizedAsync<ProviderManagePage>(token);
-                var skills = await PageAccess.IsAuthorizedAsync<AgentCapabilityManagePage>(token);
-                var mcp = await PageAccess.IsAuthorizedAsync<McpCapabilityManagePage>(token);
-                if (_readVersion != version || !_lifetime.TryApply(() => { _canManageProviders = providers; _canManageSkills = skills; _canManageMcp = mcp; })) return;
-                await Task.WhenAll(
-                    !providers || Current == WorkbenchRoutes.AIModels ? Task.CompletedTask : ReadProvidersAsync(version, token),
-                    (!skills && !mcp) || Current == WorkbenchRoutes.AICapabilities || Current == WorkbenchRoutes.AIMcp ? Task.CompletedTask : ReadCapabilitiesAsync(version, token),
-                    Current == WorkbenchRoutes.AIChat ? Task.CompletedTask : ReadHistoryAsync(version, token));
+                _chat = await PageAccess.IsAuthorizedAsync<ChatPage>(ct);
+                _providers = await PageAccess.IsAuthorizedAsync<ProviderManagePage>(ct);
+                _skills = await PageAccess.IsAuthorizedAsync<SkillManagePage>(ct);
+                _mcp = await PageAccess.IsAuthorizedAsync<McpManagePage>(ct);
+                _tools = await PageAccess.IsAuthorizedAsync<ToolCatalogPage>(ct);
+                if (Current == WorkbenchRoutes.AIChat) return;
+                StateHasChanged();
+
+                // Never initiate tool discovery or open a transcript for a navigation badge.
+                if (_providers && Current != WorkbenchRoutes.AIModels)
+                {
+                    var settings = await Configuration.GetAsync(ct);
+                    if (settings.IsSuccess() && settings.Data is { } snapshot)
+                        _providerStatus = ProviderStatus(snapshot);
+                }
+                if (!_chat) return;
+                if (Chat.IsInitialized && !Chat.HasLoadFailure)
+                    _conversations = Chat.Sessions.Count;
+                else
+                {
+                    var history = await History.GetCatalogAsync(ct);
+                    if (history.IsSuccess() && history.Data is { } catalog)
+                        _conversations = catalog.Sessions.Count(session => session.ArchivedAt is null);
+                }
             });
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
-    }
-
-    private async Task ReadProvidersAsync(long version, CancellationToken token)
-    {
-        var result = await Configuration.GetAsync(token);
-        if (_readVersion == version && result.IsSuccess()) _lifetime.TryApply(() => _providers = result.Data);
-    }
-
-    private async Task ReadCapabilitiesAsync(long version, CancellationToken token)
-    {
-        var result = await Capabilities.GetReferenceCandidatesAsync(ct: token);
-        if (_readVersion == version && result.IsSuccess()) _lifetime.TryApply(() => _capabilities = result.Data);
-    }
-
-    private async Task ReadHistoryAsync(long version, CancellationToken token)
-    {
-        var result = await History.GetCatalogAsync(token);
-        if (_readVersion == version && result.IsSuccess()) _lifetime.TryApply(() => _historyCount = result.Data?.Sessions.Count(session => session.ArchivedAt is null));
     }
 
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();

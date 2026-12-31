@@ -1,0 +1,4 @@
+.rp-facts { display: grid; gap: 5px; font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.6; min-width: 0; }
+.rp-facts div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 16px; }
+.rp-facts b { min-width: 58px; }
+.rp-facts .rp-failed { color: color-mix(in srgb, var(--mo-color-error) 70%, var(--mo-color-text)); font-weight: 600; }

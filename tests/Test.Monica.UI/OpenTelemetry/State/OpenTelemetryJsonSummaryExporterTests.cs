@@ -152,6 +152,7 @@ public sealed class OpenTelemetryJsonSummaryExporterTests
         ]);
         var instrument = new InstrumentSnapshot
         {
+            InstrumentId = "histogram-1",
             MeterName = "Native.Meter",
             Name = "native.histogram",
             Kind = "Histogram",
@@ -162,7 +163,7 @@ public sealed class OpenTelemetryJsonSummaryExporterTests
         var exportedInstrument = document.RootElement.GetProperty("instruments")[0];
         var exportedSeries = exportedInstrument.GetProperty("tagSets")[0];
 
-        exportedInstrument.GetProperty("instrumentId").ValueKind.Should().Be(JsonValueKind.Null);
+        exportedInstrument.GetProperty("instrumentId").GetString().Should().Be(instrument.InstrumentId);
         exportedInstrument.GetProperty("meterVersion").ValueKind.Should().Be(JsonValueKind.Null);
         exportedSeries.GetProperty("currentValue").GetString().Should().Be("NaN");
         exportedSeries.GetProperty("retainedSampleCount").GetInt32().Should().Be(3);

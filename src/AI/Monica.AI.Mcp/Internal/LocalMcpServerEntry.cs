@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using Monica.AI.Skills.AgentCapabilities.Models;
-using Monica.AI.Skills.AgentCapabilities.Services;
 using Monica.AI.Mcp.Models;
 using Monica.AI.Skills;
 using Monica.AI.Skills.Internal;
@@ -82,36 +81,22 @@ internal sealed record LocalMcpServerEntry(
             ResolveHttpDisplayUrl(transport, options.McpHttpDisplayUrl, definition.Name), descriptors);
     }
 
-    internal McpCatalogEntryInfo ToInfo(AgentCapabilityState state, bool? hostExposureActive)
+    internal McpCapabilityEntry ToInfo(AgentCapabilityState state, bool? hostExposureActive)
     {
         var catalogEnabled = state.McpEnabled;
         var entryEnabled = state.IsEntryEnabled(AgentCapabilityKind.Mcp, Definition.Name);
-        var disabledReason = McpCapabilityProjection.ResolveDisabledReason(
+        var disabledReason = McpCapabilityEntry.ResolveDisabledReason(
             IsLocalToolEnabled, catalogEnabled, entryEnabled);
-        var isAgentToolEnabled = disabledReason is null;
 
-        return new McpCatalogEntryInfo(
-            Definition.Name,
-            Definition.Description,
-            SourceKind,
-            TransportKind,
-            TransportKind == McpServerTransportKind.Http ? HttpEndpointPath : null,
-            TransportKind == McpServerTransportKind.Http ? HttpDisplayUrl : null,
-            null,
-            false,
-            null,
-            IsLocalToolEnabled,
-            catalogEnabled,
-            entryEnabled,
-            disabledReason,
-            Tools.Select(tool => new McpCatalogToolInfo(
-                tool.Name,
-                tool.Description,
-                isAgentToolEnabled,
-                AgentCapabilitySchemaParser.FormatSchema(tool.SdkTool.ProtocolTool.InputSchema))).ToList())
-        {
-            HostExposureActive = hostExposureActive
-        };
+        return new McpCapabilityEntry(
+            Definition.Name, Definition.Description, SourceKind,
+            IsLocalToolEnabled, catalogEnabled, entryEnabled, disabledReason,
+            Tools.Select(tool => new AgentCapabilityToolInfo(
+                tool.Name, tool.Description, disabledReason is null, tool.SdkTool.ProtocolTool.InputSchema)).ToArray(),
+            transportKind: TransportKind,
+            endpointPath: TransportKind == McpServerTransportKind.Http ? HttpEndpointPath : null,
+            displayUrl: TransportKind == McpServerTransportKind.Http ? HttpDisplayUrl : null,
+            hostExposureActive: hostExposureActive);
     }
 
     private static string ResolveHttpEndpointPath(

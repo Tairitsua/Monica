@@ -27,8 +27,8 @@
 }
 <div class="ai-chat-page">
 <AIWorkspaceRecordFocus Record="@(InspectInUrl ?? (!IsTrajectory ? StepInUrl : null))" />
-<AIWorkspaceNavigation Current="@WorkbenchRoutes.AIChat" ShowReadiness="true" SessionCount="@PageState.Sessions.Count" RefreshVersion="@_readinessVersion" />
-<div class="ai-chat-shell" @ref="_shellElement" data-view="@(IsTrajectory ? "trajectory" : "chat")" data-short="@(_layout.IsObserved && _layout.Height <= 600 ? "true" : "false")">
+<AIWorkspaceNavigation Current="@WorkbenchRoutes.AIChat" />
+<div class="ai-chat-shell" @ref="_shellElement" data-short="@(_layout.IsObserved && _layout.Height <= 600 ? "true" : "false")">
     <div class="ai-chat-layout">
         @if (PageState.ShowSessionList && _compactHistory && _sessionDrawerOpen)
         {
@@ -104,14 +104,16 @@
         {
             <ChatModelEvidence @key="InspectInUrl" InspectKey="@InspectInUrl" Snapshot="@_providerSnapshot" Dismissed="DismissEvidence" />
         }
-        else
+        else if (_capabilityState is { } state)
         {
             var entry = CapabilityEvidence;
+            var probe = entry is null ? null : state.Probe(entry.Key);
             <CapabilityEvidenceSheet InspectKey="@InspectInUrl" Entry="@entry"
-                JumpHref="@(entry is null ? null : AgentCapabilityManagePage.CapabilityLink(entry))" Busy="@_capabilityState.IsBusy"
-                SnapshotError="@_capabilityState.Error" RetainedAt="@(_capabilityState.IsStale ? _capabilityState.CapturedAt : null)" RetrySnapshot="ReloadCapabilityEvidenceAsync"
-                ProbeResult="@(entry is null ? null : _capabilityState.Probe(entry.Key)?.Result)" ProbeError="@(entry is null ? null : _capabilityState.Probe(entry.Key)?.Error)"
-                OnEntryChanged="@(entry is not null && (entry.Kind == AgentCapabilityKind.Skill || entry.IsBuiltInEnabled) ? EventCallback.Factory.Create<bool>(this, value => SetChatEntryAsync(entry, value)) : default)"
+                JumpHref="@(entry is null ? null : AgentCapabilityPresentation.CapabilityLink(entry))" Busy="@state.IsBusy"
+                SnapshotError="@state.Error" RetainedAt="@(state.IsStale ? state.CapturedAt : null)" RetrySnapshot="ReloadCapabilityEvidenceAsync"
+                ProbeResult="@probe?.Result" ProbeError="@probe?.Error"
+                OnEntryChanged="@(state.Management?.CapabilityRevision is not null && entry is not null && AgentCapabilityPresentation.CanToggle(entry)
+                    ? EventCallback.Factory.Create<bool>(this, value => SetChatEntryAsync(entry, value)) : default)"
                 OnProbe="ProbeChatMcpAsync" Dismissed="DismissEvidence" Tab="@EvidenceTab" TabChanged="SetEvidenceTab" />
         }
     }

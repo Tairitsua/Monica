@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using ModelContextProtocol.Client;
-using Monica.AI.Skills.AgentCapabilities.Models;
 using Monica.AI.Mcp.Internal;
 using Monica.AI.Mcp.Models;
 

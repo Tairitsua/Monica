@@ -8,6 +8,7 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Added
 
+- [Replica diagnostics](skills/monica-infra-coordination/references/service-discovery.md#share-runtime-evidence-across-replicas) shares bounded run snapshots through the discovery store. Operators can compare registration, role coverage, actual probe results and bidirectional delivery progress across current and retained runs.
 - [Tool publication](skills/monica-infra-ai/references/tool-publication.md) shares typed application operations, JobScheduler and Configuration tools, and class skills between MCP and the built-in assistant. Hosts can compare publication manifests and trace scoped invocations.
 
 - [`dotnet new monica-orders`](src/Tooling/Monica.Templates) creates a three-project HTTP example with generated routes, input validation and an in-memory order store.
@@ -18,6 +19,11 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Breaking Changes
 
+- Link to `/files/policy` for the FileOps editor and use `view` for [configuration history](skills/monica-infra-configuration/references/configuration-workbench.md). Remove `policy=edit` and `tab` from old links. A snapshot link with an unavailable ID now reports the problem.
+- Read `DomainNames` on discovery registrations and services. Upgrade publishers together so standalone domains remain visible. Use `ServiceDiscoveryFacade.CaptureServicesAsync`, `CaptureDomainsAsync` and `CaptureCurrentInstanceAsync` for merged services, domains and the local host. Disappearance history belongs to the UI circuit. Copy individual registrations with `ServiceDiscoverySnapshot.Copy`.
+- Acquire a [standalone EventBus listener lease](skills/monica-infra-messaging/references/event-bus-diagnostics.md) with `EventBusTestService.AcquireStandaloneListenerLeaseAsync`. Subscribe and unsubscribe through that lease. Read the active topic from `lease.Snapshot` and replace `PublishTestMessageAsync` with `PublishStandaloneMessageAsync` to retain the message ID. Replaced workbench components and their unused parameters have been removed.
+- Supply the collector's `InstrumentId` for every `InstrumentSnapshot`. The diagnostic Prometheus export no longer emits `instrument_id_source`. For remote exception details, send [scoped exception IDs and a structured catalog](skills/monica-infra-execution/references/exception-diagnostics.md). Inline exception fields and formatted stack strings no longer populate diagnostics.
+- Discovery reads now require `HealthCheck.View` for role health and readiness. `ReadinessProbeSnapshot` and `ReadinessProbeEntry` moved to `Monica.Core.ApplicationRoles`. Snapshots include the HTTP status code recorded by the endpoint writer.
 - MCP hosting moves out of `Monica.AI` into the optional `Monica.AI.Mcp` package. Its namespace remains `Monica.AI.Mcp`. Shared capability types move from `Monica.AI.AgentCapabilities` to `Monica.AI.Skills.AgentCapabilities`. `AddMcp()` no longer registers AI. Class skills no longer declare `McpServerDefinition` or create one server per skill.
 
 - `Monica.Authority` now supplies optional JWT authentication. Applications own password storage, organization codes, service accounts and permission encoding. The [named grant example](skills/monica-infra-web/references/application-authorization.md) and [indexed permission template](skills/monica-infra-web/references/permission-bit-authorization.md) use the existing authorization kernel.
@@ -53,7 +59,7 @@ This project follows semantic versioning for public NuGet packages. Release cand
 - Product and Console have separate documents and circuits. Keep each page assembly on one surface and protect unsaved drafts before leaving. A workbench can change focus mode in place. Replace MudBlazor controls, parameter types and theme variables in custom pages. Rebuild all consumers and publish the executable with its static assets. See [UI composition](PACKAGE_README.md#choose-a-ui-surface) and [host registration](skills/monica-infra-ui/references/application-hosting.md).
 - Configure redirects with `AddUIHost().AddRouteRedirect(...)`. Move host imports to `Monica.UI.Hosting`, `Monica.UI.Routing` and `Monica.UI.Authorization`. Inject `IPageAccess` for admission checks. `Monica.UI.Shell` belongs to Console.
 - Set `RequiresAspNetWebAssets` to `true` in Web executables that host UI from referenced libraries. Restore again before publishing. Custom documents need `<ImportMap />` after the base URL and before module scripts, and `Assets[...]` for module URLs. A mixed host must [assign its isolated entry styles](skills/monica-infra-ui/references/application-hosting.md) to one document. Set `EntryStyleSheetSurface` when ownership cannot be inferred.
-- For [embedded comparisons](skills/monica-ui-components/references/diff.md), register Console and use `Monica.UI.Diff.IDiffHighlight` in place of `AddDiffHighlight()`, `ModuleDiffHighlight` and `DiffHighlightFacade`. Handle `DiffResult.TooLarge` separately from equal text. The caller authorizes both inputs. Only the standalone `AddDiffHighlightUI()` page in `Monica.Utilities.UI` requires `DiffHighlight.View`.
+- For [embedded comparisons](skills/monica-ui-components/references/diff.md), register Console and use `Monica.UI.Diff.IDiffHighlight` in place of `AddDiffHighlight()`, `ModuleDiffHighlight` and `DiffHighlightFacade`. Handle `DiffResult.TooLarge` separately from equal text. The caller authorizes both inputs. Remove the standalone `AddDiffHighlightUI()` page and the `Monica.Utilities.UI` reference.
 - Replace `MoDotDistribution`, `MoRankedLedger`, `MoSpine`, table persistence helpers and the former stack, grid and text utility classes with [supported Console markup](skills/monica-ui-components/references/visual-components.md#native-workbench-markup) or feature-owned markup and state. Built-in themes, stored theme IDs and fonts are unchanged.
 - Inline Markdown links now default to `MoMarkdownUnderline.Always`. Applications that provide their own visible link treatment can select `Hover` or `None` through `MoMarkdownStyling.Link.Underline`.
 - Removed `Monica.Tool` and its extension methods. Remove the package reference and imports. Use .NET APIs such as `string.Join`, `string.IsNullOrWhiteSpace`, ranges, LINQ and `System.Text.Json` directly. Pass `values ?? []` where a missing sequence represents an empty one.
@@ -70,6 +76,7 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Migration
 
+- Grant `HealthCheck.View` to authorized health readers. Read local role evidence through `ServiceDiscoveryFacade.CaptureTopologyAsync()`. Update imports for the probe records and supply the recorded `StatusCode` when constructing snapshots.
 - Reference `Monica.AI.Mcp` for MCP hosts. Replace skill-server overrides and exposure switches with `AddMcp().Publish("project", tools => tools.IncludeSkills())` and configure `Mcp.Invoke`. Register `AddAISkillSystem()` separately for chat. Use `McpCapabilityEntry.HostExposureActive` for exposure and `SetEntryEnabledAsync` for runtime narrowing.
 
 - Replace `StaticAfterStartup` with `ConfigurationReloadBehavior.RequiresRestart`. Read `node.ReloadBehavior` for the effective declaration and `definition.ResolveImpact(path)` for a write. Replace Managed restart flags with `RestartRequired`, `NeedsReview` or `OnlineReloadable` and handle an absent impact when no write committed. Keep checking post-commit warnings. Declare settings through `[Configuration]` instead of calling `IConfigurationDefinitionRegistry.Register`. In BuildingBlocks use `Kind` and `DeclaredReloadBehavior` on configuration details, and `Options`, `Snapshot` or `Monitor` on each usage.
@@ -85,7 +92,7 @@ Packages that no longer exist, and where their contents went:
 | `Monica.Framework.UI` | Dependency injection, ObservableInstance, and ExecutionPipeline workbenches in `Monica.Core.UI`, seeding in `Monica.JobScheduler.UI`, and the other workbenches in `Monica.EventBus.UI`, `Monica.Logging.UI`, `Monica.BuildingBlocks.UI`, and `Monica.WebApi.UI` |
 | `Monica.Framework.Generators`, `Monica.Generators.AutoController` | `Monica.Generators` (`src/Tooling/Monica.Generators/build/Monica.ApplicationCatalog.targets` replaces the old targets file) |
 | `Monica.Invocation` | `Monica.Application` (`Monica.Application.Invocation.*`) |
-| `Monica.ModelQuery` | Runtime in `Monica.WebApi` (`Monica.WebApi.ModelQuery.*`), contracts in `Monica.ApplicationModel` (`Monica.ApplicationModel.ModelQuery.*`) |
+| `Monica.ModelQuery` | Reference `Monica.ModelQuery` for the runtime and `Monica.ApplicationModel` for the `Monica.ApplicationModel.ModelQuery.*` contracts |
 | `Monica.DependencyInjection` | `Monica.Core` (`Monica.Core.DependencyInjection.*`) |
 | `Monica.Kafka.Management` | `Monica.EventBus.Kafka` |
 | `Monica.Kafka.Management.EfCore` | `Monica.Kafka.EfCore` |
@@ -97,7 +104,7 @@ Namespaces follow the owning package and folder. A type's namespace is its packa
 - `Monica.Framework.Seeder.*` became `Monica.JobScheduler.Seeder.*`; `Monica.Framework.ChainTracing.*` became `Monica.ChainTracing.*` (EF interceptor: `Monica.Repository.ChainTracing.*`); `Monica.Framework.ChangeTracking.*` became `Monica.ApplicationModel.ChangeTracking.*`.
 - [Single-workbench packages](skills/monica-architecture/references/ui-layout.md) drop the redundant `UI*` folder. For example, use `Monica.EventBus.UI.Components`, `Monica.DataChannel.UI.Abstractions` and `Monica.Kafka.UI.State`. Multi-workbench packages keep feature names such as `Monica.Core.UI.ExecutionPipeline` and `Monica.Profiling.UI.MemoryDiagnostics`. Page types now use names such as `SystemInfoPage`. Routes, permissions, navigation IDs, localization keys and the EventBus test topic keep their existing values.
 - Replace `AddEventBusKafkaUI()` and `AddMemoryAnalysisUI()` with `AddKafkaUI()` and `AddMemoryDiagnosticsUI()`. Their modules are `ModuleKafkaUI` and `ModuleMemoryDiagnosticsUI`.
-- Update source references to `src/DevOps/Monica.Utilities.UI`. The package remains independent of `Monica.DevOps`. Keep `Monica.JobScheduler.ServiceDiscovery.UI` as an optional adapter for scheduler discovery.
+- Keep `Monica.JobScheduler.ServiceDiscovery.UI` as an optional adapter for scheduler discovery.
 
 Other breaking changes since rc.15 are listed by commit in the generated release notes.
 

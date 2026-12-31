@@ -11,7 +11,8 @@ internal sealed class AgentCapabilityService(
     IAgentCapabilityStateSource stateStore,
     IEnumerable<IAgentCapabilitySource> sources,
     IOptionsEditor<AgentCapabilityState>? editor = null,
-    ReadProfileRevision? readProfileRevision = null) : IAgentCapabilityService
+    ReadProfileRevision? readProfileRevision = null,
+    Publication? assistant = null) : IAgentCapabilityService
 {
     private readonly IReadOnlyList<IAgentCapabilitySource> _sources = sources.ToList();
 
@@ -20,22 +21,8 @@ internal sealed class AgentCapabilityService(
         var draft = await editor.ReadForEditingAsync(ct);
         var revision = readProfileRevision is null ? null : await readProfileRevision(ct);
         var current = await stateStore.LoadAsync(ct);
-        return await DescribeAsync(draft?.Value ?? current, current.Revision, ct) with
-        {
-            CapabilityRevision = draft?.Revision,
-            ProfileRevision = revision
-        };
-    }
-
-    private async Task<AgentCapabilityManagementInfo> DescribeAsync(AgentCapabilityState state, long generation, CancellationToken ct)
-    {
-        var snapshots = new List<(AgentCapabilityKind Kind, AgentCapabilitySourceSnapshot Snapshot)>();
-        foreach (var source in _sources)
-        {
-            snapshots.Add((source.Kind, await source.GetSnapshotAsync(state, ct)));
-        }
-
-        ValidateUniqueEntries(snapshots);
+        var state = draft?.Value ?? current;
+        var snapshots = await ReadSourcesAsync(state, ct);
         var skills = SelectEntries(snapshots, AgentCapabilityKind.Skill);
         var mcpEntries = SelectEntries(snapshots, AgentCapabilityKind.Mcp);
         var fileSkillSources = snapshots
@@ -45,25 +32,46 @@ internal sealed class AgentCapabilityService(
         return new AgentCapabilityManagementInfo(
             state.SkillsEnabled,
             state.McpEnabled,
-            generation,
+            current.Revision,
             skills,
             mcpEntries,
-            fileSkillSources);
+            fileSkillSources)
+        {
+            CapabilityRevision = draft?.Revision,
+            ProfileRevision = revision,
+            NativeTools = assistant?.Tools.Select(tool => new AssistantToolInfo(
+                tool.Entry.Id, tool.Entry.Name, tool.SkillName, tool.Entry.Description,
+                ScopedTool.Enabled(state, null, tool.SkillName),
+                tool.Entry.InputSchema, tool.Entry.OutputSchema)).ToArray() ?? []
+        };
+    }
+
+    private async Task<IReadOnlyList<(AgentCapabilityKind Kind, AgentCapabilitySourceSnapshot Snapshot)>> ReadSourcesAsync(
+        AgentCapabilityState state, CancellationToken ct, AgentCapabilityKind? kind = null)
+    {
+        var snapshots = new List<(AgentCapabilityKind Kind, AgentCapabilitySourceSnapshot Snapshot)>();
+        foreach (var source in _sources)
+        {
+            if (kind is not null && source.Kind != kind) continue;
+            snapshots.Add((source.Kind, await source.GetSnapshotAsync(state, ct)));
+        }
+
+        ValidateUniqueEntries(snapshots);
+        return snapshots;
     }
 
     public async Task<IReadOnlyList<AgentCapabilityReferenceCandidate>> GetReferenceCandidatesAsync(
-        string? query = null,
-        CancellationToken ct = default)
+        AgentCapabilityKind? kind, CancellationToken ct = default)
     {
         var state = await stateStore.LoadAsync(ct);
-        var management = await DescribeAsync(state, state.Revision, ct);
-        return management.Entries
-            .Select(static entry => entry.ToReferenceCandidate())
-            .Where(candidate => Matches(candidate, query))
-            .OrderByDescending(static candidate => candidate.IsEnabled)
-            .ThenBy(static candidate => candidate.Kind)
-            .ThenBy(static candidate => candidate.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var snapshots = await ReadSourcesAsync(state, ct, kind);
+        return snapshots.SelectMany(static item => item.Snapshot.Entries)
+            .Where(static entry => entry.IsEnabled)
+            .OrderBy(static entry => entry.Kind)
+            .ThenBy(static entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(static entry => new AgentCapabilityReferenceCandidate(
+                entry.Kind, entry.Name, entry.Description, entry.Tools.Select(static tool => tool.Name).ToArray()))
+            .ToArray();
     }
 
     public Task<OptionsWriteResult> SetCatalogEnabledAsync(
@@ -156,24 +164,5 @@ internal sealed class AgentCapabilityService(
             throw new InvalidOperationException(
                 "Agent capability entry keys must be unique: " + string.Join(", ", duplicateKeys) + ".");
         }
-    }
-
-    private static bool Matches(AgentCapabilityReferenceCandidate candidate, string? query)
-    {
-        if (string.IsNullOrWhiteSpace(query))
-        {
-            return true;
-        }
-
-        var normalized = query.Trim();
-        return Contains(candidate.Name, normalized)
-               || Contains(candidate.Description, normalized)
-               || candidate.ToolNames.Any(tool => Contains(tool, normalized))
-               || Contains(candidate.Kind.ToString(), normalized);
-    }
-
-    private static bool Contains(string? text, string query)
-    {
-        return text?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
     }
 }

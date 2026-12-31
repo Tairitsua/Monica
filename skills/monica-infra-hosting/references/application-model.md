@@ -82,7 +82,7 @@ Placement freezes before startup configuration is validated. Use `RequiredByRole
 - `IRolePlacement.GetRoleId(implementationType, registrationOwner)` resolves static ownership, including a domain's `BackgroundRole`. `IsRoleActive(roleId)` checks the frozen placement.
 - `IRoleHealthStateProvider.GetSnapshot()` summarizes current module resources with explicit local ownership. Check `ObservedCount` against `ResourceCount` to see coverage. A role with no known resource health is `Unobserved`. Roles assigned elsewhere are `Inactive` here.
 - Resource failures leave placement intact. Check real prerequisites before claiming work or making a change. Handle recovery at the affected resource. Deploy roles separately when they need independent process lifetimes.
-- Register an explicit [readiness check](../../monica-infra-observability/references/health-checks.md) for a dependency that must be available to receive traffic. Readiness does not suspend background work.
+- Register an explicit [readiness check](../../monica-infra-observability/references/health-checks.md) for a dependency that must be available to receive traffic. Readiness does not suspend background work. When comparing a role with the latest response, use only `ReadinessProbeEntry` items whose `RoleId` matches. An unassigned check cannot identify a failing role. Never derive a response code from the role aggregate.
 
 ## Activation boundaries
 

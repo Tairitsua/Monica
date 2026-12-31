@@ -1,9 +1,13 @@
 using Microsoft.Extensions.Localization;
+using Monica.Core.ApplicationRoles;
 
 namespace Monica.BuildingBlocks.UI.Localization;
 
 internal static class BuildingBlocksWorkbenchText
 {
+    internal static string RoleReport(this IStringLocalizer<BuildingBlocksResource> localizer, RoleHealthEntrySnapshot role)
+        => localizer["Workbench:structure:roleReport", role.RoleId, localizer[$"Workbench:structure:runtimeLabels:{role.Status}"].Value];
+
     internal static string Workbench(this IStringLocalizer<BuildingBlocksResource> localizer, string key, params object[] values)
     {
         var path = key.Split(':');

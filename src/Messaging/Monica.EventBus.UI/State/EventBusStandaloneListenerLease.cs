@@ -27,8 +27,12 @@ public sealed class EventBusStandaloneListenerLease : IAsyncDisposable
     public EventBusStandaloneListenerSnapshot? Snapshot => _service.GetStandaloneListenerSnapshot(this);
 
     /// <summary>Starts a standalone listener without replacing an existing handle recovered by this lease.</summary>
-    /// <param name="topicName">The exact topic on the default distributed bus.</param>
-    /// <returns>The owned handle or a failure; this operation has no cancellation argument and must be drained.</returns>
+    /// <param name="topicName">The exact nonblank topic on the default event bus.</param>
+    /// <returns>The scope-owned handle or a failure, including when another listener is still registered.</returns>
+    /// <remarks>
+    /// Starts and stops serialize and cannot be cancelled. Await each admitted operation before releasing the lease.
+    /// Use <see cref="UnsubscribeAsync"/> to stop the listener. Never dispose the returned subscription directly.
+    /// </remarks>
     public Task<Result<IEventSubscription>> SubscribeAsync(string topicName) => _service.SubscribeForLeaseAsync(this, topicName);
 
     /// <summary>Attempts removal of this lease's exact listener, retaining it on failure for a retry or later recovery.</summary>

@@ -1,9 +1,9 @@
 @attribute [Route(WorkbenchRoutes.AIModels)]
 @rendermode InteractiveServer
 @using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Chat.Support
 @using Monica.AI.Configuration.Facades
 @using Monica.AI.Configuration.Models
-@using Monica.AI.Facades
 @using Monica.AI.Providers
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Shared.Components
@@ -11,7 +11,6 @@
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
 @inject AIConfigurationFacade Configuration
-@inject ProviderFacade ProviderCatalog
 @inject MoDialogs Dialogs
 @inject IStringLocalizer<AIResource> L
 @inject NavigationManager Navigation
@@ -63,131 +62,164 @@
     }
     else
     {
-        var ready = Providers.Count(IsReady);
-        var invalid = Providers.Where(provider => provider.ValidationErrors.Count > 0).ToArray();
-        var readyChat = ModelRows.Count(row => row.Model.Kind == AIModelKind.Chat && IsReady(row.Provider));
-        var embeddings = ModelRows.Where(row => row.Model.Kind == AIModelKind.Embedding).ToArray();
-        var fallback = ModelRows.Where(row => UsesFallback(row.Model)).ToArray();
-        <section class="aiw-sig" aria-label="@L["Workspace:ReadyProviderLabel"]">
-            <AIWorkspaceDecision Count="@ready" Label="@L["Workspace:ReadyProviderLabel"]" Population="@L["Workspace:ProviderPopulation", Providers.Count]">
-                <Reasons>
-                    @Reason(MoVisualRole.Success, L["Workspace:Ready"], ready)
-                    @Reason(MoVisualRole.Error, L["Workspace:InvalidConfig"], invalid.Length)
-                    @Reason(MoVisualRole.Neutral, L["Capabilities:Status:Disabled"], Providers.Count - ready - invalid.Length)
-                    @Reason(MoVisualRole.Warning, L["Workspace:UnverifiedLimits"], ModelRows.Count(row => row.Model.Kind == AIModelKind.Chat && (row.Model.ContextWindow is null || row.Model.MaxOutputTokens is null)))
-                </Reasons>
-                <Finding>
-                    <MoValueMark Role="@(ready == 0 ? MoVisualRole.Error : MoVisualRole.Success)">@ready / @Providers.Count</MoValueMark>
-                    @L["Workspace:ProviderFinding"]
-                    @if (DefaultProvider?.DefaultModel is { } defaultModel)
-                    {
-                        @(" ")<span>@L["Workspace:DefaultChatOn"] <MoValueMark>@defaultModel</MoValueMark>.</span>
-                    }
-                    @if (invalid.FirstOrDefault() is { } firstInvalid)
-                    {
-                        @(" ")<span><MoValueMark Role="MoVisualRole.Error" Href="@FocusHref(firstInvalid)">@DisplayName(firstInvalid.Configuration)</MoValueMark>
-                            @L["Workspace:ProviderValidationFinding", firstInvalid.ValidationErrors[0]]</span>
-                    }
-                    @if (fallback.FirstOrDefault() is { } firstFallback)
-                    {
-                        @(" ")<span><MoValueMark Role="MoVisualRole.Warning" Href="@InspectHref(firstFallback.Provider, firstFallback.Model)">@firstFallback.Model.ModelName</MoValueMark>
-                            @L["Workspace:ProviderFallbackFinding", fallback.Length]</span>
-                    }
-                </Finding>
-            </AIWorkspaceDecision>
-            <div class="aiw-scope-strip"><span class="aiw-scope-note"><MoIcon Icon="@MoIcons.Info" Size="14px" />@L["Workspace:ProviderRevisionNote", State.Snapshot.Revision]</span></div>
-            <div class="aiw-metrics">
-                <AIWorkspaceMetric Role="MoVisualRole.Info" Label="@L["Workspace:ReadyChatModels"]" Value="@readyChat.ToString()" Note="@L["Workspace:ChatModelScope", readyChat, ModelRows.Count(row => row.Model.Kind == AIModelKind.Chat)]" />
-                <AIWorkspaceMetric Role="MoVisualRole.Third" Label="@L["Workspace:EmbeddingModels"]" Value="@embeddings.Length.ToString()" Note="@L["Workspace:EmbeddingDimensions", string.Join(" / ", embeddings.Select(row => row.Model.EmbeddingDimensions).OfType<int>().Distinct().Order())]" />
-                <AIWorkspaceMetric Role="MoVisualRole.Primary" Label="@L["Workspace:DefaultChatRoute"]" Value="@(DefaultProvider?.DefaultModel ?? "—")" Note="@L["Workspace:Revision", State.Snapshot.Revision]" />
-                <AIWorkspaceMetric Role="MoVisualRole.Warning" Label="@L["Workspace:Fallback256"]" Value="@fallback.Length.ToString()" Note="@L["Workspace:FallbackScope"]" />
-            </div>
-            @CapacityMatrix()
-        </section>
-
-        <section class="aiw-sig aiw-inv" aria-labelledby="aiw-model-inventory">
+        var catalog = Providers;
+        var ready = catalog.Count(IsReady);
+        var invalid = catalog.Where(provider => provider.ValidationErrors.Count > 0).ToArray();
+        var rows = ModelRows;
+        var defaultModel = ChatProviderResolver.GetPreferredChatModel(_preferred, _preferred?.DefaultModel);
+        var scale = Math.Max(ChatContextCapacity.DefaultTokens, rows.Max(row => row.Model.ContextWindow) ?? 0);
+        var focused = Focused;
+        var visible = FilterModels(rows, focused);
+        var grouped = visible.ToLookup(r => r.Provider, r => r.Model);
+        var providers = catalog.Where(provider => grouped.Contains(provider) || ShowProvider(provider, focused)).ToArray();
+        <section class="aiw-sig aiw-inv routing" aria-labelledby="aiw-model-inventory">
             <div class="aiw-inv-head">
-                <div class="aiw-inv-title"><MoIcon Icon="@MoIcons.Layers" Size="18px" /><h2 id="aiw-model-inventory" class="aiw-section-title">@L["Workspace:ModelInventory"]</h2>
-                    <span class="mo-vl-capsule mo-vl-role--neutral">@VisibleModels.Count / @ModelRows.Count</span>
+                <div class="aiw-inv-title">
+                    <h2 id="aiw-model-inventory" class="aiw-section-title">@L["Router:Title"]</h2>
+                    <AIHelp Label="@L["Router:Title"]" Help="@L["Router:Help"]" />
+                    <span class="mo-vl-capsule mo-vl-role--neutral">@visible.Count / @rows.Count</span>
                 </div>
                 <div class="aiw-inv-controls">
                     <label class="aiw-search"><MoIcon Icon="@MoIcons.Search" Size="15px" /><input type="search"
                             value="@Query" @oninput="OnSearch" placeholder="@L["Workspace:SearchInventory"]"
                             aria-label="@L["Workspace:SearchInventory"]" /></label>
-                    <div class="model-kind-filter" role="group" aria-label="@L["Workspace:ModelKind"]">
-                        @ModelKindLink(null, "Workspace:AllModels")
-                        @ModelKindLink("Chat", "Workspace:ChatModels")
-                        @ModelKindLink("Embedding", "Workspace:EmbeddingModels")
-                    </div>
-                </div>
-            </div>
-            <div class="aiw-filter-bar">
-                <div class="provider-filter-group" role="group" aria-label="@L["Settings:Provider"]">
-                    <MoFilterChip Label="@L["Workspace:AllProviders"]" Count="@ModelRows.Count" Selected="@(Focused is null)"
-                                  Role="MoVisualRole.Primary" ShowDot="false" Pill="true" Class="mo-vl-chip--instrument"
-                                  SelectedChanged="@(() => SetProviderFilter(null))" />
-                    @foreach (var provider in Providers)
+                    @if (!_matching)
                     {
-                        <MoFilterChip @key="provider.Configuration.ProviderId" Label="@DisplayName(provider.Configuration)"
-                                      Count="@provider.Configuration.Models.Count" Role="@Role(provider)" Selected="@(provider == Focused)"
-                                      Pill="true" ShowDot="true" Class="mo-vl-chip--instrument"
-                                      SelectedChanged="@(selected => SetProviderFilter(selected ? provider.Configuration.ProviderId : null))" />
+                        <div class="model-kind-filter" role="group" aria-label="@L["Workspace:ModelKind"]">
+                            @ModelKindLink(null, "Workspace:AllModels")
+                            @ModelKindLink("Chat", "Workspace:ChatModels")
+                            @ModelKindLink("Embedding", "Workspace:EmbeddingModels")
+                        </div>
+                    }
+                    @if (_chatAllowed)
+                    {
+                        <button type="button" class="mo-button" data-variant="outlined" aria-pressed="@(_matching ? "true" : "false")"
+                                disabled="@(_switching || State.IsBusy)" @onclick="ToggleMatchAsync">
+                            <MoIcon Icon="@MoIcons.Bot" Size="15px" />@L[_matching ? "Match:Exit" : "Match:Action"]
+                        </button>
                     }
                 </div>
-                @if (!string.IsNullOrWhiteSpace(Query) || Kind is not null || Focused is not null)
+            </div>
+            <div class="route-summary">
+                @if (_matching)
+                {
+                    @if (_conversation is not null)
+                    {
+                        <a href="@ChatHref">@_conversation.Title ↗</a>
+                        <span>@L["Match:Summary", _match.Input.ToString("N0"), _match.Output.ToString("N0")]</span>
+                        <AIHelp Label="@L["Match:Action"]" Help="@L["Match:Info"]" />
+                        @if (_match.Partial) { <span>@L["Match:Partial"]</span> }
+                        @if (_matchError is not null) { <span role="alert" class="problem">@_matchError</span> }
+                    }
+                    else { <a href="@ChatHref">@L["Match:Start"] ↗</a> }
+                }
+                else
+                {
+                    <span><MoIcon Icon="@MoIcons.Network" Size="15px" /> @L["Router:Available", ready, catalog.Count]</span>
+                    @if (_preferred is not null && defaultModel is not null && ReferenceEquals(State.Snapshot, _routedSnapshot))
+                    {
+                        <span>@L["Router:Default"] <strong>@_preferred.DisplayName</strong> → <code>@defaultModel</code></span>
+                    }
+                    @foreach (var item in invalid)
+                    {
+                        <a class="problem" href="@FocusHref(item)">@DisplayName(item.Configuration) · @ProviderStatus(item) →</a>
+                    }
+                }
+                @if (focused is not null || Kind is not null || !string.IsNullOrWhiteSpace(Query))
                 {
                     <a class="provider-clear-filters" href="@Route(("provider", null), ("kind", null), ("q", null))">
                         <MoIcon Icon="@MoIcons.FilterOff" Size="14px" />@L["Capabilities:Administration:ClearFilters"]
                     </a>
                 }
             </div>
-            @if (Focused is { } active) { @ProviderRibbon(active) }
-            @if (VisibleModels.Count == 0)
-            {
-                <MoContentState Compact="true">@L[ModelRows.Count == 0 ? "Workspace:NoModels" : "Capabilities:Administration:NoMatches"]</MoContentState>
-            }
+            @if (focused is { } active) { @ProviderRibbon(active) }
+            @if (providers.Length == 0) { <MoContentState Compact="true">@L["Router:Empty"]</MoContentState> }
             else
             {
-                <div class="provider-model-table">
-                    <table class="aiw-table aiw-model-inventory">
-                        <thead><tr>
-                            <th scope="col" class="model-name-column">@L["Model:Label"]</th>
-                            <th scope="col" class="model-provider-column">@L["Settings:Provider"]</th>
-                            <th scope="col" class="model-capacity-column is-num">@L["Workspace:CapacityColumn"]</th>
-                            <th scope="col">@L["Workspace:CapabilitiesColumn"]</th>
-                            <th scope="col" class="model-actions-column aiw-col-act">@L["Workspace:Actions"]</th>
-                        </tr></thead>
-                        <tbody>
-                            @foreach (var row in VisibleModels)
+                <div class="route-heading">
+                    <span>@L["Settings:Provider"]</span>
+                    <span>@L["Model:Label"]</span>
+                    <span class="ruler"><code>0</code><code>@CompactTokens(scale)</code>@L["Workspace:CapacityColumn"] <AIHelp Label="@L["Workspace:CapacityColumn"]" Help="@L["Router:Capacity"]" /></span>
+                    <span>@L["Workspace:CapabilitiesColumn"] <AIHelp Label="@L["Workspace:CapabilitiesColumn"]" Help="@L["Router:Capabilities"]" /></span>
+                    <span>@L["Workspace:Actions"]</span>
+                </div>
+                @foreach (var provider in providers)
+                {
+                    var config = provider.Configuration;
+                    <section class="provider-group @(!IsReady(provider) ? "muted" : null)" @key="config.ProviderId" aria-label="@DisplayName(config)">
+                        <div class="provider">
+                            <svg aria-hidden="true" width="44" height="44" viewBox="-24 -24 48 48" fill="none" stroke="currentColor" stroke-width="1.55">
+                                @for (var petal = 0; petal < 8; petal++)
+                                {
+                                    <g transform="rotate(@(petal * 45))">
+                                        @if (config.ProviderType == EAIProviderType.Anthropic)
+                                        {
+                                            <path d="M0 4C-21-6-8-21 0-21C6-21 10-13 7-8Z" />
+                                        }
+                                        else if (config.ProviderType == EAIProviderType.Fake)
+                                        {
+                                            <path d="M-6-10L0-21L6-10L0-4Z" />
+                                        }
+                                        else
+                                        {
+                                            <ellipse cy="-8" rx="5.5" ry="14" />
+                                        }
+                                    </g>
+                                }
+                            </svg>
+                            <div>
+                                <h3>@DisplayName(config)</h3>
+                                <span class="@Role(provider).ToCssClass()"><i class="mo-vl-swatch"></i> @ProviderStatus(provider) · @config.ProviderType</span>
+                                <div class="quick">
+                                    <a href="@(focused == provider ? Route(("provider",null)) : FocusHref(provider))">@L[focused == provider ? "Router:Clear" : "Router:Manage"] →</a>
+                                    <a href="@InspectHref(provider)">@L["Workspace:Inspect"]</a>
+                                    <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
+                                        <button type="button" disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => EditProviderAsync(provider))">@L["Common:Edit"]</button>
+                                    </MoAuthorize>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="models">
+                            @if (!grouped.Contains(provider))
                             {
-                                var model = row.Model;
-                                var provider = row.Provider;
-                                <tr @key="ModelKey(provider, model)" class="@(Same(Inspect, ModelKey(provider, model)) ? "is-selected" : null)">
-                                    <td data-label="@L["Model:Label"]">
-                                        <div class="model-cell-head">
-                                            <a class="aiw-row-link" href="@InspectHref(provider, model)">
-                                                <MoIcon Icon="@(model.Kind == AIModelKind.Chat ? MoIcons.Bot : MoIcons.Brackets)"
-                                                        Size="15px" />
-                                                <strong>@(model.DisplayName ?? model.ModelName)</strong>
-                                            </a>
-                                            @if (IsExplicitDefault(provider, model)) { <span class="mo-vl-badge mo-vl-role--primary">@L["Workspace:Default"]</span> }
-                                            @if (IsInvalid(model)) { <span class="mo-vl-badge mo-vl-role--error">@L["Administration:InvalidConfiguration"]</span> }
-                                        </div>
-                                        <code class="aiw-sub-code">@model.ModelName</code>
-                                    </td>
-                                    <td data-label="@L["Settings:Provider"]">
-                                        <div class="model-provider-cell">
-                                            <a class="aiw-status-text @Role(provider).ToCssClass()" href="@FocusHref(provider)"><i class="mo-vl-swatch"></i>@DisplayName(provider.Configuration)</a>
-                                            <code class="aiw-sub-code">@provider.Configuration.ProviderType · @ProviderStatus(provider)</code>
-                                        </div>
-                                    </td>
-                                    <td class="is-num" data-label="@L["Workspace:CapacityColumn"]">@CapacityCell(model)</td>
-                                    <td data-label="@L["Workspace:CapabilitiesColumn"]"><WorkspaceModelCapabilities Model="@model" Display="WorkspaceModelCapabilities.Presentation.Inventory" /></td>
-                                    <td class="aiw-col-act" data-label="@L["Workspace:Actions"]">@ModelActions(provider, model, false)</td>
-                                </tr>
+                                <div class="empty">@L["Workspace:NoModels"]
+                                    <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
+                                        <button type="button" class="mo-button" data-size="small" disabled="@(State.IsBusy || !State.CanEdit)"
+                                                @onclick="@(() => EditModelAsync(provider,null))">@L["Settings:AddModel"]</button>
+                                    </MoAuthorize>
+                                </div>
                             }
-                        </tbody>
-                    </table>
+                            @foreach (var model in grouped[provider])
+                            {
+                                <div @key="model.ModelName" class="model-line" data-selected="@(Same(Inspect, ModelKey(provider,model)) ? "true" : null)">
+                                    <a class="model-link" href="@InspectHref(provider,model)" title="@model.ModelName">
+                                        @(model.DisplayName ?? model.ModelName)
+                                        @if (IsExplicitDefault(provider, model)) { <span title="@L["Workspace:Default"]" aria-label="@L["Workspace:Default"]">★</span> }
+                                        @if (IsInvalid(model)) { <small class="problem">@L["Administration:InvalidConfiguration"]</small> }
+                                    </a>
+                                    <div class="capacity" title="@CapacityLabel(model)">
+                                        <div aria-hidden="true" class="track">
+                                            <i class="@(UsesFallback(model) ? "unknown" : null)" style="width:@Percent(model.ContextWindow ?? (UsesFallback(model) ? ChatContextCapacity.DefaultTokens : 0), scale)"></i>
+                                            @if (model.MaxOutputTokens is { } output) { <b style="width:@Percent(output, scale)"></b> }
+                                        </div>
+                                        <code>@CapacityLabel(model)</code>
+                                    </div>
+                                    <WorkspaceModelCapabilities Model="@model" Display="WorkspaceModelCapabilities.Presentation.Inventory" />
+                                    @if (_matching && _conversation is not null) { @MatchAction(provider,model) }
+                                    else { @ModelActions(provider,model,false) }
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
+                <div class="capacity-key">
+                    <span><b aria-hidden="true">★</b>@L["Workspace:Default"]</span>
+                    <span><i></i>@L["Router:ContextLegend"]</span>
+                    <span><i class="output"></i>@L["Router:OutputLegend"]</span>
+                    @if (visible.Any(row => UsesFallback(row.Model)))
+                    {
+                        <span><i class="unknown"></i>@L["Router:EstimatedLegend"]</span>
+                    }
                 </div>
             }
         </section>
@@ -233,94 +265,18 @@
     private RenderFragment ModelKindLink(string? kind, string label) => @<a href="@Route(("kind", kind))"
         aria-current="@(Same(Kind, kind) ? "true" : null)">@L[label]</a>;
 
-    private RenderFragment CapacityCell(AIModelConfiguration model) => @<div class="aiw-cap-cell-stack">
-        @if (IsInvalid(model))
+    private RenderFragment MatchAction(AIProviderSettings provider, AIModelConfiguration model) => @<div class="match-action">
+        @if (!IsReady(provider) || IsInvalid(model)) { <span>@ProviderStatus(provider)</span> }
+        else if (_match.Issue(model) is { } reason) { <span>@L[reason]</span> }
+        else if (Same(_conversation?.ProviderId,provider.Configuration.ProviderId) && Same(_conversation?.ModelName,model.ModelName))
         {
-            <span class="mo-vl-badge mo-vl-role--error">0 / 0</span>
-        }
-        else if (model.Kind == AIModelKind.Embedding)
-        {
-            <strong>@(model.EmbeddingDimensions is { } dimensions ? L["Workspace:EmbeddingDimensions", dimensions].Value : "—")</strong>
-            <small>@L["Workspace:MaximumInput", CompactTokens(model.ContextWindow)]</small>
+            <a href="@ChatHref">@L["Match:Current"] ↗</a>
         }
         else
         {
-            <strong>@(UsesFallback(model) ? "~256K" : CompactTokens(model.ContextWindow))</strong>
-            <small>@(UsesFallback(model) ? L["Workspace:Fallback256"].Value : L["Workspace:MaximumOutput", CompactTokens(model.MaxOutputTokens)].Value)</small>
+            <button type="button" class="mo-button" data-tone="primary" data-size="small" disabled="@(_switching || State.IsBusy)"
+                    @onclick="@(() => ApplyModelAsync(provider,model))">@L["Match:Choose"]</button>
         }
-    </div>;
-
-    private RenderFragment Reason(MoVisualRole role, string label, int count) =>
-        @<span class="@role.ToCssClass()"><i class="mo-vl-swatch @(count == 0 ? "mo-vl-swatch--empty" : null)"></i>@label <b>@count</b></span>;
-
-    private RenderFragment CapacityMatrix() => @<div class="aiw-matrix">
-        <div class="aiw-matrix-head">
-            <div><h2 class="aiw-section-title">@L["Workspace:CapacityScale"]</h2><p>@L["Workspace:CapacityScaleScope"]</p></div>
-            <div class="aiw-legend">
-                <span class="mo-vl-role--info"><i class="mo-vl-swatch"></i>@L["Workspace:ChatKind"]</span>
-                <span class="mo-vl-role--third"><i class="mo-vl-swatch"></i>@L["Settings:Embedding"]</span>
-                <span class="mo-vl-role--warning"><i class="mo-vl-swatch mo-vl-swatch--hatch"></i>@L["Workspace:Fallback256"]</span>
-                <span class="mo-vl-role--error"><i class="mo-vl-swatch"></i>@L["Administration:InvalidConfiguration"]</span>
-            </div>
-        </div>
-        <div class="aiw-cap-axis" aria-hidden="true">
-            <span>@L["Settings:Provider"]</span>
-            <div class="aiw-cap-track-grid">
-                <span>@L["Model:Label"]</span>
-                <div class="aiw-cap-bar-wrap">
-                    <div class="aiw-cap-axis-ticks">
-                        @foreach (var tokens in CapacityTicks)
-                        {
-                            <span style="left: @CapacityPosition(tokens)">@CompactTokens(tokens)</span>
-                        }
-                    </div>
-                    <span class="aiw-cap-axis-lim">@L["Workspace:CapacityColumn"]</span>
-                </div>
-                <span class="aiw-cap-axis-cap">@L["Workspace:CapabilitiesColumn"]</span>
-            </div>
-        </div>
-        <div class="aiw-cap-lanes">
-            @foreach (var provider in Providers)
-            {
-                var selected = Same(ProviderId, provider.Configuration.ProviderId);
-                <article class="aiw-cap-lane @Role(provider).ToCssClass() @(selected ? "is-selected" : null)" @key="provider.Configuration.ProviderId">
-                    <button type="button" class="aiw-cap-lane-head" aria-pressed="@(selected ? "true" : "false")"
-                            @onclick="() => SetProviderFilter(selected ? null : provider.Configuration.ProviderId)">
-                        <span class="aiw-lane-title"><i class="mo-vl-swatch"></i><strong>@DisplayName(provider.Configuration)</strong>
-                            @if (DefaultProvider?.ProviderId == provider.Configuration.ProviderId) { <span class="mo-vl-badge mo-vl-role--primary">@L["Workspace:Default"]</span> }
-                        </span>
-                        <span class="aiw-lane-meta"><code>@provider.Configuration.ProviderType · @L[provider.HasApiKey ? "Workspace:KeySet" : "Workspace:NoKey"] · @ProviderStatus(provider)</code></span>
-                    </button>
-                    <div class="aiw-cap-tracks">
-                        @foreach (var model in provider.Configuration.Models)
-                        {
-                            var role = model.Kind == AIModelKind.Embedding ? "mo-vl-role--third" : "mo-vl-role--info";
-                            <a class="aiw-cap-model-row aiw-cap-track-grid @role" href="@InspectHref(provider, model)" @key="model.ModelName"
-                               @onmouseenter="@(() => ShowCapacity(provider, model))" @onmouseleave="ClearCapacity"
-                               @onfocus="@(() => ShowCapacity(provider, model))" @onblur="ClearCapacity">
-                                <span class="aiw-cap-mname"><code>@model.ModelName</code>@if (IsExplicitDefault(provider, model)) { <span class="aiw-star-dot" title="@L["Workspace:Default"]">★</span> }</span>
-                                <span class="aiw-cap-bar-wrap">
-                                    <span class="aiw-cap-bar @(UsesFallback(model) ? "is-hatch" : null) @(IsInvalid(model) ? "is-invalid" : null)"
-                                          style="width: @CapacityPosition(model.ContextWindow ?? (UsesFallback(model) ? ChatContextCapacity.DefaultTokens : 0))"></span>
-                                    @if (model.Kind == AIModelKind.Chat && !IsInvalid(model) && model.MaxOutputTokens is { } output)
-                                    {
-                                        <i class="aiw-cap-out" style="width: @CapacityPosition(output)"></i>
-                                    }
-                                    <span class="aiw-cap-val"><code>@CapacityLabel(model)</code></span>
-                                </span>
-                                <WorkspaceModelCapabilities Model="@model" />
-                            </a>
-                        }
-                        @if (provider.Configuration.Models.Count == 0) { <small class="aiw-sub-meta">@L["Workspace:NoModels"]</small> }
-                    </div>
-                    <span class="aiw-lane-inspect"><a class="lane-detail-link" href="@InspectHref(provider)">@L["Workspace:InspectCapacityProvider"] <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a></span>
-                </article>
-            }
-        </div>
-        <p class="aiw-caption @(_capacityReadout is null ? null : "is-active")" aria-live="polite">
-            <span class="aiw-caption-dot" aria-hidden="true"></span>
-            <span>@(_capacityReadout ?? L["Workspace:CapacityNotation"].Value)</span>
-        </p>
     </div>;
 
     private RenderFragment ProviderRibbon(AIProviderSettings provider) => @<div class="aiw-provider-ribbon">
@@ -421,31 +377,16 @@
         else
         {
             <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
-                        disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => EditModelAsync(provider, model))"><MoIcon Icon="@MoIcons.Edit" />@L["Common:Edit"]</button>
-            </MoAuthorize>
-            @if (model.Kind == AIModelKind.Chat)
-            {
-                <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                    <button type="button" class="mo-button" data-variant="text" data-size="small"
-                            disabled="@(State.IsBusy || !provider.Configuration.Enabled)"
-                            @onclick="@(() => TestAsync(provider, model))" aria-label="@L["Workspace:TestUsesTokens"]"
-                            title="@L["Workspace:TestUsesTokens"]"><MoIcon Icon="@MoIcons.Zap" />@L["Workspace:TestShort"]</button>
-                </MoAuthorize>
-                @if (!IsExplicitDefault(provider, model))
+                @if (model.Kind == AIModelKind.Chat)
                 {
-                    <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                        <button type="button" class="mo-icon-button" data-size="small"
-                                disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => SetDefaultAsync(provider, model))"
-                                aria-label="@L["Workspace:SetDefault"]" title="@L["Workspace:SetDefault"]"><MoIcon Icon="@MoIcons.Star" /></button>
-                    </MoAuthorize>
+                    <button type="button" class="mo-icon-button" data-size="small" title="@L["Workspace:TestUsesTokens"]"
+                            aria-label="@L["Workspace:TestUsesTokens"]" disabled="@(State.IsBusy || !IsReady(provider))"
+                            @onclick="@(() => TestAsync(provider, model))"><MoIcon Icon="@MoIcons.Zap" /></button>
                 }
-            }
-            <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                <button type="button" class="mo-icon-button" data-tone="error" data-size="small"
-                        disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => DeleteModelAsync(provider, model))"
-                        aria-label="@L["Common:Delete"]" title="@L["Common:Delete"]"><MoIcon Icon="@MoIcons.Delete" /></button>
+                <button type="button" class="mo-icon-button" data-size="small" title="@L["Common:Edit"]" aria-label="@L["Common:Edit"]"
+                        disabled="@(State.IsBusy || !State.CanEdit)" @onclick="@(() => EditModelAsync(provider, model))"><MoIcon Icon="@MoIcons.Edit" /></button>
             </MoAuthorize>
+            <a class="mo-icon-button" data-size="small" href="@InspectHref(provider,model)" aria-label="@($"{L["Workspace:Inspect"]} {model.ModelName}")"><MoIcon Icon="@MoIcons.ChevronRight" /></a>
         }
     </div>;
 

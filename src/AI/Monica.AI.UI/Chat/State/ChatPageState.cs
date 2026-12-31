@@ -37,7 +37,8 @@ public sealed partial class ChatPageState(
     private readonly CancellationTokenSource _lifetime = new();
     private readonly OperationLifetime _operations = new();
     private readonly ModuleAIUIOption _options = options.Value;
-    private readonly List<ChatAttachmentReference> _attachments = [];
+    internal ChatComposerDraft? Draft => workspace.Draft;
+    private List<ChatAttachmentReference> _attachments => Draft?.Attachments ?? [];
     private CancellationTokenSource? _requestCancellation;
     private ChatSession? _operationSession;
     private Task? _initialization;

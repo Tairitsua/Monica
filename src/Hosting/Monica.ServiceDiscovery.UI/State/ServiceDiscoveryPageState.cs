@@ -1,11 +1,12 @@
+using Microsoft.Extensions.Options;
 using Monica.Core.Results;
+using Monica.Modules;
 using Monica.ServiceDiscovery.Facades;
-using Monica.ServiceDiscovery.UI.Support;
 
 namespace Monica.ServiceDiscovery.UI.State;
 
 /// <summary>Retains the latest complete membership capture and polling preference for this circuit.</summary>
-public sealed class ServiceDiscoveryPageState(ServiceDiscoveryFacade facade, ServiceInstanceEvictionTracker evictionTracker)
+public sealed class ServiceDiscoveryPageState(ServiceDiscoveryFacade facade, IOptions<ModuleServiceDiscoveryUIOption> options)
 {
     private readonly SemaphoreSlim _captureGate = new(1, 1);
 
@@ -31,8 +32,8 @@ public sealed class ServiceDiscoveryPageState(ServiceDiscoveryFacade facade, Ser
             if (policy.IsFailure()) { Error = policy.Message; return; }
             token.ThrowIfCancellationRequested();
 
-            Evidence = new DiscoveryEvidence(DateTime.UtcNow, policy.Data!, evictionTracker.Apply(services.Data!),
-                domains.Data!, topology.Data!, host.Data!);
+            Evidence = new DiscoveryEvidence(DateTime.UtcNow, policy.Data!, services.Data!,
+                domains.Data!, topology.Data!, host.Data!, Evidence, options.Value.MaxEvictedServiceRetentionCount);
             Error = null;
         }
         finally { _captureGate.Release(); }

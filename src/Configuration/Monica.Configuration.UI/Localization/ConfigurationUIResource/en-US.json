@@ -284,10 +284,8 @@
       "Title": "Saved snapshots"
     },
     "Compare": {
-      "AgainstCurrent": "{0} → latest saved {1}",
-      "AgainstPrevious": "{0} -> {1}",
-      "CurrentOnly": "The comparison target is the latest saved snapshot, not the current target documents.",
-      "PreviousPair": "The origin is the preceding retained snapshot. Snapshot numbers can have gaps.",
+      "MissingVersion": "{0} (not loaded)",
+      "OutsideList": "A selected snapshot is missing from the newest 200 saved snapshots. Choose two available snapshots.",
       "NoSelection": "Choose an origin and target snapshot",
       "Unavailable": "Unable to load the selected saved-snapshot comparison."
     },
@@ -313,7 +311,6 @@
       }
     },
     "Diff": {
-      "Title": "{0} -> {1}",
       "ChangedDefinitions": "{0} changed definitions",
       "NoChanges": "No definition values changed between these snapshots.",
       "Kinds": {

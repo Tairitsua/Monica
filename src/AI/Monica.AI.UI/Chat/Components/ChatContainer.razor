@@ -70,7 +70,7 @@
         </ChatMessageList>
     }
     <div class="chat-composer-host" hidden="@ShowTrajectory">
-    <ChatInputArea @ref="_composer" CanSend="@ReadySelection" Disabled="@State.IsInputBlocked" IsSending="@State.IsSending" IsUploading="@State.IsUploading"
+    <ChatInputArea @ref="_composer" Draft="@State.Draft" ContextOverride="@State.CurrentSession?.Settings.ContextWindow" CanSend="@ReadySelection" Disabled="@State.IsInputBlocked" IsSending="@State.IsSending" IsUploading="@State.IsUploading"
                    ModelName="@State.CurrentModelName"
                    Providers="@State.Providers" ProviderId="@State.CurrentProviderId" ShowProviderInfo="@State.ShowProviderSelector"
                    CurrentModel="@State.CurrentModel" ReasoningLevel="@State.CurrentSession?.Settings.ReasoningLevel"
@@ -116,7 +116,7 @@
 
     private string CapabilityStarter(AgentCapabilityKind kind, string tokenKind, string key, string fallback)
     {
-        var capability = State.CapabilityCandidates.FirstOrDefault(candidate => candidate.Kind == kind && candidate.IsEnabled);
+        var capability = State.CapabilityCandidates.FirstOrDefault(candidate => candidate.Kind == kind);
         return capability is null ? L[fallback].Value : L[key, "[$" + tokenKind + ":" + capability.Name + "]"].Value;
     }
 

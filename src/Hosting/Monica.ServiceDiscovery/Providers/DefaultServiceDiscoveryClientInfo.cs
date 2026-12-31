@@ -116,6 +116,9 @@ public class DefaultServiceDiscoveryClientInfo(
         var roles = model?.Roles.Values.Where(role => model.IsRoleActive(role.Id)).ToArray();
         var domains = roles?.Select(role => role.DomainId).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList() ?? [];
 
+        if (model is null && application.ResolveDomainName(options.DomainName) is { } domain)
+            domains.Add(domain);
+
         return new InstanceState
         {
             AppId = appId,
@@ -125,7 +128,6 @@ public class DefaultServiceDiscoveryClientInfo(
                       ?? MonicaApplicationOptions.Normalize(application.AppName)
                       ?? appId,
             ProjectName = application.ResolveProjectName(options.ProjectName, assemblyName),
-            DomainName = model is null ? application.ResolveDomainName(options.DomainName) : domains.Count == 1 ? domains[0] : null,
             DomainNames = domains,
             RoleIds = roles?.Select(role => role.Id).Order(StringComparer.Ordinal).ToList() ?? [],
             Diagnostics = new ServiceInstanceDiagnostics(entryAssembly?.GetName().Name, options.Election.HeartbeatPeriod,
@@ -228,7 +230,6 @@ public class DefaultServiceDiscoveryClientInfo(
             InstanceId = original.InstanceId,
             AppName = original.AppName,
             ProjectName = original.ProjectName,
-            DomainName = original.DomainName,
             BuildTime = original.BuildTime,
             AssemblyVersion = original.AssemblyVersion,
             ReleaseVersion = original.ReleaseVersion,

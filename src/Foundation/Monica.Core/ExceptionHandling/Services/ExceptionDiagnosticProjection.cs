@@ -10,8 +10,8 @@ using Monica.Core.Results.Abstractions;
 namespace Monica.Core.ExceptionHandling.Services;
 
 /// <summary>
-/// Builds bounded response diagnostics without serializing Exception.ToString(). Runtime exceptions
-/// are deduplicated by identity; legacy remote exception strings are normalized at the receive boundary.
+/// Builds bounded response diagnostics without serializing Exception.ToString(). Local exceptions
+/// are identified by object identity and remote exceptions by their response-scoped catalog IDs.
 /// </summary>
 public static class ExceptionDiagnosticProjection
 {
@@ -73,7 +73,7 @@ public static class ExceptionDiagnosticProjection
         catch (NotSupportedException) { return null; }
     }
 
-    /// <summary>Normalizes a current or legacy remote diagnostic envelope with bounded nesting.</summary>
+    /// <summary>Captures a remote summary, structured diagnostics and chain references with bounded nesting.</summary>
     public static RemoteDiagnosticResponse? CaptureRemote(JsonElement response,
         string? transport = null, int? statusCode = null)
     {
@@ -145,11 +145,8 @@ public static class ExceptionDiagnosticProjection
 
         var document = new ExceptionDiagnosticDocument();
         var current = Property(metadata, ResultMetadataKeys.Diagnostics);
-        var legacy = Property(metadata, "exception");
         var idMap = new Dictionary<string, string>(StringComparer.Ordinal);
         if (current.ValueKind == JsonValueKind.Object) ImportDocument(document, current, idMap, depth);
-        else if (legacy.ValueKind == JsonValueKind.Object)
-            document.ExceptionId = ImportLegacyException(document, legacy);
 
         var nodes = 0;
         var chain = NormalizeChain(Property(metadata, "chain"), document, idMap, depth, 0, ref nodes);
@@ -171,15 +168,15 @@ public static class ExceptionDiagnosticProjection
             Service = Text(Property(error, "service")) ?? Text(Property(Property(metadata, "chain"), "service"))
                 ?? Text(Property(metadata, ResultMetadataKeys.RemoteService)),
             TraceId = Text(Property(metadata, "traceId")) ?? Text(Property(error, "traceId")),
-            Method = Text(Property(request, "method")) ?? Text(Property(legacy, "method")) ?? method,
-            Path = Text(Property(request, "path")) ?? Text(Property(legacy, "path")) ?? path,
+            Method = Text(Property(request, "method")) ?? method,
+            Path = Text(Property(request, "path")) ?? path,
             Diagnostics = document.Exceptions.Count > 0 || document.Truncated ? document : null,
             Chain = chain,
             AdditionalChains = additional,
             Truncated = document.Truncated || TextTruncated(response, "message")
                 || TextTruncated(error, "service", "traceId") || TextTruncated(metadata, "traceId", ResultMetadataKeys.RemoteService)
                 || TextTruncated(Property(metadata, "chain"), "service")
-                || TextTruncated(request, "method", "path") || TextTruncated(legacy, "method", "path")
+                || TextTruncated(request, "method", "path")
         };
     }
 
@@ -188,7 +185,7 @@ public static class ExceptionDiagnosticProjection
     {
         var entries = Property(source, "exceptions");
         if (entries.ValueKind != JsonValueKind.Array) return;
-        var imported = new List<JsonElement>();
+        var imported = new List<(JsonElement Source, ExceptionDiagnosticEntry Entry)>();
         foreach (var item in entries.EnumerateArray().Take(MAX_EXCEPTIONS))
         {
             var oldId = Text(Property(item, "id"));
@@ -197,24 +194,32 @@ public static class ExceptionDiagnosticProjection
                 document.Truncated = true;
                 continue;
             }
-            var entry = AddImported(document, Text(Property(item, "type")) ?? "Exception",
-                RawText(Property(item, "message")) ?? string.Empty, StringArray(Property(item, "stackTrace")), deduplicate: false);
+            var type = RawText(Property(item, "type")) ?? "Exception";
+            var message = RawText(Property(item, "message")) ?? string.Empty;
+            var stack = StringArray(Property(item, "stackTrace"));
+            var entry = new ExceptionDiagnosticEntry
+            {
+                Id = NextId(document),
+                Type = Limit(type),
+                Message = Limit(message),
+                StackTrace = Frames(stack),
+                Truncated = type.Length > MAX_TEXT_LENGTH || message.Length > MAX_TEXT_LENGTH || StackTruncated(stack)
+                    || Property(item, "truncated").ValueKind == JsonValueKind.True
+            };
+            document.Exceptions.Add(entry);
             idMap[oldId] = entry.Id;
-            imported.Add(item);
-            entry.Truncated |= Property(item, "truncated").ValueKind == JsonValueKind.True;
+            imported.Add((item, entry));
             document.Truncated |= entry.Truncated;
             var remote = Property(item, "remote");
             if (remote.ValueKind == JsonValueKind.Object)
                 entry.Remote = ImportRemote(remote, depth + 1);
         }
-        foreach (var item in imported)
+        foreach (var (item, entry) in imported)
         {
-            var oldId = Text(Property(item, "id"));
-            if (oldId is null || !idMap.TryGetValue(oldId, out var id)) continue;
             var sourceCauses = StringArray(Property(item, "innerExceptionIds"));
             var causes = sourceCauses.Where(idMap.ContainsKey).Select(cause => idMap[cause]).Distinct().ToArray();
             document.Truncated |= sourceCauses.Any(cause => !idMap.ContainsKey(cause));
-            if (causes.Length > 0) document.Exceptions.First(entry => entry.Id == id).InnerExceptionIds = causes;
+            if (causes.Length > 0) entry.InnerExceptionIds = causes;
         }
         var root = Text(Property(source, "exceptionId"));
         document.ExceptionId = root is not null && idMap.TryGetValue(root, out var mapped) ? mapped : null;
@@ -258,70 +263,6 @@ public static class ExceptionDiagnosticProjection
         return captured;
     }
 
-    private static string ImportLegacyException(ExceptionDiagnosticDocument document, JsonElement source)
-    {
-        var lines = StringArray(Property(source, "stackTrace"));
-        return ImportLegacyStack(document, lines, Text(Property(source, "type")),
-            Property(source, "message") is { ValueKind: JsonValueKind.String } message ? message.GetString() : null);
-    }
-
-    private static string ImportLegacyStack(ExceptionDiagnosticDocument document, string[] lines,
-        string? declaredType, string? declaredMessage)
-    {
-        // Legacy Exception.ToString() lists inner stacks before outer stacks. Parse the headers and
-        // unwind markers instead of copying every inner frame into each propagated exception.
-        var pending = new Stack<LegacyException>();
-        var root = new LegacyException(declaredType ?? "Exception", declaredMessage ?? "Exception");
-        pending.Push(root);
-        var sawHeader = false;
-        foreach (var line in lines)
-        {
-            var trimmed = line.Trim();
-            var closesBranch = trimmed.EndsWith("<---", StringComparison.Ordinal);
-            if (closesBranch) trimmed = trimmed[..^4].TrimEnd();
-            if (trimmed.StartsWith("--- End of inner exception stack trace", StringComparison.Ordinal))
-            {
-                if (pending.Count > 1) pending.Pop();
-                continue;
-            }
-            var header = trimmed.StartsWith("---> ", StringComparison.Ordinal) ? trimmed[5..] : trimmed;
-            if (header.StartsWith("(Inner Exception #", StringComparison.Ordinal) && header.IndexOf(')') is var end && end > 0)
-                header = header[(end + 1)..].TrimStart();
-            var colon = header.IndexOf(": ", StringComparison.Ordinal);
-            if (colon > 0 && !header.StartsWith("at ", StringComparison.Ordinal)
-                && !header.AsSpan(0, colon).Contains(' ') && header[..colon].Contains("Exception", StringComparison.Ordinal))
-            {
-                if (!sawHeader)
-                {
-                    root.Type = header[..colon];
-                    root.Message = header[(colon + 2)..];
-                    sawHeader = true;
-                }
-                else if (trimmed.StartsWith("---> ", StringComparison.Ordinal) && pending.Count < MAX_EXCEPTIONS)
-                {
-                    var inner = new LegacyException(header[..colon], header[(colon + 2)..]);
-                    pending.Peek().Causes.Add(inner);
-                    pending.Push(inner);
-                }
-                if (closesBranch && pending.Count > 1) pending.Pop();
-                continue;
-            }
-            if (trimmed.StartsWith("at ", StringComparison.Ordinal)
-                || trimmed.StartsWith("--- End of stack trace from previous location", StringComparison.Ordinal))
-                pending.Peek().Frames.Add(line.EndsWith("<---", StringComparison.Ordinal) ? line[..^4].TrimEnd() : line);
-            if (closesBranch && pending.Count > 1) pending.Pop();
-        }
-        return Register(root);
-
-        string Register(LegacyException failure)
-        {
-            var entry = AddImported(document, failure.Type, failure.Message, [.. failure.Frames]);
-            if (entry.Id == TRUNCATED_ID) return entry.Id;
-            if (failure.Causes.Count > 0) entry.InnerExceptionIds = failure.Causes.Select(Register).Distinct().ToArray();
-            return entry.Id;
-        }
-    }
-
     private static JsonNode? NormalizeChain(JsonElement source, ExceptionDiagnosticDocument document,
         Dictionary<string, string> idMap, int remoteDepth, int chainDepth, ref int nodes)
     {
@@ -347,17 +288,16 @@ public static class ExceptionDiagnosticProjection
         if (source.ValueKind != JsonValueKind.Object) return null;
         nodes++;
         var node = new JsonObject();
-        var legacyLines = StringArray(Property(source, "exceptionMessage"));
-        string? exceptionId = null;
-        if (legacyLines.Length > 0) exceptionId = ImportLegacyStack(document, legacyLines, null, null);
-        else if (Text(Property(source, "exceptionId")) is { } id && idMap.TryGetValue(id, out var mapped)) exceptionId = mapped;
+        var exceptionId = Text(Property(source, "exceptionId")) is { } id ? idMap.GetValueOrDefault(id) : null;
         foreach (var property in source.EnumerateObject())
         {
             if (property.Name.Equals("exceptionMessage", StringComparison.OrdinalIgnoreCase)
                 || property.Name.Equals("exceptionId", StringComparison.OrdinalIgnoreCase)) continue;
             if (property.Name.Equals("children", StringComparison.OrdinalIgnoreCase))
                 node[property.Name] = NormalizeChain(property.Value, document, idMap, remoteDepth, chainDepth + 1, ref nodes);
-            else if (property.Name.Equals("result", StringComparison.OrdinalIgnoreCase) && exceptionId is not null)
+            // A result can repeat private exception text even when the sender supplied no catalog.
+            else if (property.Name.Equals("result", StringComparison.OrdinalIgnoreCase)
+                && (exceptionId is not null || Property(source, "exceptionMessage").ValueKind != JsonValueKind.Undefined))
                 node[property.Name] = "Exception";
             else if (property.Name.Equals("remote", StringComparison.OrdinalIgnoreCase) && property.Value.ValueKind == JsonValueKind.Object)
                 node[property.Name] = JsonSerializer.SerializeToNode(ImportRemote(property.Value, remoteDepth + 1), _json);
@@ -366,29 +306,6 @@ public static class ExceptionDiagnosticProjection
         }
         if (exceptionId is not null) node["exceptionId"] = exceptionId;
         return node;
-    }
-
-    private static ExceptionDiagnosticEntry AddImported(ExceptionDiagnosticDocument document,
-        string type, string message, string[] frames, bool deduplicate = true)
-    {
-        var normalized = Frames(frames);
-        var signature = type + "\n" + message + "\n" + string.Join('\n', normalized);
-        if (deduplicate && document.ImportedSignatures.TryGetValue(signature, out var id))
-            return document.Exceptions.First(entry => entry.Id == id);
-        if (document.Exceptions.Count >= MAX_EXCEPTIONS)
-        {
-            var truncatedId = Truncate(document);
-            return document.Exceptions.First(entry => entry.Id == truncatedId);
-        }
-        var created = new ExceptionDiagnosticEntry
-        {
-            Id = NextId(document), Type = Limit(type), Message = Limit(message), StackTrace = normalized,
-            Truncated = message.Length > MAX_TEXT_LENGTH || type.Length > MAX_TEXT_LENGTH || StackTruncated(frames)
-        };
-        document.Exceptions.Add(created);
-        document.ImportedSignatures.TryAdd(signature, created.Id);
-        document.Truncated |= created.Truncated;
-        return created;
     }
 
     private static string[] Frames(IEnumerable<string> lines)
@@ -435,7 +352,7 @@ public static class ExceptionDiagnosticProjection
         return default;
     }
 
-    private static bool IsRemoteMetadata(string key) => key.ToLowerInvariant() is "exception" or "diagnostics" or "error" or "traceid" or "remoteservice" || IsChainKey(key);
+    private static bool IsRemoteMetadata(string key) => key.ToLowerInvariant() is "diagnostics" or "error" or "traceid" or "remoteservice" || IsChainKey(key);
     private static bool IsChainKey(string key)
     {
         if (key.Equals("chain_error", StringComparison.OrdinalIgnoreCase)) return true;
@@ -444,13 +361,5 @@ public static class ExceptionDiagnosticProjection
         if (suffix.IsEmpty) return true;
         if (suffix.StartsWith("_")) suffix = suffix[1..];
         return !suffix.IsEmpty && !suffix.ContainsAnyExceptInRange('0', '9');
-    }
-
-    private sealed class LegacyException(string type, string message)
-    {
-        public string Type { get; set; } = type;
-        public string Message { get; set; } = message;
-        public List<string> Frames { get; } = [];
-        public List<LegacyException> Causes { get; } = [];
     }
 }

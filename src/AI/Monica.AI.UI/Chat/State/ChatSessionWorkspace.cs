@@ -12,6 +12,9 @@ namespace Monica.AI.UI.Chat.State;
 /// </summary>
 public sealed partial class ChatSessionWorkspace(ChatHistoryFacade historyFacade) : IAsyncDisposable
 {
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ChatSession, ChatComposerDraft> _drafts = new();
+    internal ChatComposerDraft? Draft => CurrentSession is { } current ? _drafts.GetOrCreateValue(current) : null;
+
     private readonly List<ChatSessionSummary> _sessions = [];
     private readonly Dictionary<string, ChatSession> _loadedSessions = new(StringComparer.Ordinal);
     private bool _disposed;

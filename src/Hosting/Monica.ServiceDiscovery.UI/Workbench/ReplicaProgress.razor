@@ -1,0 +1,31 @@
+@using Monica.Core.ObservableInstance.Models
+@inherits DiscoveryComponent
+
+<div class="rp-facts">
+    @if (Resource.Inbound is { } inbound) { @Delivery("In", inbound) }
+    @if (Resource.Outbound is { } outbound) { @Delivery("Out", outbound) }
+    @if (Resource.Inbound is null && Resource.Outbound is null)
+    {
+        <div>@R("Done", Num(Resource.Completed), UiTime.Format(Resource.LastProgressAt))</div>
+    }
+    <div>
+        <span>@R("ResourceBeat") · @UiTime.Format(Resource.LastHeartbeatAt)</span>
+        <span>@R("Updated", UiTime.Format(Resource.UpdatedAt))</span>
+    </div>
+    <div>
+        <span>@R("ExceptionPair", Num(Resource.RetainedExceptions), Num(Resource.ExceptionCount))</span>
+        <span>@R("LastException") · @UiTime.Format(Resource.LastExceptionAt)</span>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ReplicaResource Resource { get; set; } = default!;
+    private string R(string key, params object[] values) => T("replica:" + key, values);
+
+    private RenderFragment Delivery(string dir, RuntimeDeliveryProgress flow) => @<div>
+        <b>@R(dir)</b>
+        <span>@R("Received", Num(flow.Received)) · @UiTime.Format(flow.LastReceivedAt)</span>
+        <span>@R("Completed", Num(flow.Completed)) · @UiTime.Format(flow.LastCompletedAt)</span>
+        <span class="@(flow.Failed > 0 ? "rp-failed" : null)">@R("Outcomes", Num(flow.Failed), Num(flow.Filtered), Num(flow.Cancelled))</span>
+    </div>;
+}

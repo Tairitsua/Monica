@@ -3,9 +3,7 @@
 @inject IStringLocalizer<JobSchedulerResource> L
 
 <PageTitle>@L["Catalog:PageTitle"]</PageTitle>
-<SchedulerWorkspace Title="@L["Workspace:Pages:Catalog:Title"]"
-                    Description="@L["Workspace:Pages:Catalog:Description"]"
-                    ActivePanelIndex="1">
+<SchedulerWorkspace Title="@L["Workspace:Pages:Catalog:Title"]">
     <JobCatalogContent Present="@Present" Owner="@Owner" InitialType="@Type" InitialDisabled="@Disabled" InitialSearch="@Search" InitialStanding="@Standing" InitialCadence="@Cadence" InitialSort="@Sort" Map="@Map" InitialSlot="@Slot" InitialInstanceId="@InstanceId" />
 </SchedulerWorkspace>
 

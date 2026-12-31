@@ -51,6 +51,6 @@ The default exception handler maps `TransactionPostCommitException` to `ResultSt
 
 ## Remote isolation and disabled-mode scrubbing
 
-- Remote failures sit under a separate `remote` object with its own independent exception ID scope (a remote `e1` never refers to a local `e1`). Capture limits bound text, stacks, and nesting (`truncated: true` when clipped).
+- Remote failures sit under a separate `remote` object with its own independent exception ID scope (a remote `e1` never refers to a local `e1`). Resolve each chain node’s `exceptionId` against that response’s `diagnostics.exceptions` catalog. A remote summary can arrive without any exception details. Capture limits bound text, stacks, and nesting (`truncated: true` when clipped).
 - When `DebugMode = false`, response presentation strips `diagnostics`, `exception`, `detail`, `chain`, and `chain_error` metadata while preserving the public error/correlation contract and full host-side logging. Enabling `DebugMode` locally never forces downstream services to disclose details they did not return.
 - Enabling diagnostics configures the host JSON encoder for readable UTF-8 and CLR punctuation (valid JSON; never embed raw response text into HTML/script without parsing).

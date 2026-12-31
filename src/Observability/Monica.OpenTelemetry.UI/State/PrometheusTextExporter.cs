@@ -12,7 +12,6 @@ namespace Monica.OpenTelemetry.UI.State;
 /// Native instrument metadata remains in labels. User label names are <c>tag_u</c> followed by four uppercase hexadecimal
 /// digits per UTF-16 code unit, so empty keys and even distinct unpaired surrogate keys remain distinguishable.
 /// The encoded tag-set key preserves absent-versus-empty tags, which Prometheus otherwise treats as equivalent.
-/// Missing collector instrument IDs receive an export-local ordinal with <c>instrument_id_source="snapshot"</c>.
 /// </remarks>
 internal static class PrometheusTextExporter
 {
@@ -27,16 +26,13 @@ internal static class PrometheusTextExporter
             .Append('\n');
 
         var series = snapshot.Instruments
-            .Select(static (instrument, index) => (Instrument: instrument, Index: index))
-            .OrderBy(static item => item.Instrument.MeterName, StringComparer.Ordinal)
-            .ThenBy(static item => item.Instrument.MeterVersion, StringComparer.Ordinal)
-            .ThenBy(static item => item.Instrument.Name, StringComparer.Ordinal)
-            .ThenBy(static item => item.Instrument.InstrumentId, StringComparer.Ordinal)
-            .SelectMany(item => item.Instrument.TagSets
+            .OrderBy(static instrument => instrument.MeterName, StringComparer.Ordinal)
+            .ThenBy(static instrument => instrument.MeterVersion, StringComparer.Ordinal)
+            .ThenBy(static instrument => instrument.Name, StringComparer.Ordinal)
+            .ThenBy(static instrument => instrument.InstrumentId, StringComparer.Ordinal)
+            .SelectMany(instrument => instrument.TagSets
                 .OrderBy(static tagSet => tagSet.Key, StringComparer.Ordinal)
-                .Select(tagSet => new DiagnosticSeries(
-                    tagSet,
-                    CreateLabels(snapshot, item.Instrument, tagSet, item.Index))))
+                .Select(tagSet => new DiagnosticSeries(tagSet, CreateLabels(snapshot, instrument, tagSet))))
             .ToList();
 
         AppendGauge(builder, "current_value", "Latest retained diagnostic value; direct counters retain running totals.", series,
@@ -75,8 +71,7 @@ internal static class PrometheusTextExporter
     private static IReadOnlyDictionary<string, string> CreateLabels(
         OpenTelemetrySnapshot snapshot,
         InstrumentSnapshot instrument,
-        TagSetSamples tagSet,
-        int instrumentIndex)
+        TagSetSamples tagSet)
     {
         var labels = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
@@ -85,8 +80,7 @@ internal static class PrometheusTextExporter
             ["instrument_name"] = instrument.Name,
             ["instrument_kind"] = instrument.Kind,
             ["instrument_is_observable"] = instrument.IsObservable ? "true" : "false",
-            ["instrument_id"] = string.IsNullOrEmpty(instrument.InstrumentId) ? instrumentIndex.ToString(CultureInfo.InvariantCulture) : instrument.InstrumentId,
-            ["instrument_id_source"] = string.IsNullOrEmpty(instrument.InstrumentId) ? "snapshot" : "collector",
+            ["instrument_id"] = instrument.InstrumentId,
             ["tag_set_key"] = EncodeCodeUnits(tagSet.Key)
         };
 

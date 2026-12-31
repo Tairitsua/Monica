@@ -68,13 +68,6 @@
     /// <summary>Gets or sets the selected job type. A null value displays all types.</summary>
     [Parameter] public JobType? SelectedJobType { get; set; }
 
-    /// <summary>Gets or sets whether a successful bounded facet capture exists. False suppresses unknown counts.</summary>
-    [Parameter] public bool HasFacetEvidence { get; set; } = true;
-
-    /// <summary>Gets or sets type counts from the bounded loaded presence snapshot, independent of result filters.</summary>
-    [Parameter, EditorRequired]
-    public IReadOnlyDictionary<JobType, int> JobTypeCounts { get; set; } = new Dictionary<JobType, int>();
-
     /// <summary>Gets or sets exact owner identities and counts from the bounded loaded presence snapshot.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<KeyValuePair<string, int>> OwnerFacets { get; set; } = [];
@@ -82,8 +75,6 @@
     /// <summary>Gets or sets the selection callback. A null value requests all job types.</summary>
     [Parameter] public EventCallback<JobType?> JobTypeSelected { get; set; }
     [Parameter] public bool? SelectedDisabledState { get; set; }
-    [Parameter] public EventCallback<bool?> DisabledStateSelected { get; set; }
-    [Parameter] public bool IsLoading { get; set; }
     [Parameter] public EventCallback SearchRequested { get; set; }
     [Parameter] public EventCallback ResetRequested { get; set; }
 

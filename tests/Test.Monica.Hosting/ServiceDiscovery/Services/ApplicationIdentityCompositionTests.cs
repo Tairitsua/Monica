@@ -5,7 +5,10 @@ using Monica.ApplicationModel.Models;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.ServiceDiscovery.Abstractions;
+using Monica.ServiceDiscovery.Facades;
 using Monica.ServiceDiscovery.Models;
+using Monica.ServiceDiscovery.Services;
+using Monica.ServiceDiscovery.Services.Support;
 using Monica.Testing.Hosting;
 using Xunit;
 
@@ -13,6 +16,24 @@ namespace Test.Monica.ServiceDiscovery.Services;
 
 public sealed class ApplicationIdentityCompositionTests
 {
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task ReplicaDiagnostics_OptInAndManualModeAreIndependent(bool diagnostics, bool manual)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new DiscoveryFactory(manual: manual, diagnostics: diagnostics).CreateAsync(cancellationToken: token);
+        await using var scope = app.Services.CreateAsyncScope();
+        var reader = scope.ServiceProvider.GetService<ReplicaDiagnosticsFacade>();
+        Assert.Equal(diagnostics, reader is not null);
+        Assert.Equal(diagnostics && !manual, app.Services.GetService<ReplicaPublisher>() is not null);
+        if (reader is not null) Assert.True(await reader.CanReadAsync(token));
+        var run = app.Services.GetRequiredService<ReplicaRun>();
+        Assert.Equal(diagnostics, run.Publication.Enabled);
+        if (manual) Assert.Empty(await app.Services.GetRequiredService<IRegistrationStateManager>().GetAllInstancesAsync(token));
+    }
+
     [Fact]
     public async Task ManualHost_ReadsCatalogWithoutRegistrationAndRejectsRegistryMutations()
     {
@@ -57,7 +78,7 @@ public sealed class ApplicationIdentityCompositionTests
         Assert.False(factory.ServicesConfigured);
     }
 
-    private sealed class DiscoveryFactory(string? conflict = null, bool manual = false) : MonicaTestApplicationFactory<ApplicationIdentityCompositionTests>
+    private sealed class DiscoveryFactory(string? conflict = null, bool manual = false, bool diagnostics = false) : MonicaTestApplicationFactory<ApplicationIdentityCompositionTests>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
             TestTypeDiscovery.InNamespace("Test.Monica.ServiceDiscovery");
@@ -74,7 +95,7 @@ public sealed class ApplicationIdentityCompositionTests
         {
             builder.ConfigureApplication(options => options.AppId = "local");
             // Declare discovery first to exercise call-order independence of canonical identity projection.
-            builder.AddServiceDiscovery(options =>
+            var registration = builder.AddServiceDiscovery(options =>
             {
                 options.PredefinedServices = [new PredefinedServiceInfo { AppId = "external", AppName = "External service" }];
                 if (conflict == "AppId") options.AppId = "other";
@@ -86,6 +107,11 @@ public sealed class ApplicationIdentityCompositionTests
                 if (conflict == "DuplicateAppId")
                     options.PredefinedServices.Add(new PredefinedServiceInfo { AppId = "EXTERNAL", AppName = "External service" });
             }).AsStandalone().UseMemoryStorage();
+            if (diagnostics)
+            {
+                registration.UseReplicaDiagnostics();
+                builder.AddAuthorization(auth => auth.For(ServiceDiscoveryPermissions.View, ObservableInstancePermissions.View).AllowAnonymous());
+            }
             builder.AddApplicationModel(options =>
             {
                 options.ManifestType = typeof(EmptyManifest);

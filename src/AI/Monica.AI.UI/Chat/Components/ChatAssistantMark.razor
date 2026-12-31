@@ -1,0 +1,10 @@
+<svg class="assistant-mark" aria-hidden="true" width="30" height="30" viewBox="-50 -50 100 100" fill="none" style="color:var(--mo-color-accent)">
+    @for (var i = 0; i < 8; i++)
+    {
+        <g transform="rotate(@(i * 45))">
+            <path d="M-2-8Q-17-29 0-46 14-31 9-19L0-7Z" fill="currentColor" opacity="@(i % 2 == 0 ? "1" : ".72")" />
+            <path d="M0-10Q-6-27 0-42" stroke="var(--mo-color-surface)" stroke-width="2.4" opacity=".74" />
+        </g>
+    }
+    <circle r="7.5" fill="var(--mo-color-surface)" /><circle r="4" fill="currentColor" />
+</svg>

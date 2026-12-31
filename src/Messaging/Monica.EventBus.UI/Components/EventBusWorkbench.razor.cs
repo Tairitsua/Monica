@@ -34,12 +34,6 @@ public partial class EventBusWorkbench : IAsyncDisposable
 
     /// <summary>Gets or sets the independently addressable diagnostic workflow.</summary>
     [Parameter] public EventBusWorkbenchView View { get; set; }
-    /// <summary>Gets or sets an exact full event-type identity selected by a registry drill link.</summary>
-    [Parameter] public string? EventType { get; set; }
-    /// <summary>Gets or sets an exact topic selected by a registry drill link.</summary>
-    [Parameter] public string? Topic { get; set; }
-    /// <summary>Gets or sets an opaque provider identity selected by a registry drill link.</summary>
-    [Parameter] public string? ProviderId { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CancellationToken _token;
@@ -183,13 +177,6 @@ public partial class EventBusWorkbench : IAsyncDisposable
         await CaptureAsync();
         if (!_retired) StateHasChanged();
     });
-
-    protected override void OnParametersSet()
-    {
-        if (ReadLocation(Navigation.Uri)) return;
-        var legacy = EventBusRouteQuery.To(CurrentRoute, ("event", EventType), ("topic", Topic), ("provider", ProviderId));
-        Query = new EventBusRouteQuery(Navigation.ToAbsoluteUri(legacy).Query);
-    }
 
     private void LocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs arguments)
     {

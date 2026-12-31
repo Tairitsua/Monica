@@ -41,7 +41,7 @@ Preview normalized values before applying a policy. Applying replaces the policy
 
 ## Inspect and edit files
 
-- File and policy pages share drafts within a circuit. Applying a policy that invalidates an unsaved file requires confirmation for that file and draft revision. Absolute `path` and `file` query values can appear in browser history and request logs. The inspector rechecks policy on open.
+- Link directly to `/files/policy` to edit the policy. File and policy pages share drafts within a circuit. Applying a policy that invalidates an unsaved file requires confirmation for that file and draft revision. Absolute `path` and `file` query values can appear in browser history and request logs. The inspector rechecks policy on open.
 - `BrowseAsync` returns a bounded list with `EntryLimit` and `IsTruncated`. There is no total count or paging. Search, counts and select-all use displayed rows. Changing filters can leave checked rows hidden. Review exact targets before a batch action.
 - To create directories, upload files or save text, set `AllowWriteOperations = true` in `RuntimeConfig` and grant `FileOps.Write`. Use `ReadOnlyPaths` to exclude protected locations within the allowed roots. Deletion requires its own policy and permission.
 - Preview uses bounded text detection. Saving requires a writable target and an allowed extension. Send an empty string to clear text. Missing or null content fails.

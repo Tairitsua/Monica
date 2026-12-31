@@ -33,6 +33,10 @@
             </div>
         </section>
     </MoAuthorize>
+    @if (State.Versions.Count < 2 && State.ComparisonError is { } error)
+    {
+        <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@error</div></div>
+    }
     @if (State.Loading && !State.HasLoadedVersions)
     {
         <section class="configuration-snapshots-empty" aria-busy="true"><span class="mo-spinner" data-tone="primary" aria-hidden="true"></span><p>@L["Common:States:Loading"]</p></section>
@@ -66,7 +70,7 @@
                             <ConfigurationBadge Role="MoVisualRole.Warning">@L["Console:Snapshots:FindingGaps", GapCount]</ConfigurationBadge>
                         }
                     </div>
-                    @if (_originVersion is { } origin && _targetVersion is { } target)
+                    @if (State.OriginVersion is { } origin && State.TargetVersion is { } target)
                     {
                         <code>@ConfigurationSnapshotDisplayFormatter.VersionLabel(origin) → @ConfigurationSnapshotDisplayFormatter.VersionLabel(target)</code>
                     }
@@ -82,11 +86,11 @@
                             <div class="cfg-ruler-gap" title="@L["Console:Snapshots:Gap", gap]"><span>@gap</span></div>
                         }
                         previous = snapshot.SnapshotId;
-                        var isOrigin = snapshot.SnapshotId == _originVersion;
-                        var isTarget = snapshot.SnapshotId == _targetVersion;
-                        <button type="button" @key="snapshot.SnapshotId"
+                        var isOrigin = snapshot.SnapshotId == State.OriginVersion;
+                        var isTarget = snapshot.SnapshotId == State.TargetVersion;
+                        <button type="button" @key="snapshot.SnapshotId" disabled="@State.Loading"
                                 aria-pressed="@(isOrigin ? "true" : "false")" class="cfg-ruler-node @(isOrigin ? "is-origin" : null) @(isTarget ? "is-target" : null)"
-                                @onclick="() => SelectOriginAsync(snapshot.SnapshotId)">
+                                @onclick="() => ChangeOriginAsync(snapshot.SnapshotId)">
                             <span class="cfg-ruler-top">
                                 <b class="cfg-ruler-ver">@ConfigurationSnapshotDisplayFormatter.VersionLabel(snapshot)</b>
                                 <small>@L[snapshot.MutationGroupId is null ? "HistoryDesign:Manual" : "HistoryDesign:Automatic"]</small>
@@ -102,23 +106,15 @@
                 <div class="configuration-snapshots-pair">
                     <label class="mo-field mo-select-compact">
                         <span>@L["Snapshots:Diff:Origin"]</span>
-                        <select class="mo-input" @bind:get="_originVersion" @bind:set="ChangeOriginAsync" disabled="@State.ComparisonLoading">
-                            <option value="" disabled>—</option>
-                            @foreach (var snapshot in State.Versions)
-                            {
-                                <option value="@snapshot.SnapshotId">@SnapshotOption(snapshot)</option>
-                            }
+                        <select class="mo-input" @bind:get="State.OriginVersion" @bind:set="ChangeOriginAsync" disabled="@(State.Loading || State.ComparisonLoading)">
+                            @SnapshotOptions(State.OriginVersion)
                         </select>
                     </label>
-                    <button type="button" class="mo-button mo-vl-button cfg-snapshot-swap" data-variant="outlined" disabled="@(State.ComparisonLoading || _originVersion is null || _targetVersion is null)" @onclick="SwapAsync"><MoIcon Icon="@MoIcons.ArrowLeftRight" />@L["Console:Snapshots:SwapPair"]</button>
+                    <button type="button" class="mo-button mo-vl-button cfg-snapshot-swap" data-variant="outlined" disabled="@(State.Loading || State.ComparisonLoading || State.OriginVersion is null || State.TargetVersion is null)" @onclick="SwapAsync"><MoIcon Icon="@MoIcons.ArrowLeftRight" />@L["Console:Snapshots:SwapPair"]</button>
                     <label class="mo-field mo-select-compact">
                         <span>@L["Snapshots:Diff:Target"]</span>
-                        <select class="mo-input" @bind:get="_targetVersion" @bind:set="ChangeTargetAsync" disabled="@State.ComparisonLoading">
-                            <option value="" disabled>—</option>
-                            @foreach (var snapshot in State.Versions)
-                            {
-                                <option value="@snapshot.SnapshotId">@SnapshotOption(snapshot)</option>
-                            }
+                        <select class="mo-input" @bind:get="State.TargetVersion" @bind:set="ChangeTargetAsync" disabled="@(State.Loading || State.ComparisonLoading)">
+                            @SnapshotOptions(State.TargetVersion)
                         </select>
                     </label>
                 </div>
@@ -126,6 +122,19 @@
             </section>
             <ConfigurationSnapshotCurrentPanel Snapshot="latest" RestoreRequested="RollbackAsync" />
         }
-        <ConfigurationSnapshotHistoryPanel Search="@CatalogSearch" Versions="State.Versions" Loading="State.Loading" CurrentVersionLabel="@State.CurrentVersionLabel" LatestVersion="@latest.SnapshotId" SelectedVersion="@State.SelectedHistoryVersion" OriginVersion="@_originVersion" TargetVersion="@_targetVersion" OnVersionSelected="SelectSnapshotAsync" OnComparePrevious="ComparePreviousAsync" OnRollback="RollbackAsync" OnDeleted="ReloadAsync" />
+        <ConfigurationSnapshotHistoryPanel Search="@CatalogSearch" Versions="State.Versions" Loading="State.Loading" LatestVersion="@latest.SnapshotId" SelectedVersion="@State.SelectedHistoryVersion" OriginVersion="@State.OriginVersion" TargetVersion="@State.TargetVersion" OnVersionSelected="SelectSnapshotAsync" OnComparePrevious="ComparePreviousAsync" OnRollback="RollbackAsync" OnDeleted="ReloadAsync" />
     }
 </div>
+
+@code {
+    private RenderFragment SnapshotOptions(long? selected) => @<text>
+        @if (selected is { } id && !State.HasVersion(id))
+        {
+            <option value="@id" disabled>@L["Snapshots:Compare:MissingVersion", ConfigurationSnapshotDisplayFormatter.VersionLabel(id)]</option>
+        }
+        @foreach (var snapshot in State.Versions)
+        {
+            <option value="@snapshot.SnapshotId">@SnapshotOption(snapshot)</option>
+        }
+    </text>;
+}

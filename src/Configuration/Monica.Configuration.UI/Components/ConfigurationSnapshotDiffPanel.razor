@@ -14,10 +14,6 @@
     }
     else
     {
-        @if (ShowSummaryHeader)
-        {
-            <p class="mo-text mo-text--label mo-text--lead">@L["Snapshots:Diff:Title", VersionLabel(prepared.OriginVersion), VersionLabel(prepared.TargetVersion)]</p>
-        }
         <div class="cfg-diff-comparison-controls">
             <div class="cfg-diff-filters" role="group" aria-label="@L["Console:Snapshots:DiffFilterAll"]">
                 <strong>@L["Snapshots:Diff:ChangedDefinitions", prepared.Rows.Count]</strong>
@@ -81,7 +77,6 @@
 
 @code {
     [Parameter, EditorRequired] public ConfigurationSnapshotComparison Comparison { get; set; } = null!;
-    [Parameter] public bool ShowSummaryHeader { get; set; } = true;
     [Parameter] public string? ChangeFilter { get; set; }
     [Parameter] public EventCallback<string?> ChangeFilterChanged { get; set; }
     [Parameter] public bool ShowJson { get; set; }

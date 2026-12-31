@@ -6,28 +6,12 @@ namespace Monica.OpenTelemetry.UI.Support;
 internal static class OpenTelemetrySelectionIdentity
 {
     public static InstrumentSnapshot? ReconcileInstrument(
-        InstrumentSnapshot previous, IEnumerable<InstrumentSnapshot> candidates)
-    {
-        var matches = candidates.Where(candidate => HasId(previous)
-            ? string.Equals(previous.InstrumentId, candidate.InstrumentId, StringComparison.Ordinal)
-            : !HasId(candidate) && MetadataEqual(previous, candidate));
-        return Unique(matches);
-    }
+        InstrumentSnapshot previous, IEnumerable<InstrumentSnapshot> candidates) =>
+        Unique(candidates.Where(candidate => candidate.InstrumentId == previous.InstrumentId));
 
     public static TagSetSamples? ReconcileSeries(TagSetSamples previous, IEnumerable<TagSetSamples> candidates) =>
         Unique(candidates.Where(candidate => string.Equals(previous.Key, candidate.Key, StringComparison.Ordinal) &&
             TagsEqual(previous.Tags, candidate.Tags)));
-
-    private static bool HasId(InstrumentSnapshot instrument) => !string.IsNullOrEmpty(instrument.InstrumentId);
-
-    private static bool MetadataEqual(InstrumentSnapshot left, InstrumentSnapshot right) =>
-        string.Equals(left.MeterName, right.MeterName, StringComparison.Ordinal) &&
-        string.Equals(left.MeterVersion, right.MeterVersion, StringComparison.Ordinal) &&
-        string.Equals(left.Name, right.Name, StringComparison.Ordinal) &&
-        string.Equals(left.Kind, right.Kind, StringComparison.Ordinal) &&
-        string.Equals(left.Unit, right.Unit, StringComparison.Ordinal) &&
-        string.Equals(left.Description, right.Description, StringComparison.Ordinal) &&
-        left.IsObservable == right.IsObservable;
 
     private static bool TagsEqual(IReadOnlyDictionary<string, string> left, IReadOnlyDictionary<string, string> right)
     {

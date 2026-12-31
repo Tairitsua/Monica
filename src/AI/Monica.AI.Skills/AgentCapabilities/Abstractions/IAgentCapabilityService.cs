@@ -15,10 +15,10 @@ public interface IAgentCapabilityService
     Task<AgentCapabilityManagementInfo> GetManagementInfoAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Gets reference-completion candidates from all registered capability sources.
+    /// Lists enabled chat references in one catalog, or both when <paramref name="kind"/> is null.
     /// </summary>
     Task<IReadOnlyList<AgentCapabilityReferenceCandidate>> GetReferenceCandidatesAsync(
-        string? query = null,
+        AgentCapabilityKind? kind,
         CancellationToken ct = default);
 
     /// <summary>

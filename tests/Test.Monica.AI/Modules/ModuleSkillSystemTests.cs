@@ -135,6 +135,15 @@ public sealed class ModuleSkillSystemTests
         var state = application.Services.GetRequiredService<IOptionsMonitor<AgentCapabilityState>>().CurrentValue;
         var function = (await source.GetAgentToolsAsync(state, ct)).OfType<AIFunction>().Should().ContainSingle().Which;
         function.Name.Should().Be("test_providers_count_providers");
+        await using var scope = application.CreateScope(ct);
+        var catalog = await scope.Resolve<IAgentCapabilityService>().GetManagementInfoAsync(ct);
+        var native = catalog.Project(viewSkills: true, manageSkills: false, viewMcp: false, manageMcp: false)
+            .NativeTools.Should().ContainSingle().Which;
+        native.Name.Should().Be(function.Name);
+        native.Skill.Should().Be(ProviderCountSkill.NAME);
+        native.IsEnabled.Should().BeTrue();
+        catalog.Project(viewSkills: false, manageSkills: false, viewMcp: true, manageMcp: true)
+            .NativeTools.Should().BeEmpty();
         await function.InvokeAsync(cancellationToken: ct);
         state.SkillEntries[ProviderCountSkill.NAME] = false;
         (await source.GetAgentToolsAsync(state, ct)).Should().BeEmpty();

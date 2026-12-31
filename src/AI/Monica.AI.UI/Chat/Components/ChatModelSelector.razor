@@ -1,3 +1,5 @@
+@using Monica.AI.UI.Chat.Support
+@using Monica.AI.UI.Shared.Components
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @inject IStringLocalizer<AIResource> L
@@ -22,6 +24,16 @@
                            @bind="_search" @bind:event="oninput"
                            aria-label="@L["Workbench:SearchModels"]" placeholder="@L["Workbench:SearchModels"]" />
                 </div>
+                <div class="fit-header">
+                    <label><input type="checkbox" @bind="_matching" @bind:after="RefreshMatch" /> @L["Match:Action"]</label>
+                    <AIHelp Label="@L["Match:Action"]" Help="@L["Match:Info"]" />
+                </div>
+                @if (_matching)
+                {
+                    <small class="fit-detail" role="status">@L["Match:Summary", _match.Input.ToString("N0"), _match.Output.ToString("N0")]
+                        @if (_match.Partial) { <span> · @L["Match:Partial"]</span> }
+                    </small>
+                }
                 <div class="model-groups">
                     @{ var groups = MatchingGroups.ToArray(); }
                     @foreach (var group in groups)
@@ -31,16 +43,27 @@
                             @foreach (var model in group.Models)
                             {
                                 var selected = IsSelected(group.Provider, model);
+                                var reason = _matching ? _match.Issue(model) : null;
                                 <button @key="model.ModelName" type="button" class="model-option" data-mo-popover-close
                                         aria-current="@(selected ? "true" : "false")"
-                                        disabled="@(!group.Provider.IsValid || Disabled)"
+                                        disabled="@(!group.Provider.IsValid || Disabled || reason is not null)"
                                         @onclick="@(() => SelectModelAsync(group.Provider, model))">
                                     <span class="choice-description">
                                         <strong>@(model.DisplayName ?? model.ModelName)</strong>
-                                        <small>@model.ModelName</small>
+                                        @if (!string.IsNullOrWhiteSpace(model.DisplayName) && model.DisplayName != model.ModelName)
+                                        {
+                                            <small>@model.ModelName</small>
+                                        }
                                     </span>
                                     <span class="model-capacity">
-                                        @(model.ContextWindow is { } capacity ? $"{capacity / 1024d:0.#}K" : L["Workbench:DefaultContextCapacity", ChatContextCapacity.DefaultTokens / 1024])
+                                        @if (_matching)
+                                        {
+                                            <span class="fit-label" data-ok="@(reason is null ? "yes" : "no")">@L[reason ?? "Match:Ready"]</span>
+                                        }
+                                        else
+                                        {
+                                            @(model.ContextWindow is { } capacity ? WorkspaceModelMetadata.CompactTokens(capacity) : L["Workbench:DefaultContextCapacity", ChatContextCapacity.DefaultTokens / 1024])
+                                        }
                                         @if (selected)
                                         {
                                             <MoIcon Icon="@MoIcons.Check" Size="13px" />
@@ -80,6 +103,24 @@
 </MoPopover>
 
 @code {
+    /// <summary>Unsent text for model matching.</summary>
+    [Parameter] public string DraftText { get; set; } = string.Empty;
+    /// <summary>Staged files that require model capabilities.</summary>
+    [Parameter] public IReadOnlyList<ChatAttachmentReference> Attachments { get; set; } = [];
+    /// <summary>Latest usage estimate from the active session.</summary>
+    [Parameter] public ChatContextUsage? Usage { get; set; }
+    /// <summary>Explicit output reservation for the next request.</summary>
+    [Parameter] public int? OutputBudget { get; set; }
+    /// <summary>Session context limit, if overridden.</summary>
+    [Parameter] public int? ContextOverride { get; set; }
+    private bool _matching;
+    private ChatModelMatch _match;
+    protected override void OnParametersSet() => RefreshMatch();
+    private void RefreshMatch()
+    {
+        if (_matching) _match = ChatModelMatch.Create(Usage, OutputBudget, ContextOverride, DraftText, Attachments);
+    }
+
     [Parameter] public IReadOnlyList<AIProviderInfo> Providers { get; set; } = [];
     [Parameter] public string? ProviderId { get; set; }
     [Parameter] public string? ModelName { get; set; }
@@ -94,7 +135,7 @@
 
     private Task SelectModelAsync(AIProviderInfo provider, LLMModelInfo model)
     {
-        if (Disabled || !provider.IsValid) return Task.CompletedTask;
+        if (Disabled || !provider.IsValid || (_matching && _match.Issue(model) is not null)) return Task.CompletedTask;
         _search = string.Empty;
         return OnModelChanged.InvokeAsync((provider.ProviderId, model.ModelName));
     }

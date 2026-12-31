@@ -3,7 +3,6 @@ using Microsoft.Extensions.Localization;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.Executions.State;
-using Monica.UI.Icons;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.Executions.Support;
@@ -48,15 +47,4 @@ internal static class ExecutionUiPresentation
             _ => (localizer["Executions:Cancel:Failed"].Value, MoNoticeKind.Error)
         };
     }
-
-    internal static string GetStateIcon(JobExecutionState state) => state switch
-    {
-        JobExecutionState.Queued => MoIcons.Clock,
-        JobExecutionState.Running => MoIcons.PlayCircle,
-        JobExecutionState.Succeeded => MoIcons.Success,
-        JobExecutionState.Failed => MoIcons.Error,
-        JobExecutionState.Cancelled => MoIcons.Error,
-        JobExecutionState.Skipped => MoIcons.SkipNext,
-        _ => MoIcons.Circle
-    };
 }

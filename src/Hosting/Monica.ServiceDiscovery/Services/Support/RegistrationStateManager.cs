@@ -20,7 +20,7 @@ internal sealed class RegistrationStateManager(
     IOptions<ModuleServiceDiscoveryOption> options,
     ILogger<RegistrationStateManager> logger,
     [FromKeyedServices(nameof(ModuleServiceDiscovery))] IExclusiveLeaseStore leases,
-    MonicaApplication? application = null)
+    MonicaApplication? application = null, ReplicaRun? replica = null)
     : IRegistrationStateManager
 {
     private readonly ModuleServiceDiscoveryOption _option = options.Value;
@@ -59,11 +59,14 @@ internal sealed class RegistrationStateManager(
             instanceState.LastHeartbeatTime = now;
             instanceState.IsLeader = leaderElectionService.IsLeader;
 
+            replica?.Stamp(instanceState);
             await stateStore.SaveStateAsync(
                 REG_PREFIX + regKey,
                 instanceState,
                 ct,
                 _option.Election.RegistrationTTL);
+
+            replica?.Schedule(instanceState);
 
             // Cache registration time after first successful save
             lock (_registrationTimeLock)

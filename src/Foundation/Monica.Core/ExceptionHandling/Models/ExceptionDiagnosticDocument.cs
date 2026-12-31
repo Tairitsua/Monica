@@ -28,7 +28,6 @@ public sealed class ExceptionDiagnosticDocument
     public bool Truncated { get; set; }
 
     internal Dictionary<Exception, string> ExceptionIds { get; } = new(ReferenceEqualityComparer.Instance);
-    internal Dictionary<string, string> ImportedSignatures { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Returns whether this document captured the same local exception instance.</summary>
     public bool Contains(Exception exception) => ExceptionIds.ContainsKey(exception);
@@ -92,7 +91,7 @@ public sealed class RemoteDiagnosticResponse
     /// <summary>The remote call chain, with exception details replaced by catalog references.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonNode? Chain { get; init; }
-    /// <summary>Additional chains reported by legacy forwarding hosts or detached scopes.</summary>
+    /// <summary>Additional chains reported by the remote service, including detached scopes.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonArray? AdditionalChains { get; init; }
     /// <summary>Whether limits omitted remote diagnostic detail.</summary>

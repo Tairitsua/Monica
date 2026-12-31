@@ -10,19 +10,37 @@
                 title="@L["Workspace:ModelEvidence"]"
                 @onclick="@(() => OnInspectModel.InvokeAsync((recent.ProviderId, model)))">@model</button>
     }
-    @if (Elapsed is { } elapsed) { <span title="@L["Workbench:Elapsed"]">@ChatExecutionPresentation.Duration(elapsed)</span> }
-    @if (FirstToken is { } firstToken) { <span title="@L["Workbench:FirstToken"]">@L["Workbench:FirstTokenShort"] @ChatExecutionPresentation.Duration(firstToken)</span> }
-    @if (Input is { } input) { <span title="@L["Workbench:InputTokens"]: @ChatExecutionPresentation.Tokens(input)">@L["Workspace:MetricInput"] @CompactTokens(input)</span> }
-    @if (Output is { } output) { <span title="@L["Workbench:OutputTokens"]: @ChatExecutionPresentation.Tokens(output)">@L["Workspace:MetricOutput"] @CompactTokens(output)</span> }
-    @if (Reasoning is { } reasoning) { <span title="@L["Workbench:ReasoningTokens"]: @ChatExecutionPresentation.Tokens(reasoning)">@L["Workspace:MetricReasoning"] @CompactTokens(reasoning)</span> }
-    @if (Speed is { } speed) { <span title="@L["Workbench:SpeedHelp"]">@($"{speed:0.0}") @L["Workbench:TokensPerSecond"]</span> }
-    @if (CacheRatio is { } ratio) { <span title="@L["Workbench:CacheHelp"]">@L["Workbench:Cache"] @($"{ratio:P0}")</span> }
+    @if (FirstToken is not null || Input is not null || Output is not null || Reasoning is not null)
+    {
+        <button type="button" class="usage" aria-expanded="@(_expanded ? "true" : "false")" title="@L["Workbench:Metrics"]" @onclick="() => _expanded = !_expanded">
+            <MoIcon Icon="@MoIcons.Clock" Size="13px" />
+            @(_plain && Elapsed is { } time ? ChatExecutionPresentation.Duration(time) : L["Activity:Usage"].Value)
+            <MoIcon Icon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="12px" />
+        </button>
+    }
+    else if (_plain && Elapsed is { } duration)
+    {
+        <span>@ChatExecutionPresentation.Duration(duration)</span>
+    }
+    @if (_expanded)
+    {
+        <div class="usage-values">
+            @if (FirstToken is { } firstToken) { <span title="@L["Workbench:FirstToken"]">@L["Workbench:FirstTokenShort"] @ChatExecutionPresentation.Duration(firstToken)</span> }
+            @if (Input is { } input) { <span title="@L["Workbench:InputTokens"]: @ChatExecutionPresentation.Tokens(input)">@L["Workspace:MetricInput"] @CompactTokens(input)</span> }
+            @if (Output is { } output) { <span title="@L["Workbench:OutputTokens"]: @ChatExecutionPresentation.Tokens(output)">@L["Workspace:MetricOutput"] @CompactTokens(output)</span> }
+            @if (Reasoning is { } reasoning) { <span title="@L["Workbench:ReasoningTokens"]: @ChatExecutionPresentation.Tokens(reasoning)">@L["Workspace:MetricReasoning"] @CompactTokens(reasoning)</span> }
+            @if (Speed is { } speed) { <span title="@L["Workbench:SpeedHelp"]">@($"{speed:0.0}") @L["Workbench:TokensPerSecond"]</span> }
+            @if (CacheRatio is { } ratio) { <span title="@L["Workbench:CacheHelp"]">@L["Workbench:Cache"] @($"{ratio:P0}")</span> }
+        </div>
+    }
 </div>
 
 @code {
     [Parameter] public IReadOnlyList<ChatExecutionStep> Steps { get; set; } = [];
     [Parameter] public EventCallback<(string Provider, string Model)> OnInspectModel { get; set; }
     private IReadOnlyList<ChatModelRequest> Requests { get; set; } = [];
+    private bool _expanded;
+    private bool _plain => Steps.All(step => step.Tool is null && step.Compaction is null);
     private TokenUsage Usage { get; set; } = new();
     protected override void OnParametersSet()
     {

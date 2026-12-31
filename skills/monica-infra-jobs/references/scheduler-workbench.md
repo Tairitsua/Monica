@@ -45,7 +45,7 @@ Every route requires `JobSchedulerPermissions.View`. Include administrators in t
 | Route | Purpose |
 | --- | --- |
 | `/jobs` | Scope overview and sampled pulse. |
-| `/jobs/catalog` | Definition search, owner filters, schedule standing, and ordering within the loaded catalog. |
+| `/jobs/catalog` | Search definitions by owner, standing or schedule. Link to paused definitions with `/jobs/catalog?paused=true`. Add `owner` to narrow the selection to one exact owner key. |
 | `/jobs/executions` | Server-paged execution ledger with selectable time field and sort direction. |
 | `/jobs/statistics` | Execution trends by time range, owner, and job. |
 | `/jobs/runtime` | Local readiness, coordinators and optional worker registrations. |

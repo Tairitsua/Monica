@@ -3,13 +3,12 @@ using Microsoft.Extensions.Localization;
 using Monica.Configuration.Abstractions;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Localization;
-using Monica.Configuration.UI.Support;
 using Monica.Core.Results;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Configuration.UI.State;
 
-/// <summary>Owns one versions page's bounded saved-snapshot list and explicit comparison pair.</summary>
+/// <summary>Owns one history panel's bounded saved-snapshot list and explicit comparison pair.</summary>
 /// <remarks>
 /// Construct a separate instance for each page and await its disposal. Injected services are borrowed.
 /// Facade reads are tokenless: retirement rejects late adoption and joins their actual completion rather than
@@ -28,7 +27,7 @@ internal sealed class ConfigurationSnapshotsState : IAsyncDisposable
     private IReadOnlyList<ConfigurationSnapshotSummary> _versions = [];
     private long _comparisonRequestId;
     private long _loadRequestId;
-    private ConfigurationVersionComparisonMode _comparisonMode;
+    private (long? Origin, long? Target) _requested;
 
     public ConfigurationSnapshotsState(IConfigurationSnapshots snapshots, MoNotifications notifications,
         IStringLocalizer<ConfigurationUIResource> localizer)
@@ -71,35 +70,20 @@ internal sealed class ConfigurationSnapshotsState : IAsyncDisposable
 
     /// <summary>Gets the latest loaded saved capture, not the current live configuration value.</summary>
     public ConfigurationSnapshotSummary? CurrentVersion => _versions.FirstOrDefault();
-    public IReadOnlyList<ConfigurationSnapshotSummary> HistoryVersions => _versions.Skip(1).ToArray();
     public bool HasVersions => _versions.Count > 0;
-    public bool HasSelectedHistoryVersion => SelectedHistoryVersion is { } selected
-        && _versions.Any(version => version.SnapshotId == selected);
-    public string CurrentVersionLabel => CurrentVersion is { } current
-        ? ConfigurationSnapshotDisplayFormatter.VersionLabel(current.SnapshotId) : _localizer["Common:States:Empty"];
-    public long? PreviousComparisonVersion => _comparisonMode == ConfigurationVersionComparisonMode.Previous
-        ? SelectedHistoryVersion : null;
-    public string ComparisonTitle => OriginVersion is { } origin && TargetVersion is { } target
-        ? _comparisonMode == ConfigurationVersionComparisonMode.Explicit
-            ? _localizer["Snapshots:Diff:Title", ConfigurationSnapshotDisplayFormatter.VersionLabel(origin),
-                ConfigurationSnapshotDisplayFormatter.VersionLabel(target)]
-            : _comparisonMode == ConfigurationVersionComparisonMode.Previous
-            ? _localizer["Snapshots:Compare:AgainstPrevious", VersionText(origin), VersionText(target)]
-            : _localizer["Snapshots:Compare:AgainstCurrent", VersionText(origin), VersionText(target)]
-        : _localizer["Snapshots:Compare:NoSelection"];
-    public string ComparisonSubtitle => _comparisonMode == ConfigurationVersionComparisonMode.Previous
-        ? _localizer["Snapshots:Compare:PreviousPair"] : _localizer["Snapshots:Compare:CurrentOnly"];
+    public bool HasVersion(long id) => _versions.Any(item => item.SnapshotId == id);
 
     /// <summary>
     /// Reloads the bounded list and compares the retained selection, or the third newest available capture against the latest.
     /// The accepted list remains available while refreshing; only the newest request can replace or invalidate it.
     /// </summary>
-    public Task LoadAsync() => _lifetime.RunAsync(async _ =>
+    public Task LoadAsync((long? Origin, long? Target)? selection = null) => _lifetime.RunAsync(async _ =>
     {
         long requestId = 0;
         _lifetime.TryApply(() =>
         {
             requestId = ++_loadRequestId;
+            if (selection is { } pair) _requested = pair;
             ++_comparisonRequestId;
             Loading = true;
             ComparisonLoading = false;
@@ -114,18 +98,15 @@ internal sealed class ConfigurationSnapshotsState : IAsyncDisposable
         catch (Exception exception) { result = Result.Failure<IReadOnlyList<ConfigurationSnapshotSummary>>(exception.Message); }
 
         string? failure = null;
-        long? origin = null;
-        long? target = null;
-        var mode = ConfigurationVersionComparisonMode.Current;
+        var accepted = false;
         _lifetime.TryApply(() =>
         {
             if (requestId != _loadRequestId) return;
             Loading = false;
-            var error = result;
             var versions = result.Data;
             if (result.IsFailure() || versions is null)
             {
-                failure = ErrorText = string.IsNullOrWhiteSpace(error.Message) ? _loadFailedText : error.Message;
+                failure = ErrorText = string.IsNullOrWhiteSpace(result.Message) ? _loadFailedText : result.Message;
                 if (_versions.Count > 0) StaleVersions = _versions;
                 _versions = [];
                 HasLoadedVersions = false;
@@ -136,99 +117,84 @@ internal sealed class ConfigurationSnapshotsState : IAsyncDisposable
             ObservedAt = DateTimeOffset.UtcNow;
             _versions = Array.AsReadOnly(versions.OrderByDescending(static version => version.SnapshotId).ToArray());
             HasLoadedVersions = true;
-            if (CurrentVersion is not { } current) { ResetSelection(); return; }
-            var selected = SelectedHistoryVersion is { } selectedVersion
-                ? _versions.FirstOrDefault(version => version.SnapshotId == selectedVersion) : null;
-            selected ??= _versions[Math.Min(2, _versions.Count - 1)];
-            if (_comparisonMode == ConfigurationVersionComparisonMode.Explicit
-                && OriginVersion is { } retainedOrigin && TargetVersion is { } retainedTarget
-                && _versions.Any(version => version.SnapshotId == retainedOrigin)
-                && _versions.Any(version => version.SnapshotId == retainedTarget))
-            {
-                origin = retainedOrigin;
-                target = retainedTarget;
-                mode = ConfigurationVersionComparisonMode.Explicit;
-            }
-            else if (_comparisonMode == ConfigurationVersionComparisonMode.Previous && PreviousVersion(selected) is { } previous)
-            {
-                origin = previous.SnapshotId;
-                target = selected.SnapshotId;
-                mode = ConfigurationVersionComparisonMode.Previous;
-            }
-            else
-            {
-                origin = selected.SnapshotId;
-                target = current.SnapshotId;
-            }
+            accepted = true;
         });
         ReportFailure(failure);
-        if (origin is { } originVersion && target is { } targetVersion && !IsDisposed && requestId == _loadRequestId)
-            await LoadComparisonAsync(originVersion, targetVersion,
-                mode == ConfigurationVersionComparisonMode.Previous ? targetVersion : originVersion, mode);
+        if (accepted && !IsDisposed && requestId == _loadRequestId)
+            await CompareRequestedAsync();
     });
 
-    /// <summary>Compares loaded saved snapshots, including equal or reversed pairs.</summary>
-    public Task SelectComparisonAsync(long originVersion, long targetVersion) =>
-        LoadComparisonAsync(originVersion, targetVersion, originVersion, ConfigurationVersionComparisonMode.Explicit);
+    /// <summary>Applies the URL selection once, including a change during an outstanding list read.</summary>
+    public Task ApplyRouteAsync(long? origin, long? target) =>
+        _requested == (origin, target) ? Task.CompletedTask : SelectComparisonAsync(origin, target);
 
-    /// <summary>Compares a ledger selection with the latest saved snapshot, including an equal latest pair.</summary>
-    public Task SelectVersionAsync(long version) => CurrentVersion is { } current
-        ? LoadComparisonAsync(version, current.SnapshotId, version, ConfigurationVersionComparisonMode.Current)
-        : ClearSelectionAsync();
+    /// <summary>Compares loaded snapshots, including equal or reversed pairs. Missing IDs use the list defaults.</summary>
+    public Task SelectComparisonAsync(long? origin, long? target) => SelectAsync(origin, target, origin);
 
-    public Task CompareWithPreviousAsync(ConfigurationSnapshotSummary version) => PreviousVersion(version) is { } previous
-        ? LoadComparisonAsync(previous.SnapshotId, version.SnapshotId, version.SnapshotId, ConfigurationVersionComparisonMode.Previous)
-        : ClearSelectionAsync();
+    public Task SelectVersionAsync(long version) => SelectComparisonAsync(version, CurrentVersion?.SnapshotId);
 
-    private Task ClearSelectionAsync() => _lifetime.RunAsync(_ =>
+    public Task CompareWithPreviousAsync(ConfigurationSnapshotSummary version)
     {
+        var previous = _versions.SkipWhile(item => item.SnapshotId != version.SnapshotId).Skip(1).FirstOrDefault();
+        if (previous is not null) return SelectAsync(previous.SnapshotId, version.SnapshotId, version.SnapshotId);
         _lifetime.TryApply(ResetSelection);
         return Task.CompletedTask;
-    });
+    }
 
-    private Task LoadComparisonAsync(long originVersion, long targetVersion, long selectedHistoryVersion,
-        ConfigurationVersionComparisonMode mode) => _lifetime.RunAsync(async _ =>
+    private Task SelectAsync(long? origin, long? target, long? selected)
     {
+        _requested = (origin, target);
+        return Loading || !HasLoadedVersions ? Task.CompletedTask : CompareRequestedAsync(selected);
+    }
+
+    private Task CompareRequestedAsync(long? selected = null) => _lifetime.RunAsync(async _ =>
+    {
+        var origin = _requested.Origin ?? _versions.Take(3).LastOrDefault()?.SnapshotId;
+        var target = _requested.Target ?? CurrentVersion?.SnapshotId;
+        if (origin is not { } originVersion || target is not { } targetVersion ||
+            !HasVersion(originVersion) || !HasVersion(targetVersion))
+        {
+            _lifetime.TryApply(() =>
+            {
+                ResetSelection();
+                // Keep the exact IDs visible so correcting one side preserves the other selection.
+                OriginVersion = origin;
+                TargetVersion = target;
+                if (_requested != default) ComparisonError = _localizer["Snapshots:Compare:OutsideList"];
+            });
+            return;
+        }
+
         var key = new VersionComparisonCacheKey(originVersion, targetVersion);
         long requestId = 0;
         var needsLoad = false;
-        string? failure = null;
         _lifetime.TryApply(() =>
         {
             requestId = ++_comparisonRequestId;
-            SelectedHistoryVersion = selectedHistoryVersion;
-            OriginVersion = originVersion;
-            TargetVersion = targetVersion;
-            _comparisonMode = mode;
+            SelectedHistoryVersion = selected ?? origin;
+            OriginVersion = origin;
+            TargetVersion = target;
             SelectedComparison = null;
             ComparisonLoading = false;
             ComparisonError = null;
-            if (!_versions.Any(version => version.SnapshotId == originVersion)
-                || !_versions.Any(version => version.SnapshotId == targetVersion))
-            {
-                failure = ComparisonError = _loadFailedText;
-                return;
-            }
             if (_comparisonCache.TryGetValue(key, out var cached)) SelectedComparison = cached;
             else { ComparisonLoading = true; needsLoad = true; }
         });
-        ReportFailure(failure);
         if (!needsLoad) return;
 
         Result<ConfigurationSnapshotComparison> result;
         try { result = await _compareVersions(originVersion, targetVersion); }
         catch (OperationCanceledException) { throw; }
         catch (Exception exception) { result = Result.Failure<ConfigurationSnapshotComparison>(exception.Message); }
-        failure = null;
+        string? failure = null;
         _lifetime.TryApply(() =>
         {
             if (requestId != _comparisonRequestId) return;
             ComparisonLoading = false;
-            var error = result;
             var comparison = result.Data;
             if (result.IsFailure() || comparison is null)
             {
-                failure = ComparisonError = string.IsNullOrWhiteSpace(error.Message) ? _loadFailedText : error.Message;
+                failure = ComparisonError = string.IsNullOrWhiteSpace(result.Message) ? _loadFailedText : result.Message;
                 return;
             }
             _comparisonCache[key] = comparison;
@@ -251,15 +217,6 @@ internal sealed class ConfigurationSnapshotsState : IAsyncDisposable
         if (failure is not null && !IsDisposed) _reportError($"{_loadFailedText}: {failure}");
     }
 
-    private static string VersionText(long version) => ConfigurationSnapshotDisplayFormatter.VersionLabel(version);
-
-    private ConfigurationSnapshotSummary? PreviousVersion(ConfigurationSnapshotSummary version)
-    {
-        var index = _versions.ToList().FindIndex(candidate => candidate.SnapshotId == version.SnapshotId);
-        return index >= 0 && index + 1 < _versions.Count ? _versions[index + 1] : null;
-    }
-
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();
-    private enum ConfigurationVersionComparisonMode { Current, Previous, Explicit }
     private readonly record struct VersionComparisonCacheKey(long OriginVersion, long TargetVersion);
 }

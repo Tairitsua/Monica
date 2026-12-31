@@ -15,6 +15,8 @@ Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and includ
 
 For a job missing from the expected category, check the execution contract. The catalog recognizes `IJob` with `JobConfig.CronSchedule` as recurring. A parameterless `IJob` without a schedule and a typed `IJob<TArgs>` are triggered jobs. Only the typed form has a payload type. See `$monica-infra-jobs` → `references/scheduler.md#declare-recurring-and-triggered-jobs`.
 
+Use `/building-blocks/catalog?runtime=assigned` for local and shared placement, including unobserved units. `runtime=working` requires `IsWorkingInCurrentHost`. Inspect the unit's own runtime evidence separately from role coverage. A failed worker can coexist with a callable handler on the same active owner. Follow the role links to inspect deployment or compiled dependencies when the relevant discovery pages are authorized.
+
 ## Read and share enum reference entries
 
 `BuildingBlocksFacade.GetEnumReferenceAsync()` reads public enums from the host's discovered business assemblies. The page retains its last successful capture if refresh fails. Search requires all terms to match one entry in the assembly, enum, or member pane. Share a selection through `q`, `assembly`, `enum`, and `member`. For colliding short names, the page links using full identities. Copy commands provide the assembly identity, enum name, member name, or member list in declaration order.

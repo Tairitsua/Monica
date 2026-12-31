@@ -93,6 +93,8 @@ builder.AddMonica(monica =>
 });
 ```
 
+Each instrument snapshot requires an opaque `InstrumentId` assigned by the collector. Use this ID for selection and correlation across snapshots within the same collector lifetime. Identical meter and instrument names can belong to distinct instruments. Both JSON and diagnostic Prometheus exports include the collector ID.
+
 The series page opens searchable instrument and tag-set dialogs. Picking a result updates the exact series in the address. Closing a picker keeps the previous selection. Export reads a bounded snapshot on demand. The JSON and diagnostic Prometheus tabs share that snapshot until the next explicit read. Closing the dialog clears the preview and discards late results.
 
 | Option | Default | Local collector behavior |

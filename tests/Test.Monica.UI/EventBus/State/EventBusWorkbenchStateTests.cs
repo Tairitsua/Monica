@@ -82,6 +82,7 @@ public sealed class EventBusWorkbenchStateTests
         capture.Providers.Where(provider => !provider.IsDistributed).Should().HaveCount(4);
         var defaultLocal = capture.Providers.Single(provider => provider.ServiceKey is null && !provider.IsDistributed);
         var external = capture.Providers.Single(provider => provider.ServiceKey == "external" && provider.IsDistributed);
+        defaultLocal.HasOptionDiagnostics.Should().BeTrue();
         defaultLocal.SubscriptionCount.Should().Be(1);
         defaultLocal.ActiveSubscriptionCount.Should().Be(1);
         external.SubscriptionCount.Should().Be(1);
@@ -89,6 +90,7 @@ public sealed class EventBusWorkbenchStateTests
         external.UnhealthyTopicCount.Should().Be(2);
         external.ProviderType.Should().Be(EventBusProviderKind.Unknown, "the recording seam has no registered provider-module metadata");
         external.Capabilities.Should().Be(EventBusProviderCapabilities.None);
+        external.HasOptionDiagnostics.Should().BeFalse();
         external.UniqueId.Should().NotBe(defaultLocal.UniqueId);
         capture.Providers.Single(provider => provider.ServiceKey == "default" && !provider.IsDistributed).SubscriptionCount.Should().Be(1);
         capture.Providers.Single(provider => provider.ServiceKey == "orders" && !provider.IsDistributed).SubscriptionCount.Should().Be(1);

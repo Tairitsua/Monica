@@ -1,0 +1,60 @@
+.aiw-page .aiw-sources { padding: 16px 20px; }
+.aiw-page .aiw-sources-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.aiw-page .aiw-sources-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.aiw-page .aiw-sources-title h2 { font-size: 15px; font-weight: 600; }
+.aiw-page .aiw-sources-title p { color: var(--mo-color-text-muted); font-size: 12.5px; }
+.aiw-page .aiw-sources-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.aiw-page .aiw-sources-body { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--mo-color-divider); }
+.aiw-page .aiw-source-group { display: flex; flex-direction: column; gap: 8px; }
+.aiw-page .aiw-source-group-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.aiw-page .aiw-path-rows { display: flex; flex-direction: column; gap: 8px; }
+.aiw-page .aiw-path-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: var(--mo-radius-tile);
+    background: var(--mo-color-background);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
+}
+.aiw-page .aiw-path-row.is-missing {
+    background: color-mix(in srgb, var(--mo-color-warning) 7%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-warning) 34%, transparent);
+}
+.aiw-page .aiw-path-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.aiw-page .aiw-path-top code { font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; }
+.aiw-page .aiw-path-skills { color: var(--mo-color-text-muted); font-size: 12px; }
+.catalog-head small,.name small { display:block; color:var(--mo-color-text-muted); font-size:12px; font-weight:400; }
+.total { color:var(--mo-color-text-muted); font-size:17px; }
+.total strong { font-size:42px; line-height:1.2; font-weight:500; color:var(--mo-color-text); }
+.skill-split { display:grid; grid-template-columns:minmax(0,1.38fr) minmax(345px,1fr); }
+.tools select { width:fit-content; max-width:42%; }
+.native, .native a, .skill, .skill button, .count { display:flex; align-items:center; gap:10px; }
+.skill { border:1px solid transparent; border-radius:10px; min-height:68px; padding:10px 12px; gap:15px; }
+.skill.active,.skill:hover { background:color-mix(in srgb,var(--mo-color-accent) 6%,var(--mo-color-surface)); }
+.skill.active { border-color:color-mix(in srgb,var(--mo-color-accent) 45%,var(--mo-color-border)); }
+.skill button { font:inherit; font-size:13px; cursor:pointer; background:none; border:none; color:inherit; width:100%; padding:0; text-align:start; min-width:0; }
+.glyph { display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:10px; background:color-mix(in srgb,var(--mo-color-accent) 10%,transparent); color:var(--mo-color-accent); }
+.skill.active .glyph { color:var(--mo-color-surface); background:var(--mo-color-accent); }
+.name { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:600; }
+.name small { font:12px var(--mo-font-family-mono,monospace); margin-top:4px; }
+.count { color:var(--mo-color-text-muted); font-size:12px; gap:4px; }
+.skill .aiw-status-text { min-width:72px; }
+.selected { border-inline-start:1px solid var(--mo-color-divider); }
+.selected .notice { padding:10px; background:var(--mo-color-surface-muted); border-radius:8px; }
+@container ai-workspace (max-width:850px) {
+    .selected { grid-row:1; border:0; border-bottom:1px solid var(--mo-color-divider); }
+    .skill-split { grid-template-columns:minmax(0,1fr); }
+    .skill .count { display:none; }
+    .skill { padding:9px 7px; gap:6px; }
+    .skill .aiw-status-text { min-width:0; font-size:11px; }
+}
+@container ai-workspace (max-width:455px) {
+    .skill .glyph { display:none; }
+}
+
+.origin,.links a { display:inline-flex; align-items:center; gap:5px; max-width:100%; }
+.links a ::deep .mo-icon { flex:none; }
+.links { padding-block:10px; border-top:1px solid var(--mo-color-divider); }
+.links:last-child { padding-bottom:0; }
+.skill:not(.active) .glyph.file { color:var(--mo-color-info); background:color-mix(in srgb,var(--mo-color-info) 10%,transparent); }

@@ -113,7 +113,7 @@ public sealed class ExceptionDiagnosticProjectionTests
     [Fact]
     public void Capture_WhenTheTransportExtractsAResponse_ShouldKeepRemoteJsonOutsideTheLocalMessage()
     {
-        var remoteResponse = CreateLegacyResponse();
+        var remoteResponse = CreateRemoteResponse();
         var exception = new ExtractedTransportException(
             "Actor invocation failed: " + remoteResponse.GetRawText(), remoteResponse);
         var diagnostics = ExceptionDiagnosticProjection.GetOrCreate(Result.Failure("Safe failure"));
@@ -139,13 +139,14 @@ public sealed class ExceptionDiagnosticProjectionTests
     }
 
     [Fact]
-    public void CaptureRemote_WhenLegacyChainsRepeatAStack_ShouldReplaceThemWithOneExceptionReference()
+    public void CaptureRemote_WhenChainNodesShareAnException_ShouldResolveBothReferencesToOneStack()
     {
-        var remote = ExceptionDiagnosticProjection.CaptureRemote(CreateLegacyResponse(), "fixture-actor", 500);
+        var remote = ExceptionDiagnosticProjection.CaptureRemote(CreateRemoteResponse(), "fixture-actor", 500);
 
         Assert.NotNull(remote);
         Assert.NotNull(remote.Diagnostics);
         var entry = Assert.Single(remote.Diagnostics.Exceptions);
+        Assert.Equal(entry.Id, remote.Diagnostics.ExceptionId);
         Assert.Contains(entry.StackTrace, frame => frame.Contains("Database.Save()", StringComparison.Ordinal));
         Assert.NotNull(remote.Chain);
         var chain = Assert.IsType<JsonObject>(remote.Chain);
@@ -159,7 +160,41 @@ public sealed class ExceptionDiagnosticProjectionTests
     }
 
     [Fact]
-    public void CaptureRemote_WhenResponseAlreadyUsesDiagnostics_ShouldRetainItsGraphAndCorrelation()
+    public void CaptureRemote_WhenInlineStacksHaveNoCatalog_ShouldDiscardPrivateDetailsAndUnresolvedReferences()
+    {
+        var payload = JsonSerializer.SerializeToElement(new
+        {
+            code = 500,
+            message = "Remote failure",
+            metadata = new
+            {
+                exception = new { message = "secret", method = "POST", path = "/secret" },
+                chain = new
+                {
+                    operation = "Save",
+                    result = "secret failure",
+                    exceptionId = "missing",
+                    exceptionMessage = new[] { "at secret()" }
+                }
+            }
+        });
+
+        var remote = ExceptionDiagnosticProjection.CaptureRemote(payload);
+
+        Assert.NotNull(remote);
+        Assert.Null(remote.Diagnostics);
+        Assert.Null(remote.Method);
+        Assert.Null(remote.Path);
+        var chain = Assert.IsType<JsonObject>(remote.Chain);
+        Assert.Equal("Save", chain["operation"]!.GetValue<string>());
+        Assert.Equal("Exception", chain["result"]!.GetValue<string>());
+        Assert.False(chain.ContainsKey("exceptionId"));
+        Assert.False(chain.ContainsKey("exceptionMessage"));
+        Assert.DoesNotContain("secret", JsonSerializer.Serialize(remote, Json), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CaptureRemote_WhenResponseHasACatalog_ShouldRetainItsGraphAndCorrelation()
     {
         var result = Result.Failure("Remote operation failed", ResultStatus.InternalError)
             .SetError(new ResultError("remote.failed", "remote-trace", "remote-service"));
@@ -335,10 +370,15 @@ public sealed class ExceptionDiagnosticProjectionTests
               "code": 500,
               "message": "Cannot open C:\\updates\\u00601.txt",
               "metadata": {
-                "exception": {
-                  "type": "System.IO.IOException",
-                  "message": "Cannot open C:\\updates\\u00601.txt",
-                  "stackTrace": ["   at Workflow.Invoke(Func\u00601 callback)"]
+                "diagnostics": {
+                  "schemaVersion": 1,
+                  "exceptionId": "file",
+                  "exceptions": [{
+                    "id": "file",
+                    "type": "System.IO.IOException",
+                    "message": "Cannot open C:\\updates\\u00601.txt",
+                    "stackTrace": ["   at Workflow.Invoke(Func\u00601 callback)"]
+                  }]
                 }
               }
             }
@@ -359,7 +399,7 @@ public sealed class ExceptionDiagnosticProjectionTests
     [InlineData("[]")]
     [InlineData("42")]
     [InlineData("{\"metadata\":false}")]
-    [InlineData("{\"code\":{},\"message\":[],\"metadata\":{\"exception\":42,\"chain\":\"invalid\",\"diagnostics\":false}}")]
+    [InlineData("{\"code\":{},\"message\":[],\"metadata\":{\"chain\":\"invalid\",\"diagnostics\":false}}")]
     [InlineData("{\"code\":500,\"metadata\":{\"diagnostics\":{\"exceptions\":[null,42,{\"stackTrace\":false}]}}}")]
     public void CaptureRemote_WhenRemoteFieldsAreMalformed_ShouldNotThrow(string json)
     {
@@ -426,7 +466,7 @@ public sealed class ExceptionDiagnosticProjectionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void CaptureRemote_WhenLegacyAggregateHasMultipleBranches_ShouldPreserveCausesAndOwnStacks(bool withStacks)
+    public void CaptureRemote_WhenAnAggregateHasMultipleBranches_ShouldPreserveCausesAndOwnStacks(bool withStacks)
     {
         Exception[] branches =
         [
@@ -441,18 +481,11 @@ public sealed class ExceptionDiagnosticProjectionTests
         }
         Exception aggregate = new AggregateException("Parallel operations failed", branches);
         if (withStacks) aggregate = ThrowAndCatch(aggregate);
-        var legacyStack = aggregate.ToString().Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
-        var payload = JsonSerializer.SerializeToElement(new
-        {
-            code = 500,
-            message = "Remote execution failed",
-            metadata = new
-            {
-                exception = new { type = aggregate.GetType().FullName, message = aggregate.Message, stackTrace = legacyStack }
-            }
-        });
+        var result = Result.Failure("Remote execution failed", ResultStatus.InternalError);
+        var diagnostics = ExceptionDiagnosticProjection.GetOrCreate(result);
+        diagnostics.ExceptionId = ExceptionDiagnosticProjection.Capture(diagnostics, aggregate);
 
-        var remote = ExceptionDiagnosticProjection.CaptureRemote(payload);
+        var remote = ExceptionDiagnosticProjection.CaptureRemote(result, Json);
 
         Assert.NotNull(remote);
         Assert.NotNull(remote.Diagnostics);
@@ -476,6 +509,45 @@ public sealed class ExceptionDiagnosticProjectionTests
 
         static string[] OwnFrames(Exception exception) => exception.StackTrace?
             .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+    }
+
+    [Fact]
+    public void CaptureRemote_WhenTheCatalogExceedsItsLimits_ShouldBoundEntriesAndKeepOnlyResolvedReferences()
+    {
+        var message = new string('x', 6_000);
+        var stackTrace = Enumerable.Repeat("at Worker.Process()", 200).ToArray();
+        var exceptions = Enumerable.Range(0, 100).Select(index => new
+        {
+            id = $"failure-{index}",
+            type = "System.InvalidOperationException",
+            message = index == 0 ? message : "Branch failed",
+            stackTrace = index == 0 ? stackTrace : Array.Empty<string>(),
+            innerExceptionIds = index == 0 ? new[] { "failure-1", "failure-99" } : Array.Empty<string>()
+        }).ToArray();
+        var payload = JsonSerializer.SerializeToElement(new
+        {
+            code = 500,
+            metadata = new
+            {
+                diagnostics = new { schemaVersion = 1, exceptionId = "failure-0", exceptions },
+                chain = new { operation = "Last branch", exceptionId = "failure-99" }
+            }
+        });
+
+        var remote = ExceptionDiagnosticProjection.CaptureRemote(payload);
+
+        Assert.NotNull(remote);
+        Assert.True(remote.Truncated);
+        Assert.NotNull(remote.Diagnostics);
+        Assert.True(remote.Diagnostics.Truncated);
+        Assert.True(remote.Diagnostics.Exceptions.Count < exceptions.Length);
+        var root = Assert.Single(remote.Diagnostics.Exceptions, entry => entry.Id == remote.Diagnostics.ExceptionId);
+        Assert.True(root.Truncated);
+        Assert.True(root.Message.Length < message.Length);
+        Assert.True(root.StackTrace.Length < stackTrace.Length);
+        var retainedCause = Assert.Single(root.InnerExceptionIds!);
+        Assert.Contains(remote.Diagnostics.Exceptions, entry => entry.Id == retainedCause);
+        Assert.False(Assert.IsType<JsonObject>(remote.Chain).ContainsKey("exceptionId"));
     }
 
     [Fact]
@@ -537,42 +609,28 @@ public sealed class ExceptionDiagnosticProjectionTests
         Assert.Contains("Diagnostic detail", JsonSerializer.Serialize(result, Json), StringComparison.Ordinal);
     }
 
-    private static JsonElement CreateLegacyResponse()
+    private static JsonElement CreateRemoteResponse()
     {
-        string[] legacyStack =
-        [
-            "System.InvalidOperationException: Remote storage failed",
-            "   at Database.Save()",
-            "   at FlightActor.Update()"
-        ];
-        return JsonSerializer.SerializeToElement(new
-        {
-            code = 500,
-            message = "Remote request failed",
-            metadata = new
+        const string exceptionId = "storage";
+        var result = Result.Failure("Remote request failed", ResultStatus.InternalError)
+            .SetError(new ResultError("internal.unexpected", "remote-trace-123", "flight-actor-host"))
+            .SetMetadata("chain", new
             {
-                error = new { code = "internal.unexpected", traceId = "remote-trace-123", service = "flight-actor-host" },
-                exception = new
-                {
-                    type = "System.InvalidOperationException",
-                    message = "Remote storage failed",
-                    stackTrace = legacyStack,
-                    method = "PUT",
-                    path = "/actors/FlightActor/flight-123/method/Update"
-                },
-                chain = new
-                {
-                    type = "Rpc",
-                    operation = "FlightActor.Update",
-                    result = "Error[5ms]",
-                    exceptionMessage = legacyStack,
-                    children = new[]
-                    {
-                        new { type = "Database", operation = "INSERT", result = "Error[1ms]", exceptionMessage = legacyStack }
-                    }
-                }
-            }
+                operation = "FlightActor.Update",
+                exceptionId,
+                children = new[] { new { operation = "INSERT", exceptionId } }
+            });
+        var document = ExceptionDiagnosticProjection.GetOrCreate(result);
+        document.Request = new DiagnosticRequest("PUT", "/actors/FlightActor/flight-123/method/Update", null, DateTime.UnixEpoch);
+        document.ExceptionId = exceptionId;
+        document.Exceptions.Add(new ExceptionDiagnosticEntry
+        {
+            Id = exceptionId,
+            Type = "System.InvalidOperationException",
+            Message = "Remote storage failed",
+            StackTrace = ["at Database.Save()", "at FlightActor.Update()"]
         });
+        return JsonSerializer.SerializeToElement(result, Json);
     }
 
     private static Exception ThrowAndCatch(Exception exception)

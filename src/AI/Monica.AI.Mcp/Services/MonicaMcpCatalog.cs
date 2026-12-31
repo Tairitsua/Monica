@@ -69,26 +69,15 @@ internal sealed class MonicaMcpCatalog : IAsyncDisposable
     /// <summary>
     /// Gets management metadata for local servers and external clients.
     /// </summary>
-    public async Task<IReadOnlyList<McpCatalogEntryInfo>> GetEntriesAsync(
+    public async Task<IReadOnlyList<McpCapabilityEntry>> GetEntriesAsync(
         AgentCapabilityState state,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(state);
-        var entries = _localCatalog.GetEntries(state, _exposureState.TryGetSnapshot()).ToList();
+        var entries = _localCatalog.GetEntries(state, _exposureState.TryGetSnapshot());
         var externalEntries = await _externalClientPool.GetEntriesAsync(cancellationToken);
         entries.AddRange(externalEntries.Select(entry => entry.ToInfo(state)));
         return entries;
-    }
-
-    /// <summary>
-    /// Gets MCP management metadata in the shared capability shape.
-    /// </summary>
-    public async Task<IReadOnlyList<AgentCapabilityEntryInfo>> GetCapabilityEntriesAsync(
-        AgentCapabilityState state,
-        CancellationToken cancellationToken = default)
-    {
-        var entries = await GetEntriesAsync(state, cancellationToken);
-        return entries.Select(McpCapabilityProjection.ToCapabilityInfo).ToList();
     }
 
     /// <summary>

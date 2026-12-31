@@ -24,59 +24,24 @@
     }
   },
   "SubscriptionTable": {
-    "Columns": {
-      "Handler": "Handler",
-      "Actions": "Actions"
-    },
     "Labels": {
-      "TestListening": "Test listener active",
       "RuntimeError": "Last error: {0} ({1})"
-    }
-  },
-  "SubscriptionFilter": {
-    "Clear": "Clear Filters",
-    "Provider": "Provider",
-    "Scope": "Scope",
-    "DiscoveryMode": "Discovery Mode",
-    "Search": "Search",
-    "Options": {
-      "All": "All"
     }
   },
   "SubscriptionLifecycle": {
     "Actions": {
       "Test": "Test subscription",
       "Deactivate": "Deactivate subscription",
-      "Remove": "Remove subscription",
       "Activate": "Activate subscription"
     }
   },
   "SubscriptionDetail": {
-    "Title": "Subscription Details",
-    "Sections": {
-      "HandlerInformation": "Handler Information",
-      "Lifecycle": "Lifecycle",
-      "Runtime": "Runtime Status",
-      "Metadata": "Metadata"
-    },
     "Fields": {
       "SubscriptionId": "Subscription ID",
       "EventType": "Event Type",
-      "TopicName": "Topic",
-      "ServiceKey": "Service Key",
-      "HandlerType": "Handler Type",
-      "DeclaringType": "Declaring Type",
-      "MethodName": "Method Name",
-      "MethodSignature": "Method Signature",
-      "HandlerFactory": "Handler Factory"
-    },
-    "Timeline": {
-      "Created": "Created",
-      "Activated": "Activated",
-      "Deactivated": "Deactivated"
+      "TopicName": "Topic"
     },
     "Runtime": {
-      "NoData": "The provider has not reported runtime status for this topic yet.",
       "StateSince": "In state since",
       "Provider": "Reporting provider",
       "ConsecutiveFailures": "Consecutive failures",
@@ -90,49 +55,25 @@
       "LastError": "Last error",
       "LastErrorAt": "Last error at",
       "ExceptionDetails": "Exception details"
-    },
-    "States": {
-      "NotSelected": "No subscription selected."
     }
   },
   "Providers": {
-    "Card": {
-      "ViewDetails": "View Details"
-    },
     "Detail": {
-      "Tabs": {
-        "Info": "Provider Info",
-        "Options": "Configuration",
-        "Subscriptions": "Subscriptions"
-      },
       "Fields": {
-        "ProviderType": "Provider Type",
         "ServiceKey": "Service Key",
-        "BusMode": "Event Bus Mode",
         "ImplementationType": "Declared provider module",
         "Capabilities": "Capabilities"
-      },
-      "States": {
-        "NoSubscriptions": "This provider has no related subscriptions."
       },
       "Options": {
         "NoDedicatedConfiguration": "This provider uses shared infrastructure and has no dedicated module configuration projection.",
         "AccessDenied": "You are not authorized to inspect this provider's configuration diagnostics.",
-        "LoadFailed": "Configuration diagnostics are unavailable. The ModuleSystem diagnostics facade may not be registered for this host.",
-        "DefaultProfileFallback": "Service key '{0}' does not own a named option profile, so this view shows the provider module's shared default configuration."
+        "LoadFailed": "Configuration diagnostics are unavailable. The ModuleSystem diagnostics facade may not be registered for this host."
       }
     },
     "Capabilities": {
       "BulkPublish": "Bulk Publish",
       "Streaming": "Streaming",
-      "DeadLetterQueue": "Dead Letter Queue",
-      "HasOptions": "Configuration",
-      "Basic": "Basic"
-    },
-    "Columns": {
-      "EventType": "Event Type",
-      "Topic": "Topic",
-      "DiscoveryMode": "Discovery Mode"
+      "DeadLetterQueue": "Dead Letter Queue"
     }
   },
   "TestPanel": {
@@ -227,8 +168,7 @@
   "Shared": {
     "Common": {
       "Yes": "Yes",
-      "No": "No",
-      "Close": "Close"
+      "No": "No"
     },
     "Labels": {
       "Unknown": "Unknown",
@@ -308,64 +248,29 @@
     "WhitespaceKey": "Whitespace key ({0} characters)"
   },
   "Registry": {
-    "RowsPerPage": "Rows per page",
-    "EventRoute": "Event / topic",
     "ProviderScope": "Provider / scope",
-    "Registration": "Registration",
-    "ReportedRuntime": "Reported runtime",
     "Inspect": "Inspect {0}",
-    "LocalRuntime": "Local · no transport report",
-    "NotReported": "Not reported",
-    "SearchPlaceholder": "Search event types, handlers, topics, or subscription IDs",
-    "ExactKey": "Match exact service key",
-    "EmptyKeyPlaceholder": "Empty value matches the empty key",
-    "AllRegistrations": "All registrations",
     "RemoveTitle": "Remove this subscription?",
     "RemoveHelp": "This removes the exact registration below. Activating it again requires a new subscription.",
     "RemoveListenerHelp": "Any diagnostic row listener owned by this circuit for this registration will be stopped first.",
     "Cancel": "Cancel",
-    "ConfirmRemove": "Remove subscription",
-    "MissingProviderSelection": "Selected provider is no longer present",
-    "NoMatches": "No registrations match these filters.",
-    "EmptyHost": "No visible handler registrations are present in this host."
+    "ConfirmRemove": "Remove subscription"
   },
   "Inspector": {
-    "FrozenCapture": "Frozen evidence · captured",
     "CounterScope": "Counts reflect this host and topic. Pending commits and consecutive failures show current values. Processing alone does not confirm business success.",
-    "NoTimestamp": "Not recorded",
     "CurrentIssue": "Current delivery problem",
     "FailedHelp": "The consumer has stopped and is no longer retrying.",
     "BlockedHelp": "At least one partition is blocked. Fix the cause and reinitialize the affected consumer. Other partitions may still receive messages.",
     "RecoveringHelp": "The provider is retrying automatically.",
     "RetainedError": "This is retained error evidence. It may remain after the reported topic has recovered.",
-    "RetainedErrors": "Latest {0} retained errors reported by the provider.",
-    "Routing": "Routing & lifecycle",
-    "RegistrationHelp": "Registry membership is independent of transport delivery.",
-    "LocalHelp": "This subscription runs in process. External topic status does not apply.",
-    "NoMetadata": "No metadata was recorded for this registration."
-  },
-  "Overview": {
-    "TopicInspector": "Topic runtime evidence"
+    "RetainedErrors": "Latest {0} retained errors reported by the provider."
   },
   "ProviderDirectory": {
-    "Registrations": "Registrations",
-    "Active": "Active registrations",
-    "ReportedProblems": "Reported topic problems",
-    "CountsHelp": "Active registrations describe registry membership, not successful delivery. The count includes recovering, blocked, and failed distributed topics for this service key, even those without a matching registry row."
+    "ReportedProblems": "Reported topic problems"
   },
   "ProviderInspector": {
-    "Title": "Provider details",
-    "Captured": "Captured",
-    "Scope": "This inspector freezes the selected provider and its subscription rows when opened. Capabilities describe the provider contract; they are not a live transport availability check.",
     "CapabilitiesHelp": "These capabilities are declared by the provider. No publish or connection test is performed here.",
-    "LoadingOptions": "Checking access and loading redacted configuration…",
-    "SubscriptionScope": "{0} captured rows belong to this exact service key and bus scope. Registration and reported topic runtime are independent states.",
-    "Registration": "Registration",
-    "Runtime": "Topic runtime",
-    "NotApplicable": "Not applicable to local bus",
-    "NotReported": "Not reported",
-    "NotSelected": "No provider selected.",
-    "ReloadOptions": "Reload configuration"
+    "LoadingOptions": "Checking access and loading redacted configuration…"
   },
   "TestBench": {
     "Accepted": "Publish accepted by the provider.",

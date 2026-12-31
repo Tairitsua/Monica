@@ -9,9 +9,7 @@ public partial class ConfigurationHistoryPage
     [SupplyParameterFromQuery(Name = "groupId")] private string? GroupId { get; set; }
     [SupplyParameterFromQuery(Name = "from")] private string? From { get; set; }
     [SupplyParameterFromQuery(Name = "to")] private string? To { get; set; }
-    [SupplyParameterFromQuery(Name = "tab")] private string? PreviousLedger { get; set; }
-    [SupplyParameterFromQuery(Name = "view")] private string? View { get; set; }
-    private string? Ledger => View ?? PreviousLedger;
+    [SupplyParameterFromQuery(Name = "view")] private string? Ledger { get; set; }
     [SupplyParameterFromQuery(Name = "selected")] private string[]? SelectedIds { get; set; }
     private HashSet<string> Selection => new(SelectedIds ?? [], StringComparer.OrdinalIgnoreCase);
     private static readonly (int Days, string Key)[] DatePresets = [(0, "Console:History:All"), (1, "Console:History:Today"), (7, "Console:History:Week"), (30, "Console:History:Month")];
@@ -63,7 +61,7 @@ public partial class ConfigurationHistoryPage
         var view = tab switch { 1 => "groups", 2 => "snapshots", _ => (string?)null };
         NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
-            ["view"] = view, ["tab"] = null, ["originId"] = null, ["targetId"] = null,
+            ["view"] = view, ["originId"] = null, ["targetId"] = null,
             ["comparison"] = null, ["changes"] = null, ["q"] = null
         }), replace: true);
     }

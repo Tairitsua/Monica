@@ -9,11 +9,15 @@
 | `/ai/chat` | Interactive streaming chat, trajectory inspection, attachments, and per-conversation settings. |
 | `/ai/models` | Runtime provider & model overrides, model discovery, and explicit connection/inference probes. |
 | `/ai/capabilities` | Runtime skills catalog, gate status, and file-root diagnostics. |
-| `/ai/mcp` | Inbound/outbound MCP servers, external profiles, connectivity tests, and skill-pack export. |
+| `/ai/mcp` | External connections and project-defined services, connectivity tests and skill-pack export. |
+| `/ai/tools` | Assistant tools and [MCP publication manifests](tool-publication.md). |
 
 - Grant `AI.View` for provider and skill metadata. Provider details, changes, probes and skill management require `AI.Manage`. API keys remain write-only. [HTTP provider discovery](chat-and-providers.md#register-providers-and-models) needs separate registration.
-- The chat route, streaming operations, attachments and history require `AI.Chat`. Opening evidence from chat also checks the target component's access. Provider and skill records require `AI.View`, and MCP records require `Mcp.View`. The authenticated circuit principal partitions history. Unauthenticated callers share a workspace partition.
+- The chat route, streaming operations, attachments and history require `AI.Chat`. The reference picker calls `AgentCapabilityFacade.GetReferenceCandidatesAsync()` and searches enabled entries locally. It only loads catalogs the caller can view. With no catalog permissions chat still works and the picker is empty. Opening evidence from chat also checks the target component's access. Provider and skill records require `AI.View`, and MCP records require `Mcp.View`. The authenticated circuit principal partitions history. Unauthenticated callers share a workspace partition.
+- The tool directory requires `AI.View`. Grant `Mcp.View` for MCP entries and `Mcp.Manage` to compare or export manifests. With `AI.Chat`, invocation links open the current conversation.
 - The MCP page requires `Mcp.View`. Grant `Mcp.Manage` for connection profiles, probes and skill pack export. [HTTP invocation](mcp.md) has its own permission. The scoped facades recheck caller access for each operation.
+
+For a catalog detail link, append `?inspect=` and the URL-escaped `entry.Key` to the owning page. Use `WorkbenchRoutes.AICapabilities` for skills and `WorkbenchRoutes.AIMcp` for MCP. Each route checks its own permission and resolves selections within its catalog. Add `&tab=tools` to inspect the tool list.
 
 Use `/ai/chat?session={id}` to reopen a conversation within the caller's history partition.
 
@@ -33,6 +37,6 @@ The system record inspector compares prompts that the user can already view. Whe
 
 - Chat replies and execution text display raw HTML as text. Catalog previews and chunk views allow HTML for host-authored Markdown. Register only trusted sources in the catalog.
 - `AIConfigurationFacade.TestProviderAsync` lists metadata. Confirm a live `TestModelAsync` inference probe only when its usage charges are acceptable.
-- The picker and clipboard share upload limits and validation. Text drafts last for the current visit. Uploaded attachments persist until discarded.
+- The picker and clipboard share upload limits and validation. Drafts stay with the loaded conversation until the circuit ends. Match models in chat or at `/ai/models` with `AI.Chat`. Estimates exclude staged attachments.
 - **External script approval:** when a file skill requires authorization at runtime, the transcript shows its script and arguments. Approve or reject there, or open the review for source details. Closing the review leaves the request pending. Use Stop to cancel the whole turn.
 - If the history catalog fails to load, reload it explicitly. The UI blocks automatic writes until the read succeeds.

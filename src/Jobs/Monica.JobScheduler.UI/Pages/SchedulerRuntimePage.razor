@@ -13,9 +13,7 @@
 
 <PageTitle>@L["Runtime:PageTitle"]</PageTitle>
 
-<SchedulerWorkspace @ref="_workspace" CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:Runtime:Title"]"
-                    Description="@L["Workspace:Pages:Runtime:Description"]"
-                    ActivePanelIndex="4">
+<SchedulerWorkspace @ref="_workspace" CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:Runtime:Title"]">
     @if (_state is { } state)
     {
         <div class="runtime-page">

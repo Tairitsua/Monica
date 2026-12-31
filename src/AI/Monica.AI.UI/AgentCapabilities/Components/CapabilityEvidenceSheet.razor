@@ -36,11 +36,11 @@ else
             <MoTab Label="@L["Workspace:Overview"]">
                 <div class="capability-evidence">
                     <div class="capability-evidence-toolbar">
-                        @if (entry.Kind == AgentCapabilityKind.Mcp && OnProbe.HasDelegate)
+                        @if (entry is McpCapabilityEntry target && OnProbe.HasDelegate)
                         {
                             <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
                                 <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
-                                        data-size="small" disabled="@Busy" @onclick="@(() => OnProbe.InvokeAsync(entry))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:Probe"]</button>
+                                        data-size="small" disabled="@Busy" @onclick="@(() => OnProbe.InvokeAsync(target))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:Probe"]</button>
                             </MoAuthorize>
                         }
                         @if (entry.Kind == AgentCapabilityKind.Skill && OnEntryChanged.HasDelegate) { @EntrySwitch(entry) }
@@ -84,20 +84,20 @@ else
                             </dl>
                         </section>
                     }
-                    else
+                    else if (entry is McpCapabilityEntry mcp)
                     {
                         <section class="capability-evidence-section">
                             <h3>@L["Workspace:ConnectionEvidence"]</h3>
                             <dl class="capability-evidence-facts">
                                 @Fact(L["Capabilities:Administration:SourceFilter"], L[AgentCapabilityPresentation.SourceKey(entry)])
-                                @Fact(L["Workspace:McpDirection"], L[AgentCapabilityPresentation.DirectionKey(entry)])
-                                @Fact(L["Capabilities:Administration:Transport"], (entry as McpCapabilityEntry)?.ExternalProfile?.TransportMode.ToString() ?? (entry as McpCapabilityEntry)?.TransportKind?.ToString() ?? "—")
+                                @Fact(L["Workspace:McpDirection"], L[AgentCapabilityPresentation.DirectionKey(mcp)])
+                                @Fact(L["Capabilities:Administration:Transport"], AgentCapabilityPresentation.Transport(mcp))
                                 @Fact(L["Capabilities:Administration:ProfileOwnership"], L[entry.IsUserManaged ? "Capabilities:Mcp:UserManaged" : "Capabilities:Administration:CodeManaged"])
-                                @if (((entry as McpCapabilityEntry)?.ExternalProfile?.Endpoint ?? (entry as McpCapabilityEntry)?.DisplayUrl ?? (entry as McpCapabilityEntry)?.EndpointPath) is { } endpoint)
+                                @if ((mcp.DisplayUrl ?? mcp.EndpointPath) is { } endpoint)
                                 {
                                     @Fact(L["Capabilities:Mcp:Endpoint"], endpoint, copy: true)
                                 }
-                                @if ((entry as McpCapabilityEntry)?.ExternalProfile is { } external)
+                                @if (mcp.ExternalProfile is { } external)
                                 {
                                     @Fact(L["Capabilities:Mcp:Dialog:Headers"], L[external.HasStoredHeaders ? "Capabilities:Mcp:HasHeaders" : "Capabilities:Mcp:Dialog:NoHeaders"])
                                     @Fact(L["Capabilities:Administration:AgentToolExposure"], ToggleText(external.IsAgentToolEnabled))
@@ -132,7 +132,7 @@ else
                     @if (entry.DiscoveryError is { } failure)
                     {
                         <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Error" Title="@L["Capabilities:Administration:DiscoveryFailed"]">
-                            @AgentCapabilityPresentation.Sanitize(entry, failure)
+                            @failure
                         </MoSemanticCallout>
                     }
                     else if (entry.Tools.Count == 0)
@@ -228,7 +228,7 @@ else
     [Parameter] public EventCallback<int> TabChanged { get; set; }
     [Parameter] public EventCallback Dismissed { get; set; }
     [Parameter] public EventCallback<bool> OnEntryChanged { get; set; }
-    [Parameter] public EventCallback<AgentCapabilityEntryInfo> OnProbe { get; set; }
+    [Parameter] public EventCallback<McpCapabilityEntry> OnProbe { get; set; }
     [Parameter] public RenderFragment? Commands { get; set; }
     [Parameter] public McpConnectivityTestResult? ProbeResult { get; set; }
     [Parameter] public string? ProbeError { get; set; }

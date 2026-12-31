@@ -169,7 +169,8 @@ internal sealed class EndpointRouteSkill : Skill<EndpointRouteSkill>
 }
 
 [ExcludeFromBusinessTypeDiscovery]
-internal sealed class TestMcpServer(string name, McpServerTransportKind transport = McpServerTransportKind.Http)
+internal sealed class TestMcpServer(string name, McpServerTransportKind transport = McpServerTransportKind.Http,
+    bool localTools = false)
     : McpServer<TestMcpServer>
 {
     public override McpServerDefinition Definition { get; } = new(name, "Test MCP server.")
@@ -178,6 +179,7 @@ internal sealed class TestMcpServer(string name, McpServerTransportKind transpor
     };
 
     public override McpServerTransportKind TransportKind => transport;
+    public override bool IsLocalToolEnabled => localTools;
 
     [SkillTool(Name = "ping", Description = "Returns the owning server name.")]
     public string Ping() => Definition.Name;

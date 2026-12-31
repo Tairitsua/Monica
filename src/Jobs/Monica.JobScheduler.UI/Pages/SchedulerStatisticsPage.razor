@@ -17,9 +17,7 @@
 <MoPageModule Asset="@ExecutionBuckets.Script" />
 <PageTitle>@L["Analytics:PageTitle"]</PageTitle>
 
-<SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:Statistics:Title"]"
-                    Description="@L["Workspace:Pages:Statistics:Description"]"
-                    ActivePanelIndex="3">
+<SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:Statistics:Title"]">
     @if (_state is { } state)
     {
         <div class="statistics-page">

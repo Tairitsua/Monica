@@ -1,6 +1,5 @@
 .ai-chat-page {
     box-sizing: border-box;
-    container: chat-page / inline-size;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -14,7 +13,7 @@
     flex: 1;
     width: 100%;
     min-width: 0;
-    min-height: 0;
+    min-height: 360px;
     overflow: hidden;
     border: 1px solid var(--mo-color-divider);
     border-radius: var(--mo-radius-panel, 12px);
@@ -106,14 +105,8 @@ dialog.ai-session-drawer::backdrop { background: var(--mo-color-overlay); }
 }
 .history-loading { flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--mo-color-text-muted); }
 .ai-chat-shell[data-short="true"] .ai-topbar { padding-block: 6px; }
-@container chat-page (max-width: 900px) {
-    .ai-chat-shell[data-view=chat] { flex: 0 0 auto; min-height: calc(100dvh - 140px); }
-    .ai-chat-shell[data-view=chat] :is(.ai-chat-layout, .ai-main),
-    .ai-chat-shell[data-view=chat] .ai-main-surface { height: auto; min-height: calc(100dvh - 142px); }
-}
 @media (max-width: 720px) {
     .ai-chat-page { padding: 12px 16px; }
-    .ai-chat-shell { flex-basis: auto; min-height: min(80dvh, 740px); }
 }
 @media (max-width: 600px) { .ai-topbar { padding: 10px 12px; } }
 @container chat-main (max-width: 350px) {

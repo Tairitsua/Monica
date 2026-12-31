@@ -26,6 +26,7 @@
         else { <span class="sv-ord-tag">@T("localFirstPlacement")</span> }
     </div>
     <div class="sv-rcall-meta">
+        @if (Call.Risk is not null) { <span>@T("routesVerdict:" + Call.Route)</span> }
         <code>@(Call.SourceApp ?? "—") → @(Call.TargetApp ?? "—")</code>
         <code title="@Call.Definition.SourceType">@ShortName(Call.Definition.SourceType)</code>
         @if (Call.Remote) { <span>@T("targetInstanceEvidence", Call.TargetInstances)</span> }

@@ -661,11 +661,11 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
             });
 
         nodeJoin
-            .attr("class", n => `sv-d3-node role-${n.nodeRole}${!n.isCatalog ? " is-unlisted" : ""}${n.isUnhosted || n.isFaulted ? " is-unbacked" : ""}`)
+            .attr("class", n => `sv-d3-node role-${n.nodeRole}${!n.isCatalog ? " is-unlisted" : ""}${n.isUnhosted ? " is-unbacked" : ""}`)
             .attr("aria-label", n => `${n.id} (${n.displayName}) · ${n.svcBadge} · ↓${n.inboundCalls} ↑${n.outboundCalls}`);
 
         nodeJoin.select("circle.sv-d3-dot").attr("fill", n => ROLE_VAR[n.nodeRole] ?? ROLE_VAR.neutral);
-        nodeJoin.select("rect.sv-d3-card-hatch").style("opacity", n => (n.isUnhosted || n.isFaulted) ? 0.45 : 0);
+        nodeJoin.select("rect.sv-d3-card-hatch").style("opacity", n => n.isUnhosted ? 0.45 : 0);
         nodeJoin.select("text.sv-d3-node-name").text(n => truncateText(n.id, nameMax));
         nodeJoin.select("text.sv-d3-node-sub").text(n => truncateText(n.subtitle, subMax));
         nodeJoin.select("text.sv-d3-node-meta").text(n => n.svcBadge);

@@ -1,0 +1,9 @@
+.sv-view-line, .sv-replica-picker { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sv-view-line { flex-wrap: wrap; justify-content: space-between; margin-block: -4px; }
+.sv-replica-picker { flex: 1 1 330px; justify-content: end; }
+.sv-replica-picker select { width: min(100%, 380px); min-width: 0; text-overflow: ellipsis; }
+.sv-replica-picker button { flex: none; }
+@container page (max-width: 720px) {
+    .sv-view-line .mo-vl-segment button { padding-inline: 7px; }
+    .sv-replica-picker select { flex: 1; }
+}

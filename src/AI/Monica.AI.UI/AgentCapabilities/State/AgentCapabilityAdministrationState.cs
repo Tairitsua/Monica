@@ -21,11 +21,16 @@ internal sealed class AgentCapabilityAdministrationState(
 {
     private readonly OperationLifetime _lifetime = new();
     internal AgentCapabilityManagementInfo? Management { get; private set; }
+    internal IReadOnlyList<AgentCapabilityEntryInfo> Entries =>
+        (catalogKind == AgentCapabilityKind.Mcp ? Management?.McpEntries : Management?.Skills) ?? [];
     internal DateTimeOffset? CapturedAt { get; private set; }
     internal bool IsBusy { get; private set; }
     internal bool IsStale { get; private set; }
     internal bool IsRetired => _lifetime.IsRetired;
     internal string? Error { get; private set; }
+    internal bool HasIssue(McpCapabilityEntry entry) =>
+        Management is { } management && probes.HasIssue(management.Revision, entry);
+
     internal CapabilityProbeOutcome? Probe(string entry) =>
         Management is { } management ? probes.Mcp.GetValueOrDefault((management.Revision, entry)) : null;
 
@@ -43,8 +48,8 @@ internal sealed class AgentCapabilityAdministrationState(
         return ReadManagementAsync(catalogKind == AgentCapabilityKind.Mcp ? mcp.RefreshAsync : capabilities.RefreshAsync, token);
     }, false, ct);
 
-    internal Task<CapabilityMutationOutcome> SetCatalogEnabledAsync(AgentCapabilityKind kind, bool enabled) =>
-        MutateAsync(token => capabilities.SetCatalogEnabledAsync(kind, enabled, Management?.CapabilityRevision, token), probes.Mcp.Clear);
+    internal Task<CapabilityMutationOutcome> SetCatalogEnabledAsync(bool enabled) =>
+        MutateAsync(token => capabilities.SetCatalogEnabledAsync(catalogKind, enabled, Management?.CapabilityRevision, token), probes.Mcp.Clear);
 
     internal Task<CapabilityMutationOutcome> SetEntryEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) => OwnsEntry(entry)
         ? MutateAsync(token => capabilities.SetEntryEnabledAsync(entry.Kind, entry.Name, enabled, Management?.CapabilityRevision, token),
@@ -52,14 +57,8 @@ internal sealed class AgentCapabilityAdministrationState(
         : Task.FromResult(WriteFailed);
 
     /// <summary>Captures a profile's exact values so an old editor cannot replace refreshed profile settings.</summary>
-    internal ExternalMcpProfileEditCapture CaptureExternalProfile(AgentCapabilityEntryInfo? entry) => new(
-        this, Management?.ProfileRevision, entry?.Name, (entry as McpCapabilityEntry)?.ExternalProfile is { } profile
-            ? profile with { Headers = new(profile.Headers, StringComparer.OrdinalIgnoreCase) } : null);
-
-    /// <summary>Saves a submitted profile; dialog callers should use the captured-origin overload when editing.</summary>
-    internal Task<CapabilityMutationOutcome> SaveExternalProfileAsync(ExternalMcpClientProfile profile, CancellationToken ct = default) =>
-        MutateAsync(async token => (await mcp.SaveExternalProfileAsync(profile, Management?.ProfileRevision, token)).WithoutData(),
-            () => EvictMcpProbe(profile.Name), ct, profile.Headers);
+    internal ExternalMcpProfileEditCapture CaptureExternalProfile(McpCapabilityEntry? entry) =>
+        new(this, Management?.ProfileRevision, entry?.ExternalProfile);
 
     internal Task<CapabilityMutationOutcome> SaveExternalProfileAsync(
         ExternalMcpProfileEditCapture capture, ExternalMcpClientProfile profile, CancellationToken ct = default)
@@ -70,34 +69,33 @@ internal sealed class AgentCapabilityAdministrationState(
         {
             if (existing is not null) return Task.FromResult(WriteFailed);
         }
-        else if (!SameKey(capture.Name, profile.Name) || existing is not McpCapabilityEntry { IsUserManaged: true, ExternalProfile: { } current }
+        else if (!SameKey(capture.Profile.Name, profile.Name) || existing is not McpCapabilityEntry { IsUserManaged: true, ExternalProfile: { } current }
                  || !SameProfile(capture.Profile, current))
         {
             return Task.FromResult(WriteFailed);
         }
-        return SaveExternalProfileAsync(profile, ct);
+        return MutateAsync(async token => (await mcp.SaveExternalProfileAsync(profile, capture.Revision, token)).WithoutData(),
+            () => EvictMcpProbe(profile.Name), ct, profile.Headers);
     }
 
-    internal Task<CapabilityMutationOutcome> DeleteExternalProfileAsync(AgentCapabilityEntryInfo entry) =>
+    internal Task<CapabilityMutationOutcome> DeleteExternalProfileAsync(McpCapabilityEntry entry) =>
         OwnsEntry(entry) && entry.IsUserManaged
             ? MutateAsync(token => mcp.DeleteExternalProfileAsync(entry.Name, Management?.ProfileRevision, token),
-                () => EvictMcpProbe(entry.Name), headers: (entry as McpCapabilityEntry)?.ExternalProfile?.Headers, warningKey: "DeletedNeedsReview")
+                () => EvictMcpProbe(entry.Name), warningKey: "DeletedNeedsReview")
             : Task.FromResult(WriteFailed);
 
-    internal Task<string?> TestMcpAsync(AgentCapabilityEntryInfo entry)
+    internal Task<string?> TestMcpAsync(McpCapabilityEntry entry)
     {
-        if (!OwnsEntry(entry) || entry.Kind != AgentCapabilityKind.Mcp) return Task.FromResult<string?>(GenericError);
+        if (!OwnsEntry(entry)) return Task.FromResult<string?>(GenericError);
         var revision = Management!.Revision;
         return RunOperationAsync<string?>(async token =>
         {
             var result = await mcp.TestConnectivityAsync(entry.Name, token);
             token.ThrowIfCancellationRequested();
-            var sanitized = result.Data is { } evidence
-                ? evidence with { Message = Redact(evidence.Message, (entry as McpCapabilityEntry)?.ExternalProfile?.Headers) } : null;
-            var error = result.IsFailure() || sanitized is null
-                ? Redact(result.Message ?? GenericError, (entry as McpCapabilityEntry)?.ExternalProfile?.Headers)
-                : sanitized.Success ? null : sanitized.Message;
-            _lifetime.TryApply(() => probes.Mcp[(revision, entry.Key)] = new(entry.Key, entry.Name, revision, sanitized, error));
+            var evidence = result.Data;
+            var error = result.IsFailure() || evidence is null
+                ? result.Message ?? GenericError : evidence.Success ? null : evidence.Message;
+            _lifetime.TryApply(() => probes.Mcp[(revision, entry.Key)] = new(entry.Key, entry.Name, revision, evidence, error));
             return null;
         }, GenericError);
     }
@@ -159,9 +157,7 @@ internal sealed class AgentCapabilityAdministrationState(
 
         bool RetainSnapshot(string diagnostic)
         {
-            var values = (Management?.McpEntries ?? []).SelectMany(entry => (entry as McpCapabilityEntry)?.ExternalProfile?.Headers.Values.AsEnumerable() ?? [])
-                .Concat(headers?.Values ?? []);
-            var error = RedactValues(diagnostic, values);
+            var error = Redact(diagnostic, headers);
             _lifetime.TryApply(() =>
             {
                 IsStale = persisted || Management is not null;
@@ -195,8 +191,8 @@ internal sealed class AgentCapabilityAdministrationState(
         finally { _lifetime.TryApply(() => IsBusy = false); }
     }
 
-    private bool OwnsEntry(AgentCapabilityEntryInfo entry) => !IsRetired
-        && Management?.Entries.Any(item => ReferenceEquals(item, entry)) == true;
+    private bool OwnsEntry(AgentCapabilityEntryInfo entry) =>
+        !IsRetired && Entries.Any(item => ReferenceEquals(item, entry));
     private string GenericError => localizer["Error:Generic"].Value;
     private CapabilityMutationOutcome WriteFailed => new(CapabilityMutationStatus.WriteFailed, Error: GenericError);
 
@@ -210,12 +206,10 @@ internal sealed class AgentCapabilityAdministrationState(
 
     private static bool SameKey(string? left, string? right) => left is not null && right is not null
         && string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
-    private static string Redact(string diagnostic, IReadOnlyDictionary<string, string>? headers) =>
-        RedactValues(diagnostic, headers?.Values ?? []);
-
-    private static string RedactValues(string diagnostic, IEnumerable<string> values)
+    private static string Redact(string diagnostic, IReadOnlyDictionary<string, string>? headers)
     {
-        foreach (var value in values.Where(static value => !string.IsNullOrEmpty(value))
+        if (headers is not { Count: > 0 }) return diagnostic;
+        foreach (var value in headers.Values.Where(static value => !string.IsNullOrEmpty(value))
                      .SelectMany(static value => new[] { value, value.Trim() })
                      .Where(static value => !string.IsNullOrEmpty(value)).Distinct().OrderByDescending(static value => value.Length))
             diagnostic = diagnostic.Replace(value, "[redacted]", StringComparison.Ordinal);
@@ -226,8 +220,7 @@ internal sealed class AgentCapabilityAdministrationState(
         SameKey(left.Name, right.Name) && left.Description == right.Description && left.Endpoint == right.Endpoint
         && left.TransportMode == right.TransportMode && left.ConnectionTimeoutSeconds == right.ConnectionTimeoutSeconds
         && left.IsAgentToolEnabled == right.IsAgentToolEnabled && left.Origin == right.Origin
-        && left.Headers.Count == right.Headers.Count && left.Headers.All(header =>
-            right.Headers.TryGetValue(header.Key, out var value) && value == header.Value);
+        && left.HasStoredHeaders == right.HasStoredHeaders;
 
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();
 }
@@ -247,7 +240,7 @@ internal sealed record CapabilityMutationOutcome(CapabilityMutationStatus Status
 }
 
 /// <summary>Profile draft origin used for comparison after an editor awaits user input.</summary>
-internal sealed record ExternalMcpProfileEditCapture(object Owner, OptionsRevision? Revision, string? Name, ExternalMcpClientProfile? Profile);
+internal sealed record ExternalMcpProfileEditCapture(object Owner, OptionsRevision? Revision, ExternalMcpClientProfile? Profile);
 
 /// <summary>Actual probe evidence; a failed result envelope has no fabricated tool count or test timing.</summary>
 internal sealed record CapabilityProbeOutcome(string EntryKey, string EntryName, long Revision, McpConnectivityTestResult? Result, string? Error);

@@ -34,7 +34,7 @@
         }
         else
         {
-            var blocked = probe.Status == HealthStatus.Unhealthy;
+            var blocked = probe.StatusCode == 503;
             var faults = probe.Entries.Where(entry => entry.Status != HealthStatus.Healthy).ToArray();
             var probeOnly = !expired && blocked && !local.Any(RoleHealthDisplay.NeedsAttention)
                 && local.Any(role => role.Status == RoleHealthStatus.Healthy);
@@ -42,7 +42,7 @@
                 <div class="rh-http-left">
                     <MoIcon Icon="@(expired ? MoIcons.Clock : RoleHealthDisplay.Icon(probe.Status))" Size="18px" />
                     <strong>@L[blocked ? "Roles:Unready" : "Roles:Ready"]</strong>
-                    <code>HTTP @(blocked ? 503 : 200)</code>
+                    <code>HTTP @probe.StatusCode</code>
                 </div>
                 <div class="rh-http-right">
                     <time datetime="@probe.CheckedAt.ToString("O")">@Time.Format(probe.CheckedAt)</time>

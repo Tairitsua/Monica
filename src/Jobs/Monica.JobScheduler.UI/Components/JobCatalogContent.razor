@@ -71,12 +71,8 @@
                                           OwnerIdChanged="@(value => _state.OwnerId = value)"
                                           OwnerFacets="@_state.OwnerFacets"
                                           SelectedJobType="@_state.SelectedJobType"
-                                          JobTypeCounts="@_state.JobTypeCounts"
-                                          HasFacetEvidence="@_state.HasLoadedFacets"
                                           JobTypeSelected="SelectJobTypeAsync"
                                           Standing="@_state.Standing" StandingCounts="@standings" Present="@Present" Slot="@_state.Slot" StandingSelected="SelectStandingAsync" Sort="@_state.CatalogSort" SortSelected="SelectSortAsync" Cadence="@_state.Cadence" SelectedDisabledState="@_state.SelectedDisabledState"
-                                          DisabledStateSelected="SelectDisabledStateAsync"
-                                          IsLoading="@(_state.IsLoading || _state.IsMutating)"
                                           SearchRequested="SearchAsync"
                                           ResetRequested="ResetAsync" />
                     </FilterContent>
@@ -253,12 +249,6 @@
     private async Task SelectJobTypeAsync(JobType? jobType)
     {
         _state?.SelectJobType(jobType);
-        await SearchAsync();
-    }
-
-    private async Task SelectDisabledStateAsync(bool? disabled)
-    {
-        _state?.SelectDisabledState(disabled);
         await SearchAsync();
     }
 

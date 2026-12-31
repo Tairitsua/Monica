@@ -1,0 +1,461 @@
+@using Monica.Core.ObservableInstance.Models
+@inherits DiscoveryComponent
+
+@if (_board is not { } board)
+{
+    <section class="mo-vl-surface sv-state-panel">
+        <MoContentState Loading="@_loading">@R(_app is null ? "Empty" : "Loading")</MoContentState>
+    </section>
+}
+else
+{
+    var rows = board.Current;
+    var difference = board.Resources.FirstOrDefault(item => item.Diverges);
+    var lead = rows.Where(row => row.Lead is not null).MaxBy(row =>
+        (row.Lead!.Health, ResourceComparison.HasDeliveryGap(row.Lead), row.Lead.RetainedExceptions));
+    var probes = rows.Count(row => row.Summary?.Readiness is not null);
+    var freshProbes = rows.Count(row => row.Summary?.Readiness is not null && !row.OldProbe);
+    var healthy = rows.Count(row => !row.OldProbe && row.Summary?.Readiness is { StatusCode: < 500, Status: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Healthy });
+    var troubled = board.Roles.Count(role => rows.Any(row => NeedsReview(row.Report(role))));
+    var exceptions = rows.SelectMany(row => row.Resources).Select(resource => resource.ExceptionCount).OfType<long>().ToArray();
+    var retained = rows.SelectMany(row => row.Resources).Select(resource => resource.RetainedExceptions).OfType<int>().ToArray();
+    var attention = rows.Count(row => row.Attention);
+    var hasIssue = rows.Any(row => row.Lead?.Health == RuntimeResourceHealth.Unhealthy || row.ProbeIssue && row.Summary?.Readiness?.StatusCode >= 500 ||
+        row.Reports?.Any(report => report.Status == RoleHealthStatus.Unhealthy) == true);
+    var registered = rows.Length;
+    var observed = rows.Count(row => row.Summary is not null);
+    var findings = rows.Where(row => row.ProbeIssue).Take(2);
+    @if (_failed || _historyFailed)
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@R("ReadFailed")">@R("Independent")</MoSemanticCallout>
+    }
+    <section class="mo-vl-surface rr-banner" aria-label="@R("Title")" aria-busy="@DiscoveryWorkbench.Bool(_loading)">
+        <div class="rr-lead role-@(hasIssue ? "error" : attention > 0 || observed != registered ? "warning" : "success")">
+            <div class="rr-number"><b>@attention</b><span>/ @registered</span></div>
+            <div><strong>@R("Attention")</strong><small>@R("AvailableCount", registered, observed)</small></div>
+            <div class="rr-finding">
+                @if (lead?.Lead is { } signal && (ResourceComparison.HasDeliveryGap(signal) || signal.Health is RuntimeResourceHealth.Degraded or RuntimeResourceHealth.Unhealthy))
+                {
+                    <div>
+                        @Identity(lead, true)
+                        <button class="rr-ref mono" title="@signal.Key" type="button" @onclick='() => Compare("resource", signal.Key)'>@ResourceLabel(signal.Key)</button>
+                        @ResourceState(signal)
+                        @if (signal.Inbound is { } inbound && signal.Outbound is { } outbound)
+                        {
+                            <small>@R("LastCompletion")</small>
+                            <span>@R("In") <mark class="rr-highlight role-@(inbound.LastCompletedAt < outbound.LastCompletedAt ? "warning" : "info")" title="@UiTime.Format(inbound.LastCompletedAt)">@Elapsed(inbound.LastCompletedAt)</mark></span>
+                            <span>@R("Out") <mark class="rr-highlight role-@(outbound.LastCompletedAt < inbound.LastCompletedAt ? "warning" : "info")" title="@UiTime.Format(outbound.LastCompletedAt)">@Elapsed(outbound.LastCompletedAt)</mark></span>
+                        }
+                        @if (signal.ExceptionCount > 0) { <mark class="rr-highlight role-error">@R("ExceptionCount", Num(signal.ExceptionCount))</mark> }
+                    </div>
+                }
+                else if (rows.FirstOrDefault(row => row.Attention && !row.ProbeIssue) is { } affected)
+                {
+                    <div>@Identity(affected, true) @Freshness(affected)
+                        @if (affected.Registration?.Health is "Unhealthy" or "Offline") { <DiscoveryBadge Role="@HeartbeatRole(affected.Registration.Health)">@T("hbHealth:" + affected.Registration.Health)</DiscoveryBadge> }
+                        @if (affected.Reports?.FirstOrDefault(NeedsReview) is { } alert) { <button class="rr-ref" type="button" @onclick='() => Compare("role", alert.RoleId)'>@alert.RoleId · @T("roleHealthStatuses:" + alert.Status)</button> }
+                    </div>
+                }
+                else if (!findings.Any()) { <div>@R(registered == 0 ? "Offline" : "Independent")</div> }
+                @foreach (var failed in findings)
+                {
+                    <div>@Identity(failed, true) @Probe(failed, true)</div>
+                }
+            </div>
+        </div>
+        <dl class="rr-facts">
+            <div>
+                <dt>@R("Registered")</dt><dd>@registered</dd>
+                <div class="rr-stack" aria-hidden="true">
+                    @foreach (var row in rows)
+                    {
+                        <i class="role-@(row.Summary is null ? "neutral" : row.ProbeIssue || row.Lead?.Health == RuntimeResourceHealth.Unhealthy ? "error" : row.Attention ? "warning" : row.Observed == 0 ? "neutral" : "success")"></i>
+                    }
+                </div>
+                <small>@R("NotAvailable", registered - observed)</small>
+            </div>
+            <div>
+                <dt>@R(difference is null ? "Resources" : "Difference")</dt>
+                <dd>
+                    @if (difference is not null)
+                    {
+                        <button type="button" class="rr-ref rr-key" title="@difference.Key" @onclick='() => Compare("resource", difference.Key)'>@ResourceLabel(difference.Key) <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></button>
+                    }
+                    else { @board.Resources.Length }
+                </dd>
+                @if (difference is not null && lead?.Lead is { Inbound: { } incoming, Outbound: { } outgoing } channel && channel.Key == difference.Key)
+                    {
+                        <small>@R("In") @Elapsed(incoming.LastCompletedAt) · @R("Out") @Elapsed(outgoing.LastCompletedAt)</small>
+                    }
+                    else { <small>@R("Coverage", rows.Sum(row => row.Observed), rows.Sum(row => row.Resources.Count))</small> }
+            </div>
+            <div>
+                <dt>@R("Readiness")</dt>
+                <dd>@(Workbench.CanViewHealth && freshProbes > 0 ? R("HealthyChecks", healthy, freshProbes) : "—")</dd>
+                <small>@(Workbench.CanViewHealth ? R("Responses", probes, registered, troubled) : R("Restricted"))</small>
+            </div>
+            <div>
+                <dt>@R("Exceptions")</dt><dd>@(exceptions.Length == 0 ? "—" : Num(exceptions.Sum()))</dd>
+                <small>@(retained.Length == 0 ? R("NoRaw") : R("Retained", retained.Sum()))</small>
+            </div>
+        </dl>
+        <div class="rr-actions">
+            <div class="mo-vl-segment" role="group" aria-label="@R("Title")">
+                @foreach (var lens in Lenses)
+                {
+                    <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(lens == Lens)" @onclick="() => SelectLens(lens)">
+                        <MoIcon Icon="@(lens switch { "resource" => MoIcons.ChartScatter, "role" => MoIcons.ShieldCheck, "history" => MoIcons.History, _ => MoIcons.Server })" Size="14px" />
+                        @R(lens)@(lens == "replicas" ? $" ({registered})" : "")
+                    </button>
+                }
+            </div>
+            <div class="rr-jumps">
+                @if (board.Resources.FirstOrDefault()?.Key is { } first && Lens != "resource")
+                {
+                    <button type="button" class="btn btn-outline btn-sm" @onclick='() => Compare("resource", first)'>@R("Compare", ResourceLabel(first)) <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></button>
+                }
+                @if (Workbench.CanViewHealth && board.Roles.FirstOrDefault() is { } firstRole && Lens != "role")
+                {
+                    <button type="button" class="btn btn-outline btn-sm" @onclick='() => Compare("role", firstRole)'><MoIcon Icon="@MoIcons.ShieldCheck" Size="13px" /> @R("Compare", firstRole)</button>
+                }
+            </div>
+        </div>
+    </section>
+
+    @if (Lens == "replicas")
+    {
+        var filtered = rows.Where(row => row.Matches(Find)).ToArray();
+        var visible = filtered.Where(row => Matches(row, Filter)).ToArray();
+        <DiscoverySurface Title="@R("Registered")" Icon="@MoIcons.Server" Count="@($"{visible.Length} / {registered}")" Detail="@R("Independent")">
+            <ChildContent>
+                <div class="sv-toolbar">
+                    <div class="sv-toolbar-row">
+                        <MoQuerySearch Query="@Find" QueryKey="find" Label="@R("Search")" ClearLabel="@T("clearSearch")" />
+                        <div class="fchips" role="group" aria-label="@T("allStatuses")">
+                            @foreach (var item in Filters)
+                            {
+                                <MoFilterChip Label="@R(item)" Count="@filtered.Count(row => Matches(row, item))" Pill
+                                    ShowDot="@(item != "all")" Class="mo-vl-chip--instrument"
+                                    Role="@(item switch { "attention" => MoVisualRole.Error, "skew" => MoVisualRole.Warning, "missing" => MoVisualRole.Neutral, "healthy" => MoVisualRole.Success, _ => MoVisualRole.Primary })"
+                                    Selected="@((Filter ?? "all") == item)" data-mo-query-key="state" value="@(item == "all" ? "" : item)" />
+                            }
+                        </div>
+                    </div>
+                </div>
+                @if (visible.Length == 0)
+                {
+                    <p class="sv-empty-inline is-lg">@R(registered == 0 ? "Offline" : "NoMatches")</p>
+                }
+                else
+                {
+                    <div class="sv-table-wrap">
+                        <table class="mo-table mo-table--compact sv-table rr-table rr-roster">
+                            <thead><tr><th scope="col">@R("Instance")</th><th scope="col">@R("Heartbeat")</th><th scope="col">@R("Readiness")</th><th scope="col">@R("Progress")</th><th scope="col">@R("Summary")</th></tr></thead>
+                            <tbody>
+                            @foreach (var row in visible)
+                            {
+                                var member = row.Registration!;
+                                <tr @key="row.InstanceId">
+                                    <td data-label="@R("Instance")">@Identity(row, copy: true)</td>
+                                    <td data-label="@R("Heartbeat")">
+                                        <div class="rr-cell">
+                                            <a class="rr-ref mono" href="@Registration(row.InstanceId)">@R("HeartbeatValue", Num(member.Age), Num(member.Ttl)) <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
+                                            @if (member.Health != "Healthy")
+                                            {
+                                                <span class="rr-highlight role-@HeartbeatRole(member.Health)">@T("hbHealth:" + member.Health)</span>
+                                            }
+                                            <div class="rr-meter"><i class="role-@HeartbeatRole(member.Health)" style="width:@Pct(member.Age ?? 0, member.Ttl)"></i></div>
+                                        </div>
+                                    </td>
+                                    <td data-label="@R("Readiness")">@Probe(row)</td>
+                                    <td data-label="@R("Progress")">
+                                        <div class="rr-cell">
+                                            @if (row.Lead is { } resource)
+                                            {
+                                                <div class="rr-inline">@ResourceState(resource) <small>@R("Coverage", row.Observed, row.Resources.Count)</small>
+                                                    @if (resource.ExceptionCount > 0) { <span class="rr-highlight role-error">@R("ShortExceptions", Num(resource.RetainedExceptions), Num(resource.ExceptionCount))</span> }
+                                                </div>
+                                                <button type="button" class="rr-ref mono" title="@resource.Key" @onclick='() => Compare("resource", resource.Key)'>
+                                                    @ResourceLabel(resource.Key)
+                                                    @if (resource.Inbound is not null || resource.Outbound is not null)
+                                                    {
+                                                        <small>@R("In") @Elapsed(resource.Inbound?.LastCompletedAt) · @R("Out") @Elapsed(resource.Outbound?.LastCompletedAt)</small>
+                                                    }
+                                                </button>
+                                            }
+                                            else { <small>@R(row.Summary is null ? row.Status : "EmptyResources")</small> }
+                                        </div>
+                                    </td>
+                                    <td data-label="@R("Summary")"><div class="rr-open">@Freshness(row)
+                                        @if (row.RunId is { } runId) { <a class="icon-btn is-quiet" aria-label="@R("OpenInstance", row.InstanceId)" href="@Open(runId)"><MoIcon Icon="@MoIcons.ChevronRight" Size="16px" /></a> }
+                                    </div></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <footer class="sv-scope-foot"><MoIcon Icon="@MoIcons.Info" Size="14px" />@R("Redacted")</footer>
+            </ChildContent>
+        </DiscoverySurface>
+    }
+    else if (Lens == "role")
+    {
+        var role = Workbench.Param("role") ?? board.Roles.FirstOrDefault();
+        var reports = rows.Select(row => row.Report(role ?? "")).OfType<RegisteredRoleHealth>().ToArray();
+        var worst = reports.MaxBy(report => report.Status);
+        var local = rows.FirstOrDefault(row => row.Local)?.Report(role ?? "");
+        <DiscoverySurface Title="@R("role")" Icon="@MoIcons.ShieldCheck" Detail="@R("RoleNote")">
+            <Aside>
+                <select class="mo-input mo-select-compact" aria-label="@R("role")" value="@role" data-mo-query-key="role">
+                    @foreach (var item in board.Roles)
+                    {
+                        var status = rows.Select(row => row.Report(item)?.Status).Max();
+                        <option value="@item">@item@(status is null ? "" : " · " + T("roleHealthStatuses:" + status))</option>
+                    }
+                </select>
+            </Aside>
+            <ChildContent>
+                @if (!Workbench.CanViewHealth) { <p class="rr-note">@T("roleRestricted")</p> }
+                else if (role is null || !board.Roles.Contains(role)) { <p class="rr-note">@R("NoRole")</p> }
+                else
+                {
+                    <div class="rr-pivot">
+                        <a class="rr-ref mono" href="@Workbench.Here(("view","atlas"), ("role",role), ("lens",null))">@role ↗</a>
+                        <DiscoveryBadge StatusIcon Role="@HealthRole(worst?.Status)">@T("roleHealthStatuses:" + (worst?.Status.ToString() ?? "Missing"))</DiscoveryBadge>
+                        <span>@R("Reports", reports.Length, registered, registered - reports.Length)</span>
+                        @if (reports.Any(NeedsReview)) { <span class="rr-highlight role-warning">@R("ReviewCount", reports.Count(NeedsReview), registered)</span> }
+                        @if (local is not null && local.Status != worst?.Status)
+                        {
+                            <span class="rr-highlight role-warning"><MoIcon Icon="@MoIcons.Warning" Size="13px" /> @R("LocalDiff", T("roleHealthStatuses:" + local.Status), T("roleHealthStatuses:" + worst!.Status))</span>
+                        }
+                        <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.DiscoveryDependencies, ("granularity","role"), ("focus",role))">@T("sheetOpenDeps")</a>
+                    </div>
+                    <div class="sv-table-wrap">
+                        <table class="mo-table mo-table--compact sv-table rr-table">
+                            <thead><tr><th scope="col">@R("Instance")</th><th scope="col">@R("Report")</th><th scope="col">@R("Owned")</th><th scope="col">@R("Attributed")</th><th scope="col">@R("Source")</th></tr></thead>
+                            <tbody>
+                            @foreach (var row in rows)
+                            {
+                                var report = row.Report(role);
+                                var resources = row.Resources.Where(resource => resource.RoleId == role).ToArray();
+                                var checks = row.Summary?.Readiness?.Entries.Where(check => check.RoleId == role).ToArray();
+                                <tr @key="row.InstanceId">
+                                    <td data-label="@R("Instance")">@Identity(row)</td>
+                                    <td data-label="@R("Report")">
+                                        <div class="rr-cell">
+                                            <DiscoveryBadge StatusIcon Role="@HealthRole(report?.Status)">@T("roleHealthStatuses:" + (report?.Status.ToString() ?? "Missing"))</DiscoveryBadge>
+                                            @if (report is not null) { <small>@R("Coverage", report.ObservedCount, report.ResourceCount)</small> }
+                                        </div>
+                                    </td>
+                                    <td data-label="@R("Owned")">
+                                        <div class="rr-cell">
+                                            @foreach (var resource in resources)
+                                            {
+                                                <button type="button" class="rr-ref mono" title="@resource.Key" @onclick='() => Compare("resource", resource.Key)'>@ResourceLabel(resource.Key)</button>
+                                            }
+                                            @if (resources.Length == 0) { <small>@R(row.Summary is null ? row.Status : "EmptyResources")</small> }
+                                        </div>
+                                    </td>
+                                    <td data-label="@R("Attributed")">
+                                        <div class="rr-cell">
+                                            @if (checks is { Length: > 0 })
+                                            {
+                                                @foreach (var check in checks)
+                                                {
+                                                    <DiscoveryBadge StatusIcon Role="@(row.OldProbe ? "neutral" : check.Status switch { Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Healthy => "success", Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded => "warning", _ => "error" })">
+                                                        @check.Name · @T("roleHealthStatuses:" + check.Status)
+                                                    </DiscoveryBadge>
+                                                }
+                                                @if (row.OldProbe) { <small>@R("OldProbe")</small> }
+                                                <small>@UiTime.Format(row.Summary!.Readiness!.CheckedAt)</small>
+                                            }
+                                            else { <small>@R(row.Summary switch
+                                            {
+                                                null => row.Status, { HasReadinessEndpoint: false } => "NoEndpoint",
+                                                { HasReadinessEndpoint: null } => "Restricted", { Readiness: null } => "Unprobed",
+                                                _ when row.OldProbe => "OldProbe", _ => "NoAttribution"
+                                            })</small> }
+                                        </div>
+                                    </td>
+                                    <td data-label="@R("Source")">@(report is null ? "—" : R(row.Local && Directory.Topology.LocalRoleHealth is not null ? "Local" : "Heartbeat"))</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </ChildContent>
+        </DiscoverySurface>
+    }
+    else if (Lens == "resource")
+    {
+        var keys = board.Resources.Select(item => item.Key).Concat(Overlay ? board.History.SelectMany(row => row.Resources).Select(resource => resource.Key) : []).Distinct(StringComparer.Ordinal).ToArray();
+        var selected = Workbench.Param("resource") ?? keys.FirstOrDefault();
+        <DiscoverySurface Title="@R("resource")" Icon="@MoIcons.ChartScatter" Detail="@R("ResourceNote")">
+            <ChildContent>
+                <div class="rr-pivot">
+                    <select class="mo-input mo-select-compact" aria-label="@R("resource")" value="@selected" data-mo-query-key="resource">
+                        @if (selected is not null && !keys.Contains(selected)) { <option value="@selected">@selected</option> }
+                        @foreach (var group in board.Resources.GroupBy(item => item.Diverges))
+                        {
+                            <optgroup label="@R(group.Key ? "Different" : "Other")">
+                                @foreach (var item in group)
+                                {
+                                    <option value="@item.Key">@item.Key · @T("roleHealthStatuses:" + (item.Worst == RuntimeResourceHealth.Unknown ? "Unobserved" : item.Worst.ToString()))</option>
+                                }
+                            </optgroup>
+                        }
+                        @foreach (var key in keys.Skip(board.Resources.Length)) { <option value="@key">@key · @R("Past")</option> }
+                    </select>
+                    <div class="mo-vl-segment" role="group" aria-label="@R("Window")">
+                        @foreach (var minutes in new[] { 15, 60 })
+                        {
+                            <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Span == minutes)" data-mo-query-key="span" value="@minutes">@R("Minutes", minutes)</button>
+                        }
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm" aria-pressed="@DiscoveryWorkbench.Bool(Overlay)" @onclick="ToggleOverlay">
+                        <MoIcon Icon="@MoIcons.History" Size="14px" />@R(Overlay ? "HideHistory" : "IncludeHistory")
+                    </button>
+                </div>
+                @if (selected is null || !keys.Contains(selected) && rows.Length == 0) { <p class="rr-note">@R("NoResource")</p> }
+                else
+                {
+                    <CascadingValue Value="board">
+                        <ReplicaComparison @key="(_app, selected)" Selected="@selected" Span="Span" Overlay="Overlay" RunLink="Open" />
+                    </CascadingValue>
+                }
+                @if (Overlay && board.History.Length == 0 && !_loading && !_failed && !_historyFailed) { <p class="rr-note">@R("NoHistory")</p> }
+                @if (Overlay && _limited) { <p class="rr-note">@R("Limited")</p> }
+            </ChildContent>
+        </DiscoverySurface>
+    }
+    else
+    {
+        <DiscoverySurface Title="@R("history")" Icon="@MoIcons.History" Count="@board.History.Length.ToString()" Detail="@(R("HistoryNote") + " · " + UiTime.FormatTime(_historyAt))">
+            <Aside><button type="button" class="btn btn-outline btn-sm" disabled="@_loading" @onclick="() => LoadAsync(true)"><MoIcon Icon="@MoIcons.Refresh" Size="13px" />@R("Scan")</button></Aside>
+            <ChildContent>
+                @if (_limited) { <p class="rr-note">@R("Limited")</p> }
+                @if (board.History.Length == 0 && !_failed && !_historyFailed) { <p class="rr-note">@R(_loading ? "Loading" : "NoHistory")</p> }
+                @foreach (var row in board.History)
+                {
+                    <article class="rr-comparison rr-old">
+                        @Identity(row)
+                        <div class="rr-cell">
+                            <small>@R("LastSample", UiTime.Format(row.Summary!.CapturedAt))</small>
+                            @if (row.Successor is { } successor) { <a class="rr-ref" href="@Open(successor)">@R("Successor", Short(successor)) →</a> }
+                        </div>
+                        @Probe(row)
+                    </article>
+                }
+                <footer class="sv-scope-foot"><MoIcon Icon="@MoIcons.Info" Size="14px" />@R("HistorySeparate", Service?.EvictedInstances.Count ?? 0)</footer>
+            </ChildContent>
+        </DiscoverySurface>
+    }
+    @if (Run is { } runKey)
+    {
+        <MoSideSheet @key="runKey" Open="true" OpenChanged="CloseIfNeeded" DismissRequested="Close" Width="640px" Compact
+                     ActiveTabIndex="@ActiveTab" ActiveTabIndexChanged="SelectTab">
+            <TitleContent>
+                <div class="rr-sheet-head">
+                    <span class="mo-vl-tile role-primary"><MoIcon Icon="@MoIcons.Layers" Size="16px" /></span>
+                    <div>
+                        <small>@_app · @R("Run") · @R("Frozen")</small>
+                        <h2 class="mo-vl-inspector-heading">@(_frozen?.InstanceId ?? R("Run")) @if (_frozen?.RunId is { } id) { <span class="rr-id mono">@Short(id)</span> }</h2>
+                    </div>
+                </div>
+            </TitleContent>
+            <HeaderContent>
+                @if (_frozen is { } frozen)
+                {
+                    <div class="rr-sheet-summary">
+                        <div class="rr-inline">
+                            @if (frozen.Summary is { } sample) { <small>@R("LastSample", UiTime.Format(sample.CapturedAt))</small> }
+                            @if (frozen.Lead is { } signal) { @ResourceState(signal) <code>@ResourceLabel(signal.Key)</code> }
+                            @if (frozen.Local) { <DiscoveryBadge Role="info">@T("thisHostTag")</DiscoveryBadge> }
+                            @if (frozen.Registration is null) { <DiscoveryBadge Role="neutral">@R(frozen.Status)</DiscoveryBadge> }
+                            else if (frozen.Status != "Available") { <DiscoveryBadge Role="warning">@R(frozen.Status)</DiscoveryBadge> }
+                        </div>
+                        <div class="rr-inline"><code>@frozen.RunId</code><MoCopyButton Value="@frozen.RunId.ToString()" Label="@T("copyId")" /></div>
+                        <div class="rr-jumps">
+                            @if (frozen.Registration is not null) { <a class="btn btn-outline btn-sm" href="@Registration(frozen.InstanceId)">@R("Registration")</a> }
+                            @if (frozen.Local) { <a class="btn btn-outline btn-sm" href="@Workbench.Link(WorkbenchRoutes.DiscoveryHost)">@T("sheetOpenHost")</a> }
+                            @if (frozen.Successor is { } successor) { <a class="btn btn-outline btn-sm" href="@Open(successor)">@R("Successor", Short(successor)) <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a> }
+                        </div>
+                    </div>
+                }
+                else { <p class="rr-note">@R(_loading ? "Loading" : _failed ? "ReadFailed" : "MissingRun")</p> }
+            </HeaderContent>
+            <TabPanels>
+                @if (_frozen?.Summary is { } evidence)
+                {
+                    <MoTab Label="@R("RunOverview")"><ReplicaRunDetails Snapshot="@evidence" Section="overview" /></MoTab>
+                    <MoTab Label="@R("RunResources", evidence.Resources.Count)">
+                        <ReplicaRunDetails Snapshot="@evidence" Section="resources" OnCompare="CompareFromRun" />
+                    </MoTab>
+                    <MoTab Label="@R("Export")"><ReplicaRunDetails Snapshot="@evidence" Section="evidence" /></MoTab>
+                }
+            </TabPanels>
+        </MoSideSheet>
+    }
+}
+
+@code {
+    private void ToggleOverlay() => Workbench.SetQuery(false, ("overlay", Overlay ? null : "1"),
+        ("history", Overlay ? null : "1"), ("span", Overlay ? null : "60"));
+
+    private RenderFragment Identity(ReplicaRow row, bool compact = false, bool copy = false) => @<div class="@(compact ? "rr-inline" : "rr-cell")">
+        <div class="rr-inline">
+            @if (row.RunId is { } run)
+            {
+                <a class="rr-ref mono" href="@Open(run)" title="@run.ToString()">@row.InstanceId <span class="rr-id">@Short(run)</span></a>
+            }
+            else { <a class="rr-ref mono" href="@Registration(row.InstanceId)">@row.InstanceId</a> }
+            @if (row.Local) { <DiscoveryBadge Role="info">@T("thisHostTag")</DiscoveryBadge> }
+            @if (row.Registration?.State.IsLeader == true) { <DiscoveryBadge Role="primary" Diamond>@T("leaderStatuses:Leader")</DiscoveryBadge> }
+            @if (row.Registration is null) { <DiscoveryBadge Role="neutral">@R(row.Status)</DiscoveryBadge> }
+            @if (Matches(row, "skew") && row.Registration is not null) { <DiscoveryBadge Role="warning">@R("skew")</DiscoveryBadge> }
+        </div>
+        @if (!compact)
+        {
+            var start = row.Registration?.State.Diagnostics?.Publication?.StartedAt ?? row.Summary?.StartedAt;
+            <small class="mono">@(row.Version ?? "—") · <time title="@UiTime.Format(start)">@(row.Registration is not null && start is { } at ? R("StartedAgo", Age(at)) : UiTime.Format(start))</time>
+                @if (copy && row.RunId is { } id) { <MoCopyButton Value="@id.ToString()" Label="@T("copyId")" /> }
+            </small>
+        }
+    </div>;
+
+    private RenderFragment ResourceState(ReplicaResource signal) => @<DiscoveryBadge StatusIcon Role="@Tone(signal.Health)">
+        @T("roleHealthStatuses:" + (signal.Health == RuntimeResourceHealth.Unknown ? "Unobserved" : signal.Health.ToString()))
+    </DiscoveryBadge>;
+
+    private RenderFragment Freshness(ReplicaRow row) => @<div class="rr-cell">
+        @if (row.Registration is not null && row.Status != "Available")
+        {
+            <DiscoveryBadge Role="@(row.Status is "Stale" or "PublishFailed" or "ReadFailed" ? "warning" : "neutral")">@R(row.Status)</DiscoveryBadge>
+        }
+        @if (row.Summary is { } summary)
+        {
+            <small title="@UiTime.Format(summary.CapturedAt)">@Age(summary.CapturedAt)</small>
+            @if (summary.Truncated) { <small>@R("Truncated")</small> }
+        }
+    </div>;
+
+    private RenderFragment Probe(ReplicaRow row, bool compact = false) => @<div class="@(compact ? "rr-inline" : "rr-cell")">
+        @if (!Workbench.CanViewHealth || row.Summary is { HasReadinessEndpoint: null }) { <small>@R("Restricted")</small> }
+        else if (row.Summary is not { } summary) { <small>@R(row.Status)</small> }
+        else if (summary.Readiness is not { } sample) { <small>@R(summary.HasReadinessEndpoint == false ? "NoEndpoint" : "Unprobed")</small> }
+        else
+        {
+            var old = row.OldProbe;
+            var check = sample.Entries.FirstOrDefault(item => item.Status != Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Healthy);
+            <div class="rr-inline">
+                <DiscoveryBadge StatusIcon Role="@(old ? "neutral" : sample.StatusCode >= 500 ? "error" : sample.Status == Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Healthy ? "success" : "warning")">
+                    @sample.StatusCode @T("roleHealthStatuses:" + sample.Status)
+                </DiscoveryBadge>
+                @if (old) { <small>@R("OldProbe")</small> }
+            </div>
+            <small title="@UiTime.Format(sample.CheckedAt)">@Age(sample.CheckedAt) @check?.Name</small>
+        }
+    </div>;
+}

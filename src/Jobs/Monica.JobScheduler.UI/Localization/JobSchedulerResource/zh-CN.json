@@ -94,28 +94,22 @@
     },
     "Pages": {
       "Overview": {
-        "Title": "调度总览",
-        "Description": "查看持久化工作负载与执行结果，打开执行证据，了解记录背后的情况。"
+        "Title": "调度总览"
       },
       "Catalog": {
-        "Title": "作业目录",
-        "Description": "查找所有者作用域内的作业定义，查看生效的触发规则与执行证据，并管理后续调度。"
+        "Title": "作业目录"
       },
       "JobDetail": {
-        "Title": "作业详情",
-        "Description": "将单个不可变声明与生效策略、调度游标、工作节点兼容性和最近执行证据集中呈现。"
+        "Title": "作业详情"
       },
       "Executions": {
-        "Title": "执行账本",
-        "Description": "查找持久记录，检查已捕获设置与保留历史，并请求协作式取消。"
+        "Title": "执行账本"
       },
       "Statistics": {
-        "Title": "调度统计分析",
-        "Description": "比较时间范围内的完成结果与记录耗时，查看相关作业及其执行证据。"
+        "Title": "调度统计分析"
       },
       "Runtime": {
-        "Title": "调度运行时",
-        "Description": "查看当前宿主的本地循环与生效配置、共享范围内有定义记录的所有者，以及可选的服务注册中心观测。"
+        "Title": "调度运行时"
       }
     },
     "Scope": "作用域 · {0}",
@@ -380,12 +374,6 @@
       "HoverHint": "将指针移入或聚焦环形分段、状态链接以查看占比"
     },
     "Analytics": {},
-    "Recent": {
-      "Title": "最新账本记录",
-      "Description": "最新持久化记录，包含跳过的计划记录。",
-      "Empty": "当前快照中没有账本记录。",
-      "AllRecords": "浏览执行账本"
-    },
     "RefreshFailed": "正在显示最近一次成功获取的快照。最新刷新失败：{0}"
   },
   "Catalog": {
@@ -881,7 +869,6 @@
     "Title": "执行账本",
     "Empty": "没有符合当前筛选条件的持久化执行。",
     "Filters": {
-      "AriaLabel": "执行搜索与筛选",
       "Search": "执行",
       "SearchPlaceholder": "实例 ID 或作业键",
       "AnyState": "全部状态",
@@ -1237,7 +1224,6 @@
   },
   "Cleanup": {
     "Title": "定义清理",
-    "Description": "核对过时定义，仅移除已通过全部检查的项目。",
     "Preview": "预览清理",
     "ManualTitle": "共享维护不可用",
     "ManualBody": "请在连接共享调度存储的自主运行宿主上核对并清理定义。",

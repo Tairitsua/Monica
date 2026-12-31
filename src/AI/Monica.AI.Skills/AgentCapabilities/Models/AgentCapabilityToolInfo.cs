@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Monica.AI.Skills.AgentCapabilities.Services;
+
 namespace Monica.AI.Skills.AgentCapabilities.Models;
 
 /// <summary>
@@ -6,23 +9,22 @@ namespace Monica.AI.Skills.AgentCapabilities.Models;
 public sealed record AgentCapabilityToolInfo
 {
     /// <summary>
-    /// Creates tool metadata for management and reference-completion UI.
+    /// Captures the formatted input schema and its top-level parameters from the same source.
+    /// The schema is read during construction. Pass null for a tool without a schema.
     /// </summary>
     public AgentCapabilityToolInfo(
         string name,
         string? description,
         bool isEnabled,
-        string? parametersSchemaJson,
-        IReadOnlyList<AgentCapabilityToolParameterInfo> parameters)
+        JsonElement? parametersSchema)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentNullException.ThrowIfNull(parameters);
 
         Name = name.Trim();
         Description = description;
         IsEnabled = isEnabled;
-        ParametersSchemaJson = parametersSchemaJson;
-        Parameters = parameters;
+        ParametersSchemaJson = AgentCapabilitySchemaParser.FormatSchema(parametersSchema);
+        Parameters = AgentCapabilitySchemaParser.ParseParameters(parametersSchema);
     }
 
     /// <summary>

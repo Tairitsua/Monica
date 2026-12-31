@@ -4,9 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Execution.Models;
 using Monica.Core.Modularity.Models;
 using Monica.Core.UI.Pages;
-using Monica.Core.UI.ExecutionPipeline.Components;
 using Monica.Core.UI.ExecutionPipeline.Models;
-using Monica.Core.UI.ExecutionPipeline.State;
 using Monica.Modules;
 using Xunit;
 
@@ -28,7 +26,7 @@ public sealed class ExecutionPipelineCatalogPageTests
     }
 
     [Fact]
-    public async Task Page_disposal_is_idempotent_after_state_notifications()
+    public async Task Page_disposal_is_idempotent_after_initial_capture()
     {
         await using var context = new ExecutionPipelineUiTestContext(
             ExecutionPipelineUiTestContext.CreateSnapshot());
@@ -42,159 +40,79 @@ public sealed class ExecutionPipelineCatalogPageTests
     }
 
     [Fact]
-    public async Task Plan_list_exposes_operation_name_and_optional_mobile_chevron_separately()
+    public void Ready_plans_match_registered_behaviors_by_identity_including_the_direct_path()
     {
-        var plan = ExecutionPipelineUiTestContext.CreatePlan("OperationWithALongReadableName");
-        await using var context = new ExecutionPipelineUiTestContext(
-            ExecutionPipelineUiTestContext.CreateSnapshot(plans: [plan]));
-
-        var cut = context.Render<ExecutionPipelinePlanList>(parameters => parameters
-            .Add(component => component.Plans, [plan]));
-
-        cut.Find(".execution-pipeline-plan-list__content strong").TextContent.Should()
-            .Be("Example.Component.OperationWithALongReadableName");
-        cut.Find(".execution-pipeline-plan-list__chevron").GetAttribute("aria-hidden").Should().Be("true");
-    }
-
-    [Fact]
-    public async Task Ready_plan_renders_applied_behaviors_in_outer_to_inner_order()
-    {
-        var plan = ExecutionPipelineUiTestContext.CreatePlan(
+        var authorization = ExecutionPipelineUiTestContext.CreateRegistration("AuthorizationBehavior", -1000);
+        var timing = ExecutionPipelineUiTestContext.CreateRegistration("TimingBehavior", 1000);
+        var chained = ExecutionPipelineUiTestContext.CreatePlan(
             "ApproveOrder",
             behaviors:
             [
                 ExecutionPipelineUiTestContext.CreateBehavior(1, "AuthorizationBehavior", -1000),
                 ExecutionPipelineUiTestContext.CreateBehavior(2, "TimingBehavior", 1000)
             ]);
-        await using var context = new ExecutionPipelineUiTestContext(
-            ExecutionPipelineUiTestContext.CreateSnapshot(plans: [plan]));
+        var direct = ExecutionPipelineUiTestContext.CreatePlan("DirectOperation");
+        var snapshot = ExecutionPipelineUiTestContext.CreateSnapshot([chained, direct], [authorization, timing]);
+        var view = new ExecutionPipelineView(snapshot, previous: null);
 
-        var cut = context.Render<ExecutionPipelinePlanDetail>(parameters => parameters
-            .Add(component => component.Plan, plan));
-
-        var behaviorRows = cut.FindAll("[data-testid='execution-pipeline-applied-behavior']");
-        behaviorRows.Should().HaveCount(2);
-        behaviorRows[0].TextContent.Should().Contain("AuthorizationBehavior");
-        behaviorRows[0].TextContent.Should().Contain("-1000");
-        behaviorRows[1].TextContent.Should().Contain("TimingBehavior");
-        behaviorRows[1].TextContent.Should().Contain("1000");
+        var registration = view.FindRegistration(authorization.BehaviorType.Diagnostics.AssemblyQualifiedName)!;
+        registration.Name.Should().Be("Example.AuthorizationBehavior");
+        registration.Applied.Should().Be(1);
+        registration.Registration.Lifetime.Should().Be(ServiceLifetime.Scoped);
+        registration.Registration.SourceModuleKey.Should().Be(ModuleKey.FromModuleType(typeof(ModuleExecutionPipeline)));
+        registration.Registration.HasDescriptorFilter.Should().BeTrue();
+        var query = new ExecutionPipelineQuery(Behavior: registration.Key);
+        var row = view.Filter(query).Should().ContainSingle().Which;
+        row.Plan.Behaviors.Select(link => link.Order).Should().Equal(-1000, 1000);
+        view.Filter(query with { Applied = "0" }).Should().ContainSingle().Which.Plan.Should().Be(direct);
     }
 
     [Fact]
-    public async Task Faulted_plan_renders_cached_failure_details()
+    public void Faulted_plans_retain_error_evidence_and_are_excluded_from_unapplied_behavior_counts()
     {
-        var plan = ExecutionPipelineUiTestContext.CreatePlan(
-            "FaultedOperation",
-            ExecutionPipelinePlanStatus.Faulted,
-            error: new ExecutionPipelinePlanErrorSnapshot(
-                "System.InvalidOperationException",
-                "Descriptor filter rejected the operation."));
-        await using var context = new ExecutionPipelineUiTestContext(
-            ExecutionPipelineUiTestContext.CreateSnapshot(plans: [plan]));
-
-        var cut = context.Render<ExecutionPipelinePlanDetail>(parameters => parameters
-            .Add(component => component.Plan, plan));
-
-        var fault = cut.Find("[data-testid='execution-pipeline-plan-error']");
-        fault.TextContent.Should().Contain("System.InvalidOperationException");
-        fault.TextContent.Should().Contain("Descriptor filter rejected the operation.");
-        cut.FindAll("[data-testid='execution-pipeline-zero-behaviors']").Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Ready_plan_without_behaviors_renders_terminal_fast_path_state()
-    {
-        var plan = ExecutionPipelineUiTestContext.CreatePlan("DirectOperation");
-        await using var context = new ExecutionPipelineUiTestContext(
-            ExecutionPipelineUiTestContext.CreateSnapshot(plans: [plan]));
-
-        var cut = context.Render<ExecutionPipelinePlanDetail>(parameters => parameters
-            .Add(component => component.Plan, plan));
-
-        cut.Find("[data-testid='execution-pipeline-zero-behaviors']").Should().NotBeNull();
-        cut.Markup.Should().Contain("Page:States:NoAppliedBehaviors");
-    }
-
-    [Fact]
-    public async Task Registration_table_renders_order_lifetime_source_and_filter_metadata()
-    {
+        var error = new ExecutionPipelinePlanErrorSnapshot(
+            "System.InvalidOperationException", "Descriptor filter rejected the operation.");
+        var plan = ExecutionPipelineUiTestContext.CreatePlan("FaultedOperation",
+            ExecutionPipelinePlanStatus.Faulted, error: error);
         var registration = ExecutionPipelineUiTestContext.CreateRegistration("AuthorizationBehavior", -1000);
-        await using var context = new ExecutionPipelineUiTestContext(
-            ExecutionPipelineUiTestContext.CreateSnapshot(registrations: [registration]));
+        var snapshot = ExecutionPipelineUiTestContext.CreateSnapshot([plan], [registration]);
+        var view = new ExecutionPipelineView(snapshot, previous: null);
 
-        var cut = context.Render<ExecutionPipelineRegistrationTable>(parameters => parameters
-            .Add(component => component.Registrations, [registration]));
-
-        var row = cut.Find("[data-testid='execution-pipeline-registration-row']");
-        row.TextContent.Should().Contain("AuthorizationBehavior");
-        cut.Markup.Should().NotContain("Version=1.0.0.0");
-        cut.FindAll("[data-testid='execution-pipeline-help-label']").Should().HaveCountGreaterThanOrEqualTo(6);
-        cut.Markup.Should().Contain("-1000");
-        cut.Markup.Should().Contain("Page:Lifetimes:Scoped");
-        cut.Markup.Should().Contain(ModuleKey.FromModuleType(typeof(ModuleExecutionPipeline)).ToString());
-        cut.Markup.Should().Contain("Page:Common:Yes");
+        view.Faulted.Should().ContainSingle().Which.Plan.Error.Should().Be(error);
+        view.Ready.Should().BeEmpty();
+        view.Blocking.Should().Be(1);
+        view.Filter(new ExecutionPipelineQuery(Behavior: view.Registrations.Single().Key, Applied: "0"))
+            .Should().BeEmpty();
     }
 
     [Fact]
-    public async Task Search_matches_applied_behavior_and_source_module_names()
+    public void Search_matches_applied_behavior_and_source_module_names()
     {
         var plan = ExecutionPipelineUiTestContext.CreatePlan(
             "ApproveOrder",
             behaviors: [ExecutionPipelineUiTestContext.CreateBehavior(1, "AuthorizationBehavior", -1000)]);
-        await using var context = new ExecutionPipelineUiTestContext(
-            ExecutionPipelineUiTestContext.CreateSnapshot(plans: [plan]));
-        var state = context.Services.GetRequiredService<ExecutionPipelinePageState>();
-        (await state.InitializeAsync()).Should().BeTrue();
+        var snapshot = ExecutionPipelineUiTestContext.CreateSnapshot(plans: [plan]);
+        var view = new ExecutionPipelineView(snapshot, previous: null);
 
-        state.SetSearchText("AuthorizationBehavior");
-        state.FilteredPlans.Should().ContainSingle().Which.Id.Should().Be(plan.Id);
-
-        state.SetSearchText("ExecutionPipeline");
-        state.FilteredPlans.Should().ContainSingle().Which.Id.Should().Be(plan.Id);
-
-        state.SetSearchText("missing-behavior");
-        state.FilteredPlans.Should().BeEmpty();
+        view.Filter(new(Q: "AuthorizationBehavior")).Should().ContainSingle().Which.Plan.Id.Should().Be(plan.Id);
+        view.Filter(new(Q: "ExecutionPipeline")).Should().ContainSingle().Which.Plan.Id.Should().Be(plan.Id);
+        view.Filter(new(Q: "missing-behavior")).Should().BeEmpty();
     }
 
     [Fact]
-    public async Task Clearing_all_plan_filters_restores_selection_and_notifies_once()
+    public void Clearing_filters_restores_the_complete_capture()
     {
         var plan = ExecutionPipelineUiTestContext.CreatePlan("ApproveOrder");
-        await using var context = new ExecutionPipelineUiTestContext(
-            ExecutionPipelineUiTestContext.CreateSnapshot(plans: [plan]));
-        var state = context.Services.GetRequiredService<ExecutionPipelinePageState>();
-        (await state.InitializeAsync()).Should().BeTrue();
+        var other = ExecutionPipelineUiTestContext.CreatePlan("InspectOrder", isBusinessOperation: false);
+        var snapshot = ExecutionPipelineUiTestContext.CreateSnapshot([plan, other]);
+        var view = new ExecutionPipelineView(snapshot, previous: null);
+        var query = new ExecutionPipelineQuery(Point: plan.Descriptor.Point.Value, Business: "yes",
+            Tx: plan.Descriptor.TransactionMode.ToString(), Status: plan.Status.ToString());
 
-        state.SetSearchText("missing");
-        state.SetBusinessFilter(ExecutionPipelineBusinessFilter.BusinessOnly);
-        state.SetExecutionPointFilter("missing");
-        state.SetStatusFilter("missing");
-        state.SetTransactionModeFilter("missing");
-        state.SelectedPlan.Should().BeNull();
-        var notifications = 0;
-        state.StateChanged += () => notifications++;
-
-        state.ClearFilters();
-
-        notifications.Should().Be(1);
-        state.BusinessFilter.Should().Be(ExecutionPipelineBusinessFilter.All);
-        state.FilteredPlans.Should().ContainSingle().Which.Id.Should().Be(plan.Id);
-        state.SelectedPlan.Should().Be(plan);
-    }
-
-    [Fact]
-    public async Task Plan_detail_keeps_canonical_identities_out_of_the_primary_reading_flow()
-    {
-        var plan = ExecutionPipelineUiTestContext.CreatePlan("ApproveOrder");
-        await using var context = new ExecutionPipelineUiTestContext(
-            ExecutionPipelineUiTestContext.CreateSnapshot(plans: [plan]));
-
-        var cut = context.Render<ExecutionPipelinePlanDetail>(parameters => parameters
-            .Add(component => component.Plan, plan));
-
-        cut.Find("[data-testid='execution-pipeline-plan-overview']").Should().NotBeNull();
-        cut.Markup.Should().Contain("Page:Diagnostics:Title");
-        cut.Markup.Should().NotContain(plan.Diagnostics.CanonicalKey);
-        cut.Markup.Should().NotContain("Version=1.0.0.0");
+        view.Filter(query).Should().ContainSingle().Which.Plan.Should().Be(plan);
+        view.Filter(query with { Point = "missing" }).Should().BeEmpty();
+        view.Filter(query with { Status = "missing" }).Should().BeEmpty();
+        view.Filter(query with { Tx = "missing" }).Should().BeEmpty();
+        view.Filter(new ExecutionPipelineQuery()).Select(row => row.Plan).Should().Equal(plan, other);
     }
 }

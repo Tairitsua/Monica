@@ -39,67 +39,13 @@ public sealed class OpenTelemetrySelectionIdentityTests
         OpenTelemetrySelectionIdentity.ReconcileInstrument(previous, [different]).Should().BeNull();
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public void ReconcileInstrument_WhenLegacyIdentityIsMissing_ShouldRequireUniqueExactVersionedMetadata(string? missingId)
-    {
-        var previous = CreateInstrument(instrumentId: missingId, meterVersion: "1");
-        var differentVersion = CreateInstrument(instrumentId: null, meterVersion: "2");
-        var matching = CreateInstrument(instrumentId: null, meterVersion: "1");
-        var nativeCandidate = CreateInstrument(instrumentId: "new-native-id", meterVersion: "1");
-
-        OpenTelemetrySelectionIdentity.ReconcileInstrument(previous, [differentVersion, matching, nativeCandidate])
-            .Should().BeSameAs(matching);
-        OpenTelemetrySelectionIdentity.ReconcileInstrument(previous, [differentVersion, nativeCandidate])
-            .Should().BeNull();
-    }
-
     [Fact]
-    public void ReconcileInstrument_WhenLegacyMetadataIsDuplicated_ShouldRejectAmbiguity()
+    public void ReconcileInstrument_WhenSameMetadataIsPublishedAgain_ShouldClearThePreviousSelection()
     {
-        var previous = CreateInstrument(instrumentId: null);
-        var first = CreateInstrument(instrumentId: null);
-        var second = CreateInstrument(instrumentId: "");
+        var previous = CreateInstrument("retired");
+        var replacements = new[] { CreateInstrument("first"), CreateInstrument("second") };
 
-        OpenTelemetrySelectionIdentity.ReconcileInstrument(previous, [first, second]).Should().BeNull();
-    }
-
-    [Theory]
-    [InlineData("meter")]
-    [InlineData("version")]
-    [InlineData("name")]
-    [InlineData("kind")]
-    [InlineData("unit")]
-    [InlineData("description")]
-    [InlineData("observable")]
-    public void ReconcileInstrument_WhenOneLegacyMetadataFieldChanges_ShouldRejectTheCandidate(string field)
-    {
-        var previous = CreateInstrument(instrumentId: null);
-        var candidate = CreateInstrument(
-            instrumentId: null,
-            meterName: field == "meter" ? "native.meter" : "Native.Meter",
-            meterVersion: field == "version" ? "2" : "1",
-            name: field == "name" ? "Native.Value" : "native.value",
-            kind: field == "kind" ? "ObservableGauge" : "Gauge",
-            unit: field == "unit" ? "s" : "ms",
-            description: field == "description" ? "other description" : "description",
-            observable: field == "observable");
-
-        OpenTelemetrySelectionIdentity.ReconcileInstrument(previous, [candidate]).Should().BeNull();
-    }
-
-    [Theory]
-    [InlineData(null, "")]
-    [InlineData("", null)]
-    [InlineData("1", "2")]
-    public void ReconcileInstrument_WhenLegacyVersionsAreDifferent_ShouldDistinguishNullEmptyAndDeclaredVersions(
-        string? previousVersion, string? candidateVersion)
-    {
-        var previous = CreateInstrument(instrumentId: null, meterVersion: previousVersion);
-        var candidate = CreateInstrument(instrumentId: null, meterVersion: candidateVersion);
-
-        OpenTelemetrySelectionIdentity.ReconcileInstrument(previous, [candidate]).Should().BeNull();
+        OpenTelemetrySelectionIdentity.ReconcileInstrument(previous, replacements).Should().BeNull();
     }
 
     [Fact]
@@ -140,10 +86,10 @@ public sealed class OpenTelemetrySelectionIdentityTests
     [Fact]
     public void ReconcileSeries_WhenProviderUsesCaseInsensitiveKeys_ShouldStillCompareOrdinalTagNames()
     {
-        var previous = CreateSeries("same legacy key", new Dictionary<string, string> { ["Tag"] = "value" });
-        var different = CreateSeries("same legacy key",
+        var previous = CreateSeries("same key", new Dictionary<string, string> { ["Tag"] = "value" });
+        var different = CreateSeries("same key",
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["tag"] = "value" });
-        var matching = CreateSeries("same legacy key",
+        var matching = CreateSeries("same key",
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Tag"] = "value" });
 
         OpenTelemetrySelectionIdentity.ReconcileSeries(previous, [different]).Should().BeNull();
@@ -153,10 +99,10 @@ public sealed class OpenTelemetrySelectionIdentityTests
     [Fact]
     public void ReconcileSeries_WhenValueCaseOrTagPresenceChanges_ShouldRejectTheCandidate()
     {
-        var previous = CreateSeries("same legacy key", new Dictionary<string, string> { ["Tag"] = "" });
-        var absent = CreateSeries("same legacy key", new Dictionary<string, string>());
-        var previousValue = CreateSeries("same legacy key", new Dictionary<string, string> { ["Tag"] = "Value" });
-        var differentValue = CreateSeries("same legacy key", new Dictionary<string, string> { ["Tag"] = "value" });
+        var previous = CreateSeries("same key", new Dictionary<string, string> { ["Tag"] = "" });
+        var absent = CreateSeries("same key", new Dictionary<string, string>());
+        var previousValue = CreateSeries("same key", new Dictionary<string, string> { ["Tag"] = "Value" });
+        var differentValue = CreateSeries("same key", new Dictionary<string, string> { ["Tag"] = "value" });
 
         OpenTelemetrySelectionIdentity.ReconcileSeries(previous, [absent]).Should().BeNull();
         OpenTelemetrySelectionIdentity.ReconcileSeries(previousValue, [differentValue]).Should().BeNull();
@@ -174,23 +120,15 @@ public sealed class OpenTelemetrySelectionIdentityTests
     }
 
     private static InstrumentSnapshot CreateInstrument(
-        string? instrumentId = "native-1",
+        string instrumentId,
         string meterName = "Native.Meter",
-        string? meterVersion = "1",
-        string name = "native.value",
-        string kind = "Gauge",
-        string? unit = "ms",
-        string? description = "description",
-        bool observable = false) => new()
+        string meterVersion = "1") => new()
     {
         InstrumentId = instrumentId,
         MeterName = meterName,
         MeterVersion = meterVersion,
-        Name = name,
-        Kind = kind,
-        Unit = unit,
-        Description = description,
-        IsObservable = observable
+        Name = "native.value",
+        Kind = "Gauge"
     };
 
     private static TagSetSamples CreateSeries(string key, IReadOnlyDictionary<string, string> tags, double value = 1) => new()

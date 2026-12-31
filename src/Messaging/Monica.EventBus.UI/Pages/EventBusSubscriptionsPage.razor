@@ -1,10 +1,4 @@
 @attribute [Route(WorkbenchRoutes.EventSubscriptions)]
 @using Monica.EventBus.UI.Models
 
-<EventBusWorkbench View="EventBusWorkbenchView.Subscriptions" EventType="@EventType" Topic="@Topic" ProviderId="@ProviderId" />
-
-@code {
-    [SupplyParameterFromQuery(Name = "event")] public string? EventType { get; set; }
-    [SupplyParameterFromQuery(Name = "topic")] public string? Topic { get; set; }
-    [SupplyParameterFromQuery(Name = "provider")] public string? ProviderId { get; set; }
-}
+<EventBusWorkbench View="EventBusWorkbenchView.Subscriptions" />

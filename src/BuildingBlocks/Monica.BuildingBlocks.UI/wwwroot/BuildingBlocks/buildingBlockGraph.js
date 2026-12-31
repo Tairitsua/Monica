@@ -30,8 +30,8 @@ function prepareData(payload) {
         routing: {
             remoteActiveOwnerShort: app => route("remoteActiveOwnerShort", app),
             remoteActiveOwnerFull: (role, app) => route("remoteActiveOwnerFull", role, app),
-            localActiveOwnerShort: status => route("localActiveOwnerShort", runtime(status, "runtimeShort")),
-            localActiveOwnerFull: (role, status) => route("localActiveOwnerFull", role, runtime(status, "runtimeLabels")),
+            localActiveOwnerShort: labels.routing.localActiveOwnerShort,
+            localActiveOwnerFull: role => route("localActiveOwnerFull", role),
             remoteArtifactShort: app => route("remoteArtifactShort", app),
             remoteArtifactFull: app => route("remoteArtifactFull", app),
             remoteInactiveCard: app => route("remoteInactiveCard", app),

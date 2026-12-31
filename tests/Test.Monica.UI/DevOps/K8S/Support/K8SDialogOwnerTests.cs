@@ -18,7 +18,7 @@ public sealed class K8SDialogOwnerTests
         Task? retirement = null;
         dialogs.Changed += RetireOnOpen;
 
-        var showing = owner.ShowAsync<K8SDescribeDialog>("Detail", new());
+        var showing = owner.ShowAsync<K8SOperationReviewDialog>("Detail", new());
         dialogs.Changed -= RetireOnOpen;
 
         Assert.NotNull(opening);
@@ -28,7 +28,7 @@ public sealed class K8SDialogOwnerTests
         Assert.Null(await showing);
         Assert.False((await opening.Completion).Accepted);
         Assert.False(opening.TryRegisterRetirement(() => Task.CompletedTask));
-        Assert.Null(await owner.ShowAsync<K8SDescribeDialog>("Retired", new()));
+        Assert.Null(await owner.ShowAsync<K8SOperationReviewDialog>("Retired", new()));
         Assert.Empty(dialogs.Active);
 
         void RetireOnOpen()
@@ -58,7 +58,7 @@ public sealed class K8SDialogOwnerTests
             decision.Cancel();
             Assert.Equal(accept, (await decision.Completion).Accepted);
             Assert.False(showing.IsCompleted);
-            Assert.Null(await owner.ShowAsync<K8SDescribeDialog>("Overlap", new()));
+            Assert.Null(await owner.ShowAsync<K8SOperationReviewDialog>("Overlap", new()));
             Assert.Empty(dialogs.Active);
         }
         finally { cleanup.TrySetResult(); }
@@ -73,18 +73,18 @@ public sealed class K8SDialogOwnerTests
     [InlineData("owner")]
     [InlineData("navigation")]
     [InlineData("scope")]
-    public async Task DisposeAsync_WhenInspectorOpensPod_ShouldJoinTheNestedProducer(string reason)
+    public async Task DisposeAsync_WhenAnotherDialogIsNested_ShouldJoinTheNestedProducer(string reason)
     {
         using var dialogs = new MoDialogs();
         var owner = new DevOpsDialogOwner(dialogs);
         var nested = new DevOpsDialogOwner(dialogs);
-        var inspecting = owner.ShowAsync<K8SDescribeDialog>("Detail", new());
+        var inspecting = owner.ShowAsync<K8SOperationReviewDialog>("Detail", new());
         var parent = Assert.Single(dialogs.Active);
         Assert.True(parent.TryRegisterRetirement(() => nested.DisposeAsync().AsTask()));
-        var reading = nested.ShowAsync<K8SPodDescribeDialog>("Pod", new());
-        var pod = dialogs.Active.Last();
+        var reading = nested.ShowAsync<K8SOperationReviewDialog>("Review", new());
+        var review = dialogs.Active.Last();
         var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Assert.True(pod.TryRegisterRetirement(() => cleanup.Task));
+        Assert.True(review.TryRegisterRetirement(() => cleanup.Task));
 
         Task retirement;
         try
@@ -94,12 +94,12 @@ public sealed class K8SDialogOwnerTests
             retirement = owner.DisposeAsync().AsTask();
             Assert.Empty(dialogs.Active);
             Assert.False((await parent.Completion).Accepted);
-            Assert.False((await pod.Completion).Accepted);
+            Assert.False((await review.Completion).Accepted);
             Assert.False(inspecting.IsCompleted);
             Assert.False(reading.IsCompleted);
             Assert.False(retirement.IsCompleted);
             Assert.Same(retirement, owner.DisposeAsync().AsTask());
-            Assert.Null(await nested.ShowAsync<K8SPodDescribeDialog>("Late", new()));
+            Assert.Null(await nested.ShowAsync<K8SOperationReviewDialog>("Late", new()));
         }
         finally { cleanup.TrySetResult(); }
 
@@ -109,22 +109,22 @@ public sealed class K8SDialogOwnerTests
     }
 
     [Fact]
-    public async Task DisposeAsync_WhenPodCleanupFails_ShouldObserveFailureOnceEvenWithoutAnOutlet()
+    public async Task DisposeAsync_WhenReviewCleanupFails_ShouldObserveFailureOnceEvenWithoutAnOutlet()
     {
         using var dialogs = new MoDialogs();
         var owner = new DevOpsDialogOwner(dialogs);
-        var inspecting = owner.ShowAsync<K8SPodDescribeDialog>("Pod", new());
-        var pod = Assert.Single(dialogs.Active);
+        var inspecting = owner.ShowAsync<K8SOperationReviewDialog>("Review", new());
+        var review = Assert.Single(dialogs.Active);
         var calls = 0;
-        var failure = new InvalidOperationException("Pod cleanup failed");
-        Assert.True(pod.TryRegisterRetirement(() =>
+        var failure = new InvalidOperationException("Review cleanup failed");
+        Assert.True(review.TryRegisterRetirement(() =>
         {
             calls++;
             throw failure;
         }));
 
         var retirement = owner.DisposeAsync().AsTask();
-        pod.Cancel();
+        review.Cancel();
         Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() =>
             retirement.WaitAsync(Deadline, TestContext.Current.CancellationToken)));
         Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => inspecting));

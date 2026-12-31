@@ -15,6 +15,28 @@ public sealed class EventBusTestServiceTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task PublishStandaloneMessageAsync_ShouldReturnTheIdentityReceivedByTheListener()
+    {
+        await using var registry = new ControlledRegistry();
+        await using var application = await CreateAsync(registry);
+        await using var scope = application.CreateScope(Token);
+        var service = scope.Resolve<EventBusTestService>();
+        await using var lease = await service.AcquireStandaloneListenerLeaseAsync(Token);
+        const string topic = "diagnostics.receipt";
+        (await lease.SubscribeAsync(topic)).Status.Should().Be(ResultStatus.Ok);
+
+        var sent = await service.PublishStandaloneMessageAsync("round trip", topic, Token);
+
+        sent.Status.Should().Be(ResultStatus.Ok);
+        sent.Data!.MessageId.Should().NotBeNullOrWhiteSpace();
+        var receipt = service.GetReceivedMessages().Should().ContainSingle().Which;
+        receipt.TopicName.Should().Be(topic);
+        receipt.EventData.MessageId.Should().Be(sent.Data.MessageId);
+        receipt.EventData.Message.Should().Be("round trip");
+        (await lease.UnsubscribeAsync()).Status.Should().Be(ResultStatus.Ok);
+    }
+
+    [Fact]
     public async Task AcquireStandaloneListenerLeaseAsync_WhenPriorStopFails_ShouldWaitThenAdoptExactHandleWithoutOldOwnerInterference()
     {
         await using var registry = new ControlledRegistry();
@@ -61,18 +83,63 @@ public sealed class EventBusTestServiceTests
 
         await originalOwner.DisposeAsync();
         var staleStart = await originalOwner.SubscribeAsync("diagnostics.stale");
-        var legacyStop = await service.UnsubscribeFromTestTopicAsync();
+        var staleReplacementStop = await originalOwner.UnsubscribeAsync();
 
         staleStart.IsFailure().Should().BeTrue();
         staleStart.Message.Should().NotBeNullOrWhiteSpace();
-        legacyStop.IsFailure().Should().BeTrue();
-        legacyStop.Message.Should().NotBeNullOrWhiteSpace();
+        staleReplacementStop.IsFailure().Should().BeTrue();
+        staleReplacementStop.Message.Should().NotBeNullOrWhiteSpace();
         registry.GetById(replacementId).Should().NotBeNull();
         registry.UnsubscribeAttempts.Should().Equal(original.Id, original.Id);
         var finalStop = await recoveryOwner.UnsubscribeAsync();
         finalStop.Status.Should().Be(ResultStatus.Ok);
         finalStop.Message.Should().BeNullOrEmpty();
         registry.Inner.GetAll().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AcquireStandaloneListenerLeaseAsync_WhenStartIsPending_ShouldWaitForTheRetiringOwnerToAdoptTheHandle()
+    {
+        await using var registry = new ControlledRegistry();
+        await using var application = await CreateAsync(registry);
+        await using var scope = application.CreateScope(Token);
+        var service = scope.Resolve<EventBusTestService>();
+        await using var owner = await service.AcquireStandaloneListenerLeaseAsync(Token);
+        var entered = Signal();
+        var release = Signal();
+        registry.BeforeSubscribe = async (_, _) =>
+        {
+            entered.TrySetResult(true);
+            await release.Task.WaitAsync(Token);
+        };
+
+        var starting = owner.SubscribeAsync("diagnostics.pending");
+        try
+        {
+            await AwaitAsync(entered.Task);
+            var retiring = owner.DisposeAsync().AsTask();
+            var acquiring = service.AcquireStandaloneListenerLeaseAsync(Token);
+            retiring.IsCompleted.Should().BeFalse();
+            acquiring.IsCompleted.Should().BeFalse();
+            release.TrySetResult(true);
+
+            var started = await AwaitAsync(starting);
+            await AwaitAsync(retiring);
+            await using var next = await AwaitAsync(acquiring);
+            started.Status.Should().Be(ResultStatus.Ok);
+            started.Message.Should().BeNullOrEmpty();
+            started.Data.Should().NotBeNull();
+            next.Snapshot.Should().Be(new EventBusStandaloneListenerSnapshot(started.Data!.Id, "diagnostics.pending"));
+            (await next.UnsubscribeAsync()).Status.Should().Be(ResultStatus.Ok);
+            registry.UnsubscribeAttempts.Should().Equal(started.Data.Id);
+            registry.Inner.GetAll().Should().BeEmpty();
+        }
+        finally
+        {
+            release.TrySetResult(true);
+            await AwaitAsync(starting);
+            registry.BeforeSubscribe = null;
+        }
     }
 
     [Fact]
@@ -123,50 +190,50 @@ public sealed class EventBusTestServiceTests
     }
 
     [Fact]
-    public async Task UnsubscribeFromTestTopicAsync_WhenRemovalFails_ShouldRetainExactHandleAndRetryBeforeReplacingIt()
+    public async Task UnsubscribeAsync_WhenRemovalFails_ShouldRetainExactHandleAndRetryBeforeReplacingIt()
     {
         await using var registry = new ControlledRegistry();
         await using var application = await CreateAsync(registry);
         await using var scope = application.CreateScope(Token);
         var service = scope.Resolve<EventBusTestService>();
-        var started = await service.SubscribeToTestTopicAsync("diagnostics.original");
+        await using var lease = await service.AcquireStandaloneListenerLeaseAsync(Token);
+        var started = await lease.SubscribeAsync("diagnostics.original");
         started.Status.Should().Be(ResultStatus.Ok);
         started.Message.Should().BeNullOrEmpty();
         started.Data.Should().NotBeNull();
         var subscription = started.Data!;
         registry.BeforeUnsubscribe = (_, _) => throw new InvalidOperationException("temporary removal failure");
 
-        var failed = await service.UnsubscribeFromTestTopicAsync();
-        var blockedReplacement = await service.SubscribeToTestTopicAsync("diagnostics.replacement");
+        var failed = await lease.UnsubscribeAsync();
+        var blockedReplacement = await lease.SubscribeAsync("diagnostics.replacement");
 
         failed.IsFailure().Should().BeTrue();
         failed.Message.Should().NotBeNullOrWhiteSpace();
-        service.IsSubscribed.Should().BeTrue();
-        service.CurrentTopicName.Should().Be("diagnostics.original");
+        lease.Snapshot.Should().Be(new EventBusStandaloneListenerSnapshot(subscription.Id, "diagnostics.original"));
         registry.GetById(subscription.Id).Should().BeSameAs(subscription);
         blockedReplacement.IsFailure().Should().BeTrue();
         blockedReplacement.Message.Should().NotBeNullOrWhiteSpace();
         registry.Inner.GetAll().Should().ContainSingle().Which.Id.Should().Be(subscription.Id);
         registry.BeforeUnsubscribe = null;
 
-        var retried = await service.UnsubscribeFromTestTopicAsync();
+        var retried = await lease.UnsubscribeAsync();
 
         retried.Status.Should().Be(ResultStatus.Ok);
         retried.Message.Should().BeNullOrEmpty();
-        service.IsSubscribed.Should().BeFalse();
-        service.CurrentTopicName.Should().BeNull();
+        lease.Snapshot.Should().BeNull();
         registry.GetById(subscription.Id).Should().BeNull();
         registry.UnsubscribeAttempts.Should().Equal(subscription.Id, subscription.Id);
     }
 
     [Fact]
-    public async Task SubscribeToTestTopicAsync_WhenStopIsPending_ShouldWaitForExactHandleRemovalBeforeStartingReplacement()
+    public async Task SubscribeAsync_WhenStopIsPending_ShouldWaitForExactHandleRemovalBeforeStartingReplacement()
     {
         await using var registry = new ControlledRegistry();
         await using var application = await CreateAsync(registry);
         await using var scope = application.CreateScope(Token);
         var service = scope.Resolve<EventBusTestService>();
-        var started = await service.SubscribeToTestTopicAsync("diagnostics.original");
+        await using var lease = await service.AcquireStandaloneListenerLeaseAsync(Token);
+        var started = await lease.SubscribeAsync("diagnostics.original");
         started.Status.Should().Be(ResultStatus.Ok);
         started.Message.Should().BeNullOrEmpty();
         started.Data.Should().NotBeNull();
@@ -178,15 +245,14 @@ public sealed class EventBusTestServiceTests
             entered.TrySetResult(true);
             await release.Task.WaitAsync(Token);
         };
-        var stopping = service.UnsubscribeFromTestTopicAsync();
+        var stopping = lease.UnsubscribeAsync();
         Task<Result<IEventSubscription>>? replacing = null;
         try
         {
             await AwaitAsync(entered.Task);
-            replacing = service.SubscribeToTestTopicAsync("diagnostics.replacement");
+            replacing = lease.SubscribeAsync("diagnostics.replacement");
             replacing.IsCompleted.Should().BeFalse();
-            service.IsSubscribed.Should().BeTrue();
-            service.CurrentTopicName.Should().Be("diagnostics.original");
+            lease.Snapshot.Should().Be(new EventBusStandaloneListenerSnapshot(original.Id, "diagnostics.original"));
             registry.Inner.GetAll().Should().ContainSingle().Which.Id.Should().Be(original.Id);
             release.TrySetResult(true);
 
@@ -199,7 +265,7 @@ public sealed class EventBusTestServiceTests
             replacement.Message.Should().BeNullOrEmpty();
             replacement.Data.Should().NotBeNull();
             replacement.Data!.Id.Should().NotBe(original.Id);
-            service.CurrentTopicName.Should().Be("diagnostics.replacement");
+            lease.Snapshot.Should().Be(new EventBusStandaloneListenerSnapshot(replacement.Data.Id, "diagnostics.replacement"));
             registry.Inner.GetAll().Should().ContainSingle().Which.Id.Should().Be(replacement.Data.Id);
         }
         finally
@@ -218,7 +284,8 @@ public sealed class EventBusTestServiceTests
         await using var application = await CreateAsync(registry);
         await using var scope = application.CreateScope(Token);
         var service = scope.Resolve<EventBusTestService>();
-        var started = await service.SubscribeToTestTopicAsync("diagnostics.original");
+        await using var lease = await service.AcquireStandaloneListenerLeaseAsync(Token);
+        var started = await lease.SubscribeAsync("diagnostics.original");
         started.Status.Should().Be(ResultStatus.Ok);
         started.Message.Should().BeNullOrEmpty();
         started.Data.Should().NotBeNull();
@@ -227,18 +294,18 @@ public sealed class EventBusTestServiceTests
 
         await service.DisposeAsync();
 
+        lease.Snapshot.Should().BeNull("scope retirement hides the listener from the lease");
         service.IsSubscribed.Should().BeTrue();
-        service.CurrentTopicName.Should().Be("diagnostics.original");
-        registry.GetById(subscription.Id).Should().NotBeNull();
+        registry.GetById(subscription.Id).Should().BeSameAs(subscription);
+        subscription.TopicName.Should().Be("diagnostics.original");
         registry.BeforeUnsubscribe = null;
         await service.DisposeAsync();
         await service.DisposeAsync();
         service.IsSubscribed.Should().BeFalse();
-        service.CurrentTopicName.Should().BeNull();
         registry.Inner.GetAll().Should().BeEmpty();
         registry.UnsubscribeAttempts.Should().Equal(subscription.Id, subscription.Id);
 
-        var lateStart = await service.SubscribeToTestTopicAsync("diagnostics.after-retirement");
+        var lateStart = await lease.SubscribeAsync("diagnostics.after-retirement");
 
         lateStart.IsFailure().Should().BeTrue();
         lateStart.Message.Should().NotBeNullOrWhiteSpace();

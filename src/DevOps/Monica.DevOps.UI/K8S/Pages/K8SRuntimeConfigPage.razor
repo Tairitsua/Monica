@@ -3,14 +3,10 @@
 @inject IStringLocalizer<K8SUIResource> L
 
 <PageTitle>@L["Workbench:Config:Title"]</PageTitle>
-<K8SRuntimeConfigWorkbench NamespaceHint="@NamespaceHint" KindHint="@KindHint" SearchHint="@SearchHint" PreviewPath="@PreviewPath" />
+<K8SRuntimeConfigWorkbench NamespaceHint="@NamespaceHint" PreviewPath="@PreviewPath" />
 
 @code {
     /// <summary>The nonsecret return namespace preference.</summary>
     [Parameter] public string? NamespaceHint { get; set; }
-    /// <summary>The nonsecret return resource-kind preference.</summary>
-    [Parameter] public string? KindHint { get; set; }
-    /// <summary>The nonsecret return search preference.</summary>
-    [Parameter] public string? SearchHint { get; set; }
     [Parameter] public string? PreviewPath { get; set; }
 }

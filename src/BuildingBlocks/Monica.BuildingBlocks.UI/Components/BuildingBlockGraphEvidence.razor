@@ -26,7 +26,7 @@
             <div class="bb-rail-meta-box">
                 <div class="bb-inline-chips">
                     <BuildingBlockPosture Block="@block" />
-                    @if (block.Runtime is { RequiredRole: not null } or { IsLocallyAvailable: false } && RoutingLink(block.Runtime) is { } routingLink)
+                    @if (block.Runtime?.EffectiveRoleId is { } roleId && View.DependenciesUrl(roleId) is { } routingLink)
                     {
                         <a class="bb-inline-link" href="@routingLink">@L["Workbench:structure:openServiceDeps"]</a>
                     }
@@ -34,6 +34,13 @@
                 @if (block.Runtime?.FaultSummary is { Length: > 0 } summary)
                 {
                     <p class="bb-rail-fault mo-vl-role--@RuntimeRole(block.Runtime.Status)">@summary</p>
+                }
+                @if (View.Role(block.Runtime?.EffectiveRoleId) is { IsActiveOnCurrentHost: true } report)
+                {
+                    <div class="bb-rail-meta-line">
+                        <strong class="bb-rail-fault mo-vl-role--@RuntimeRole(report.Status)">@L.RoleReport(report)</strong>
+                        <span>@L["Workbench:structure:observedCoverage", report.ObservedCount, report.ResourceCount]</span>
+                    </div>
                 }
                 <div class="bb-rail-meta-line">
                     <span>@L["Workbench:sheet:kOwner"]

@@ -21,12 +21,12 @@
 <div class="scheduler-page-frame">
 <div class="scheduler-workspace mo-page-shell mo-page-shell--full-width">
     <div class="scheduler-workspace__header">
-        <MoPageMasthead Title="@Title" Icon="@CurrentIcon" SealAccent="true">
+        <MoPageMasthead Title="@Title" Icon="@_currentIcon" SealAccent="true">
             <Meta>
-                <a class="scheduler-workspace__readiness" href="@(ActivePanelIndex == 4 ? null : WorkbenchRoutes.JobRuntime.TrimStart('/'))"
+                <a class="scheduler-workspace__readiness" href="@(_currentRoute == WorkbenchRoutes.JobRuntime ? null : WorkbenchRoutes.JobRuntime.TrimStart('/'))"
                    data-tone="@ReadinessTone" title="@L["Runtime:Plane:LocalOnly"]">
                     <i aria-hidden="true"></i>@ReadinessText
-                    @if (ActivePanelIndex != 4) { <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /> }
+                    @if (_currentRoute != WorkbenchRoutes.JobRuntime) { <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /> }
                 </a>
                 <span class="scheduler-workspace__scope">@L["Workspace:Scope", SchedulerOptions.Value.SchedulerScopeKey]</span>
                 <span class="scheduler-workspace__zone" title="@DisplayClock.TimeZone.DisplayName">@L["Review:DisplayZone", DisplayClock.FormatZoneLabel(_readinessCapture)]</span>
@@ -43,7 +43,7 @@
         <MoWorkbenchNavigation Label="@L["Workspace:Navigation:AriaLabel"]" Compact="true" Joined="true">
             @foreach (var route in ROUTES)
             {
-                <a href="@route.Url.TrimStart('/')" aria-current="@(IsCurrentRoute(route.Url) ? "page" : null)">
+                <a href="@route.Url.TrimStart('/')" aria-current="@(route.Url == _currentRoute ? "page" : null)">
                     <MoIcon Icon="@route.Icon" aria-hidden="true" Size="1.5rem" />
                     <span>@L[route.LabelKey]</span>
                     @if (BadgeFor(route.Url) is { Count: > 0 } badge)
@@ -52,7 +52,7 @@
                     }
                 </a>
             }
-            @if (IsJobDetailRoute)
+            @if (_currentRoute == WorkbenchRoutes.JobDetail)
             {
                 <a href="@Navigation.Uri" aria-current="page"><MoIcon Icon="@MoIcons.FileText" Size="1.25rem" /><span>@L["Pages:JobDetail:Title"]</span></a>
             }
@@ -108,19 +108,6 @@
     public string Title { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the route-specific operational description.
-    /// </summary>
-    [Parameter, EditorRequired]
-    public string Description { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Gets or sets the legacy section hint supplied by existing callers.
-    /// </summary>
-    /// <remarks>The exact current URL path determines the active route link.</remarks>
-    [Parameter]
-    public int ActivePanelIndex { get; set; }
-
-    /// <summary>
     /// Gets or sets the route body.
     /// </summary>
     [Parameter]
@@ -133,7 +120,8 @@
     [Parameter] public EventCallback<IReadOnlyList<string>> RuntimeOwnersChanged { get; set; }
 
     private readonly object _actionsKey = new();
-    private string CurrentIcon => ActivePanelIndex == 0 ? MoIcons.CalendarCheck : ROUTES[Math.Clamp(ActivePanelIndex, 0, ROUTES.Length - 1)].Icon;
+    private string? _currentRoute;
+    private string _currentIcon = MoIcons.CalendarCheck;
     private readonly OperationLifetime _lifetime = new();
     private JobSchedulerLocalPlaneSnapshot? _plane;
     private int _concurrency;
@@ -163,7 +151,7 @@
         if (_lifetime.IsRetired || capturedAtUtc == _readinessCapture) return;
         _readinessCapture = capturedAtUtc;
         var version = ++_readinessVersion;
-        if (ActivePanelIndex == 4 || capturedAtUtc is null)
+        if (_currentRoute == WorkbenchRoutes.JobRuntime || capturedAtUtc is null)
         {
             AcceptRuntime(runtimeOverview);
             await InvokeAsync(StateHasChanged);
@@ -226,8 +214,8 @@
     private (int Count, string Role, string LabelKey)? BadgeFor(string route) => route switch
     {
         WorkbenchRoutes.JobExecutions when _runningCount is { } count => (count, "info", "ExecutionStates:Running"),
-        WorkbenchRoutes.Jobs when ActivePanelIndex == 0 && _pageBadgeCount is { } count => (count, "error", "Workspace:AttentionJobs"),
-        WorkbenchRoutes.JobCleanup when ActivePanelIndex == 5 && _pageBadgeCount is { } count => (count, "success", "Cleanup:ReadyCount"),
+        WorkbenchRoutes.Jobs when route == _currentRoute && _pageBadgeCount is { } count => (count, "error", "Workspace:AttentionJobs"),
+        WorkbenchRoutes.JobCleanup when route == _currentRoute && _pageBadgeCount is { } count => (count, "success", "Cleanup:ReadyCount"),
         _ => null
     };
 
@@ -241,17 +229,20 @@
     [Inject]
     private NavigationManager Navigation { get; set; } = null!;
 
-    private bool IsJobDetailRoute
-    {
-        get
-        {
-            var path = JobSchedulerUiUrls.CurrentPath(Navigation);
-            return path.StartsWith(WorkbenchRoutes.JobCatalog.TrimStart('/') + "/", StringComparison.OrdinalIgnoreCase);
-        }
-    }
+    [CascadingParameter] private RouteData? RouteData { get; set; }
 
-    private bool IsCurrentRoute(string route) => string.Equals(
-        JobSchedulerUiUrls.CurrentPath(Navigation),
-        route.TrimStart('/'),
-        StringComparison.OrdinalIgnoreCase);
+    protected override void OnParametersSet()
+    {
+        if (RouteData?.PageType == typeof(JobDefinitionDetailPage))
+        {
+            _currentRoute = WorkbenchRoutes.JobDetail;
+            _currentIcon = MoIcons.Package;
+            return;
+        }
+
+        var path = "/" + JobSchedulerUiUrls.CurrentPath(Navigation);
+        var route = ROUTES.FirstOrDefault(candidate => candidate.Url.Equals(path, StringComparison.OrdinalIgnoreCase));
+        _currentRoute = route.Url;
+        _currentIcon = _currentRoute is null or WorkbenchRoutes.Jobs ? MoIcons.CalendarCheck : route.Icon;
+    }
 }

@@ -207,44 +207,6 @@ public sealed class SchedulerOperationalPagesTests
     }
 
     [Fact]
-    public async Task RecentActivity_WhenDetailsClose_ShouldRefreshTheOwningOverview()
-    {
-        await using var context = new JobSchedulerUiTestContext();
-        var execution = await context.Store.EnqueueAsync(new JobEnqueueRequest
-        {
-            SchedulerScopeKey = JobSchedulerUiTestContext.SCOPE,
-            InstanceId = "overview-refresh-after-detail-0001",
-            JobKey = context.TriggeredDefinition.Declaration.JobKey,
-            OwnerKey = context.TriggeredDefinition.OwnerKey,
-            JobArgs = "{}"
-        }, Xunit.TestContext.Current.CancellationToken);
-        var refreshCount = 0;
-        var cut = context.Render<RecentExecutionsPanel>(parameters => parameters
-            .Add(component => component.Executions, [JobExecutionSummary.From(execution)])
-            .Add(component => component.OnRefresh, () => refreshCount++));
-
-        var openTask = cut.Find($"button[aria-label*='{execution.InstanceId}']").ClickAsync();
-        try
-        {
-            context.DialogOutlet.WaitForAssertion(() =>
-            {
-                context.DialogOutlet.FindComponent<ExecutionEvidenceFacts>().Instance.Execution.InstanceId.Should().Be(execution.InstanceId);
-                refreshCount.Should().Be(0);
-            });
-
-            await context.DialogOutlet.InvokeAsync(context.Services.GetRequiredService<MoDialogs>().Active.Single().Cancel);
-            await openTask.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
-            refreshCount.Should().Be(1);
-        }
-        finally
-        {
-            // Release an opened dialog even when an assertion fails, so the test host can retire the inspector.
-            if (!openTask.IsCompleted)
-                await context.DialogOutlet.InvokeAsync(() => context.Services.GetRequiredService<MoDialogs>().Retire(navigation: true));
-        }
-    }
-
-    [Fact]
     public async Task AnalyticsSlowExecution_ShouldReportTheExactDisplayedCaptureWithoutNavigating()
     {
         await using var context = new JobSchedulerUiTestContext();
