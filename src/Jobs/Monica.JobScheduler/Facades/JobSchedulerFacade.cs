@@ -31,6 +31,9 @@ public sealed partial class JobSchedulerFacade
     private const int MAX_PAGE_SIZE = 200;
     private const int EXECUTION_SAMPLE_LIMIT = 2000;
     private const int OVERVIEW_DEFINITION_LIMIT = 500;
+    private const string EXECUTION_CODES =
+        " Numeric state values are 0=Queued, 1=Running, 2=Succeeded, 3=Failed, 4=Cancelled, 5=Skipped." +
+        " Numeric origin values are 0=Triggered, 1=RecurringSchedule, 2=RecurringRunNow.";
 
     private readonly IJobSchedulerStore _store;
     private readonly ModuleJobSchedulerOption _options;
@@ -257,7 +260,8 @@ public sealed partial class JobSchedulerFacade
     /// <summary>
     /// Admits one execution for a present definition through the durable queue.
     /// </summary>
-    [SkillTool(Permission = JobSchedulerPermissions.Trigger)]
+    [SkillTool(Permission = JobSchedulerPermissions.Trigger,
+        Description = "Queue one execution for an existing job definition. Admission does not imply completion." + EXECUTION_CODES)]
     public Task<Result<JobExecutionSummary>> TriggerAsync(
         JobTriggerRequest request,
         CancellationToken cancellationToken = default)
@@ -290,7 +294,8 @@ public sealed partial class JobSchedulerFacade
     /// Queues one immediate execution of a recurring job without changing its recurring schedule cursor.
     /// A paused schedule remains eligible for this explicit operator action.
     /// </summary>
-    [SkillTool(Permission = JobSchedulerPermissions.Trigger)]
+    [SkillTool(Permission = JobSchedulerPermissions.Trigger,
+        Description = "Queue one immediate run of a recurring job, even if paused, without advancing its schedule." + EXECUTION_CODES)]
     public Task<Result<JobExecutionSummary>> RunRecurringNowAsync(
         JobRecurringRunNowRequest request,
         CancellationToken cancellationToken = default)
@@ -319,7 +324,8 @@ public sealed partial class JobSchedulerFacade
     /// <summary>
     /// Queries durable executions through a bounded page. The configured scheduler scope always overrides caller data.
     /// </summary>
-    [SkillTool(Permission = JobSchedulerPermissions.View)]
+    [SkillTool(Permission = JobSchedulerPermissions.View,
+        Description = "Query a bounded page of executions in the configured scheduler scope. Identify each record by instanceId." + EXECUTION_CODES)]
     public Task<Result<QueryResult<JobExecutionSummary>>> QueryExecutionsAsync(
         JobExecutionQuery query,
         CancellationToken cancellationToken = default)
@@ -437,7 +443,8 @@ public sealed partial class JobSchedulerFacade
     }
 
     /// <summary>Gets execution metadata and the retained state trajectory without arguments or messages.</summary>
-    [SkillTool(Permission = JobSchedulerPermissions.View)]
+    [SkillTool(Permission = JobSchedulerPermissions.View,
+        Description = "Read the exact instanceId and its retained state history without arguments or messages." + EXECUTION_CODES)]
     public Task<Result<JobExecutionSummary?>> GetExecutionAsync(
         string instanceId, CancellationToken cancellationToken = default) =>
         ExecuteAsync(async () =>

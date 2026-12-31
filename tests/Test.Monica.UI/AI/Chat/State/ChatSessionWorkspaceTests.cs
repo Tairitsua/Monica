@@ -8,7 +8,6 @@ using Monica.AI.Chat.Abstractions;
 using Monica.AI.Chat.Facades;
 using Monica.AI.Chat.Models;
 using Monica.AI.Models;
-using Monica.AI.UI.Chat.Models;
 using Monica.AI.UI.Chat.State;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;

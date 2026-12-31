@@ -59,16 +59,6 @@ internal sealed class MonicaSkillCatalog(
             && state.IsEntryEnabled(AgentCapabilityKind.Skill, entry.Definition.Name));
     }
 
-    /// <summary>Returns whether a skill is code-defined and therefore trusted to run in-process.</summary>
-    internal bool IsTrustedCodeSkill(string skillName)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(skillName);
-        return _snapshot.Value.Entries.Any(entry =>
-            entry.IsAvailable
-            && entry.SourceKind == AgentCapabilitySourceKind.CodeDefined
-            && string.Equals(entry.Definition.Name, skillName, StringComparison.OrdinalIgnoreCase));
-    }
-
     /// <summary>
     /// Gets management metadata for all discovered skills.
     /// </summary>

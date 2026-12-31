@@ -1,3 +1,4 @@
+using Monica.AI.Assistant.UI.Conversation;
 using Xunit;
 using AwesomeAssertions;
 using Bunit;
@@ -5,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Monica.AI.Chat.Models;
 using Monica.AI.Models;
+using Monica.AI.Assistant.UI.Localization;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Chat.Components;
 using Monica.AI.UI.Chat.Support;
@@ -22,6 +24,7 @@ public sealed class ChatWorkbenchPresentationTests : BunitContext
         Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
+        Services.AddSingleton<IStringLocalizer<AssistantResource>, EchoStringLocalizer<AssistantResource>>();
         Services.AddSingleton<IStringLocalizer<AIResource>, EchoStringLocalizer<AIResource>>();
         SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Server", true));
     }

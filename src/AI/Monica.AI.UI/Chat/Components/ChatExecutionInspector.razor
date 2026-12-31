@@ -5,6 +5,7 @@
 @using Monica.UI.Shared.Components.Json
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
+@inject IStringLocalizer<Monica.AI.Assistant.UI.Localization.AssistantResource> Conversation
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 
 <div class="record-sections">
@@ -38,10 +39,15 @@
             <section class="record-section">
                 <h3>@L["Workspace:RecordMetrics"]</h3>
                 <dl class="record-facts">
-                    @Fact("Workbench:Tool", tool.Name, copy: true)
-                    @Fact("Workspace:RecordCallId", tool.CallId, copy: true)
-                    @Fact("Workbench:Started", UiTime.Format(Step.StartedAt))
-                    @Fact("Workbench:Elapsed", ChatExecutionPresentation.Duration(Step.Duration))
+                    @Fact(Conversation["Workbench:Tool"], tool.Name, copy: true)
+                    @Fact(L["Workspace:RecordCallId"], tool.CallId, copy: true)
+                    @if (tool.Approval is { } source)
+                    {
+                        <dt>@Conversation["Access:Source"]</dt>
+                        <dd>@ChatExecutionPresentation.Approval(source, Conversation)</dd>
+                    }
+                    @Fact(L["Workbench:Started"], UiTime.Format(Step.StartedAt))
+                    @Fact(L["Workbench:Elapsed"], ChatExecutionPresentation.Duration(Step.Duration))
                 </dl>
             </section>
             @PayloadSection(L["Workspace:RecordArguments"], tool.Arguments, allowPlainText: true, compact: true)
@@ -87,23 +93,23 @@
             <section class="record-section">
                 <h3>@L["Workspace:RecordMetrics"]</h3>
                 <dl class="record-facts">
-                    @Fact("Workbench:Started", UiTime.Format(Step.StartedAt))
-                    @Fact("Workbench:Elapsed", ChatExecutionPresentation.Duration(Step.Duration))
-                    @Fact("Provider:Label", $"{request.ProviderId} / {request.ModelName ?? "—"}")
-                    @Fact("Workbench:ConfigurationRevision", request.ConfigurationRevision.ToString())
-                    @Fact("Workbench:FirstTokenShort", ChatExecutionPresentation.Duration(request.TimeToFirstToken))
-                    @Fact("Workbench:Generation", ChatExecutionPresentation.Duration(request.GenerationDuration))
-                    @Fact("Workspace:RecordSpeed", request.OutputTokensPerSecond is { } speed ? $"{speed:F1} {L["Workbench:TokensPerSecond"]}" : null, hint: "Workbench:SpeedHelp")
-                    @Fact("Workspace:RecordCacheRatio", request.Usage?.CachedInputRatio?.ToString("P0"), hint: "Workbench:CacheHelp")
-                    @Fact("Workbench:CachedTokens", ChatExecutionPresentation.Tokens(request.Usage?.CachedInputTokens))
-                    @Fact("Workbench:InputTokens", ChatExecutionPresentation.Tokens(request.Usage?.InputTokens))
-                    @Fact("Workbench:OutputTokens", ChatExecutionPresentation.Tokens(request.Usage?.OutputTokens))
+                    @Fact(L["Workbench:Started"], UiTime.Format(Step.StartedAt))
+                    @Fact(L["Workbench:Elapsed"], ChatExecutionPresentation.Duration(Step.Duration))
+                    @Fact(L["Provider:Label"], $"{request.ProviderId} / {request.ModelName ?? "—"}")
+                    @Fact(L["Workbench:ConfigurationRevision"], request.ConfigurationRevision.ToString())
+                    @Fact(Conversation["Workbench:FirstTokenShort"], ChatExecutionPresentation.Duration(request.TimeToFirstToken))
+                    @Fact(L["Workbench:Generation"], ChatExecutionPresentation.Duration(request.GenerationDuration))
+                    @Fact(L["Workspace:RecordSpeed"], request.OutputTokensPerSecond is { } speed ? $"{speed:F1} {L["Workbench:TokensPerSecond"]}" : null, hint: Conversation["Workbench:SpeedHelp"])
+                    @Fact(L["Workspace:RecordCacheRatio"], request.Usage?.CachedInputRatio?.ToString("P0"), hint: Conversation["Workbench:CacheHelp"])
+                    @Fact(L["Workbench:CachedTokens"], ChatExecutionPresentation.Tokens(request.Usage?.CachedInputTokens))
+                    @Fact(Conversation["Workbench:InputTokens"], ChatExecutionPresentation.Tokens(request.Usage?.InputTokens))
+                    @Fact(Conversation["Workbench:OutputTokens"], ChatExecutionPresentation.Tokens(request.Usage?.OutputTokens))
                     @if (request.Usage?.ReasoningTokens is { } reasoningTokens)
                     {
-                        @Fact("Workbench:ReasoningTokens", ChatExecutionPresentation.Tokens(reasoningTokens))
+                        @Fact(Conversation["Workbench:ReasoningTokens"], ChatExecutionPresentation.Tokens(reasoningTokens))
                     }
-                    @Fact("Workbench:FinishReason", request.FinishReason)
-                    @Fact("Workbench:Reasoning", request.Settings.ReasoningLevel ?? L["Workbench:ReasoningDefault"])
+                    @Fact(L["Workbench:FinishReason"], request.FinishReason)
+                    @Fact(L["Workbench:Reasoning"], request.Settings.ReasoningLevel ?? L["Workbench:ReasoningDefault"])
                 </dl>
             </section>
         }
@@ -175,11 +181,11 @@
     [Parameter] public EventCallback OnSelectSystem { get; set; }
 
     private RenderFragment Fact(string label, string? value, bool copy = false, string? hint = null) => @<div>
-        <dt title="@(hint is null ? null : L[hint].Value)">@L[label]</dt>
+        <dt title="@hint">@label</dt>
         <dd><code>@(string.IsNullOrWhiteSpace(value) ? "—" : value)</code>
             @if (copy && !string.IsNullOrWhiteSpace(value))
             {
-                <MoCopyButton Value="@value" Label="@L["Workspace:CopyRecordValue", L[label].Value]" />
+                <MoCopyButton Value="@value" Label="@L["Workspace:CopyRecordValue", label]" />
             }
         </dd>
     </div>;

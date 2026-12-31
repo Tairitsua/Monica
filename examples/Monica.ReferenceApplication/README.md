@@ -58,13 +58,15 @@ This check packs the public projects, uses the restored package cache as the thi
 
 ## Try the embedded assistant locally
 
-In Development, set `AI__ApiKey` in the process environment. Set `AI__BaseUrl` and `AI__Model` to use a different OpenAI-compatible chat endpoint and model. The sample grants anonymous access to local demonstration data and stores conversation history under the build output. Use it only on a local development host.
+In Development, set `AI__ApiKey` in the process environment. Set `AI__BaseUrl` and `AI__Model` to use a different OpenAI-compatible chat endpoint and model. Set `AI__ApiMode=Responses` for the Responses API (default `Chat`). Set `AI__SupportsImage=true` only for a model that accepts images. The sample grants anonymous access to local demonstration data and stores conversation history under the build output. Use it only on a local development host.
 
 ```sh
 dotnet run --project src/AppHost/Monica.Reference.Api -p:IncludeAssistant=true -p:IncludeDiagnostics=false -- --ReferenceUI:EnableDiagnostics=false
 ```
 
-Open `/orders`, select an order and ask the assistant to look it up and cite it. Ask it to approve a draft, review the arguments, and refresh the list to verify the result. For full chat and workbench destinations, use `dotnet run --project src/AppHost/Monica.Reference.Api -p:IncludeAssistant=true` with the Manual launch profile. The normal build omits the assistant.
+Open `/orders`, select an order and ask the assistant to look it up and cite it. Ask it to approve a draft, review the arguments, and refresh the list to verify the result. For full chat and workbench destinations, use `dotnet run --project src/AppHost/Monica.Reference.Api -p:IncludeAssistant=true` with the Manual launch profile. Open `/jobs/executions` and select an execution after the first scheduled run. Choose **Ask assistant** to prepare a question, then expand and return to the ledger. Select **Read Only** next to the model, ask for the status, then follow the citation to the original execution. The example publishes only read-only scheduler tools. The normal build omits the assistant.
+
+To try session approvals, use **Default** on the Orders page with a new local sample order. Review the proposed change and the scope of any grant. Use the same access picker to revoke it. **Full Access** skips confirmation for eligible operations in the current conversation. Reloading the document restores only the saved history.
 
 ## Startup and Managed configuration
 

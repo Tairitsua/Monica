@@ -47,6 +47,10 @@ Use `[SkillTool]` for actions and reads that take arguments. A resource getter o
 
 With `monica.AddMcp().Publish("support", tools => tools.IncludeSkill<DispatchSkill>())`, the client receives instructions, `skill:///dispatch/guide` and the typed `dispatch_explain` tool. Check the host's discovery scope and [MCP access policy](mcp.md) before connecting.
 
+## Chat execution
+
+A class selected by `UseTools` exposes actions only through the typed native functions. Its instructions and resources remain readable. An excluded method cannot be invoked through `run_skill_script`. Other class and file scripts need individual confirmation in chat. The built-in bounded file reader can run without a prompt. Read Only mode exposes instructions, resources and the bounded reader and omits executable scripts from other skills. See [chat tool access](tool-publication.md#control-chat-tool-access) for native policy.
+
 ## Runtime capability gates and storage
 
 - Grant `AI.View` to inspect skills with `AgentCapabilityFacade.GetManagementInfoAsync()`. Skill switches require `AI.Manage`. Enable `monica.AddAI(o => o.EnableCapabilityEditing = true)` with [a managed editor](../../monica-infra-configuration/references/typed-editing.md) to persist skill and MCP gates under `AI:Capabilities` (`Monica.AI.Capabilities`). Pass `CapabilityRevision` from the scoped management snapshot to `SetCatalogEnabledAsync` or `SetEntryEnabledAsync`. Null indicates read-only access. Explicit background commands can omit the revision to patch the latest value. Reapply existing file overrides before enabling tools. See [MCP commands and reload](mcp.md#commands-queries-and-explicit-reload) for MCP-specific permissions and readback.

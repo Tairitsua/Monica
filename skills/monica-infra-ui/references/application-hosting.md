@@ -74,6 +74,10 @@ Here `OrderView` is a record with a nullable `Guid? OrderId`. Restore the select
 
 Publish a small `UIPageContext.For("ordering.orders", title, new { orderId })` through `<MoPageContext Value="@context" Outcome="@outcome" />` after loading. For a missing record, keep the requested identity and report `NavigationOutcome.TargetMissing`. Use `Located` only after matching data is visible. Omit the outcome for page context alone. Exclude drafts and private details. The registered page title is the fallback when no component contributes a selection.
 
+A page that can inspect an exact selection in place may pass `TrySelect` to `MoPageContext`. The callback receives validated parameters after the access check. Return `true` only when the page accepts the selection and will publish an outcome for that same key after rendering. Handle repeated requests even if the URL is unchanged. Return `false` for selections that require routing or filter changes.
+
+To offer a page action to an optional document companion, inject `Monica.UI.Hosting.UICompanionHost`. Show the action when `Available` is true and observe `Changed` while mounted. Recheck access and capture the intended record before dismissing an originating dialog. After its retirement, call `await companion.PrepareAsync(UIPageContext.For("ordering.orders", title, new { orderId }), question)`. This prepares editable input without submitting it. The page needs only the UI host.
+
 Use scoped `UIDestinationNavigator` on the circuit dispatcher to list, resolve or open a destination. Cross-document navigation starts a new circuit. To register a document-wide component that survives route changes, use `options.AddOverlay<TComponent>(surface)`. Overlay libraries with Monica scoped CSS metadata contribute their styles to that surface.
 
 ## Protect unsaved changes

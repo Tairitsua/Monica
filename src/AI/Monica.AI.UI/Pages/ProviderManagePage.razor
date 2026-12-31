@@ -103,9 +103,9 @@
             <div class="route-summary">
                 @if (_matching)
                 {
-                    @if (_conversation is not null)
+                    @if (_conversation is not null || _matchedDraft is not null)
                     {
-                        <a href="@ChatHref">@_conversation.Title ↗</a>
+                        <a href="@ChatHref">@(_conversation?.Title ?? L["Match:Start"].Value) ↗</a>
                         <span>@L["Match:Summary", _match.Input.ToString("N0"), _match.Output.ToString("N0")]</span>
                         <AIHelp Label="@L["Match:Action"]" Help="@L["Match:Info"]" />
                         @if (_match.Partial) { <span>@L["Match:Partial"]</span> }
@@ -205,7 +205,7 @@
                                         <code>@CapacityLabel(model)</code>
                                     </div>
                                     <WorkspaceModelCapabilities Model="@model" Display="WorkspaceModelCapabilities.Presentation.Inventory" />
-                                    @if (_matching && _conversation is not null) { @MatchAction(provider,model) }
+                                    @if (_matching && (_conversation is not null || _matchedDraft is not null)) { @MatchAction(provider,model) }
                                     else { @ModelActions(provider,model,false) }
                                 </div>
                             }
@@ -268,7 +268,7 @@
     private RenderFragment MatchAction(AIProviderSettings provider, AIModelConfiguration model) => @<div class="match-action">
         @if (!IsReady(provider) || IsInvalid(model)) { <span>@ProviderStatus(provider)</span> }
         else if (_match.Issue(model) is { } reason) { <span>@L[reason]</span> }
-        else if (Same(_conversation?.ProviderId,provider.Configuration.ProviderId) && Same(_conversation?.ModelName,model.ModelName))
+        else if (Same(_conversation?.ProviderId ?? _matchedDraft?.Defaults.ProviderId,provider.Configuration.ProviderId) && Same(_conversation?.ModelName ?? _matchedDraft?.Defaults.ModelName,model.ModelName))
         {
             <a href="@ChatHref">@L["Match:Current"] ↗</a>
         }

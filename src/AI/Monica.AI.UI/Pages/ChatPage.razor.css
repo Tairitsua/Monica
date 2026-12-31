@@ -61,6 +61,7 @@ dialog.ai-session-drawer::backdrop { background: var(--mo-color-overlay); }
     border-bottom: 1px solid var(--mo-color-divider);
 }
 .topbar-left { display: flex; align-items: center; flex: 1; gap: 10px; min-width: 0; }
+.return-workspace { flex: none; white-space: nowrap; }
 .conversation-title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; letter-spacing: -.015em; }
 .conversation-options { display: flex; align-items: center; flex: none; gap: 8px; }
 .ai-topbar .mo-icon-button { flex: none; width: 30px; height: 30px; padding: 6px; border-radius: 8px; }
@@ -109,8 +110,16 @@ dialog.ai-session-drawer::backdrop { background: var(--mo-color-overlay); }
     .ai-chat-page { padding: 12px 16px; }
 }
 @media (max-width: 600px) { .ai-topbar { padding: 10px 12px; } }
-@container chat-main (max-width: 350px) {
+@media (max-height: 500px) {
+    .ai-chat-page { padding-block: 4px; gap: 4px; }
+    .ai-chat-shell { min-height: 0; }
+}
+@container chat-main (max-width: 410px) {
     .ai-topbar { gap: 6px 10px; }
     .topbar-left { flex-basis: 100%; }
     .conversation-title { font-size: 14px; }
+}
+
+@container chat-main (max-width: 780px) {
+    .return-workspace span { display: none; }
 }

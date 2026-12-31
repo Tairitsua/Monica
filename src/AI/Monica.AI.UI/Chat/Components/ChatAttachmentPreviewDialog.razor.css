@@ -1,2 +1,0 @@
-.attachment-preview { display: grid; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
-.attachment-preview img { max-width: 100%; max-height: 65dvh; object-fit: contain; border-radius: 8px; }

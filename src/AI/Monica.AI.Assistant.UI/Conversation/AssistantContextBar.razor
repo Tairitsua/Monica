@@ -1,0 +1,45 @@
+@inject IStringLocalizer<AssistantResource> L
+
+@if (DraftPage is { } selection)
+{
+    <div class="context-bar">
+        <span class="context-label">@L[Draft.Pinned is null ? "Assistant:Current" : "Assistant:Pinned"]</span>
+        <details>
+            <summary title="@selection.Title">@selection.Title</summary>
+            <pre>@selection.Parameters</pre>
+            @if (Draft.Pinned is not null)
+            {
+                <button type="button" @onclick="@(() => VisitAsync(selection))">@L["Assistant:Origin"] ↗</button>
+                @if (_receipt is { } outcome) { <span role="status">@L[$"Outcome:{outcome}"]</span> }
+            }
+        </details>
+        @if (Current is not null)
+        {
+            <button type="button" aria-pressed="@(Draft.Pinned is not null ? "true" : "false")"
+                    @onclick="@(() => Draft.SetPage(Draft.Pinned is null ? selection : null, follow: true))">
+                <ChatIcon Icon="@ChatIcons.Pin" Size="14px" />
+                @L[Draft.Pinned is null ? "Assistant:Pin" : SamePage ? "Assistant:Unpin" : "Assistant:Switch"]
+            </button>
+        }
+        <button type="button" aria-label="@L["Assistant:Remove"]" title="@L["Assistant:Remove"]" @onclick="@(() => Draft.SetPage(null))">
+            <ChatIcon Icon="@ChatIcons.Close" Size="14px" />
+        </button>
+    </div>
+}
+else if (Current is not null)
+{
+    <div class="context-bar">
+        <button type="button" @onclick="@(() => Draft.SetPage(null, follow: true))"><ChatIcon Icon="@ChatIcons.Add" Size="14px" />@L["Assistant:Follow"]</button>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private ChatSurface Surface { get; set; } = null!;
+    private UIPageContext? DraftPage => Draft.Resolve(Current);
+    private bool SamePage => Current is { } current && Draft.Pinned is { } pinned
+        && current.Destination == pinned.Destination && System.Text.Json.JsonElement.DeepEquals(current.Parameters, pinned.Parameters);
+    private NavigationOutcome? _receipt;
+    private async Task VisitAsync(UIPageContext selection) => _receipt = await Surface.VisitAsync(selection.Destination, selection.Parameters);
+    private ConversationDraft Draft => Surface.Draft;
+    [Parameter] public UIPageContext? Current { get; set; }
+}

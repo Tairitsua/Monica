@@ -45,9 +45,12 @@ public sealed class ChatApprovalTests
         Assert.Equal("[REDACTED]", preview.GetProperty("api_key").GetString());
         Assert.Equal("Ada", preview.GetProperty("customer").GetString());
         Assert.Equal(approval.ApprovalId, session.StorePendingApproval(request));
-        var response = Assert.Single(session.TakeApprovals([new(approval.ApprovalId, true)]));
+        Assert.Null(approval.Grant);
+        Assert.Throws<InvalidOperationException>(() =>
+            session.TakeApprovals([new(approval.ApprovalId, ChatApprovalChoice.AllowForSession)]));
+        var response = Assert.Single(session.TakeApprovals([new(approval.ApprovalId, ChatApprovalChoice.AllowOnce)]));
         Assert.True(response.Approved);
-        Assert.Throws<InvalidOperationException>(() => session.TakeApprovals([new(approval.ApprovalId, true)]));
+        Assert.Throws<InvalidOperationException>(() => session.TakeApprovals([new(approval.ApprovalId, ChatApprovalChoice.AllowOnce)]));
     }
 
     [Fact]
@@ -56,12 +59,12 @@ public sealed class ChatApprovalTests
         await using var session = new ChatSession(new ChatSessionSettings("provider", "model"), "Batch", AIChatRuntimeContext.Empty);
         var first = session.StorePendingApproval(new ToolApprovalRequestContent("first", new FunctionCallContent("1", "create_order")));
         var second = session.StorePendingApproval(new ToolApprovalRequestContent("second", new FunctionCallContent("2", "approve_order")));
-        Assert.Throws<InvalidOperationException>(() => session.TakeApprovals([new(first, true)]));
-        Assert.Throws<InvalidOperationException>(() => session.TakeApprovals([new(first, true), new("unknown", true)]));
+        Assert.Throws<InvalidOperationException>(() => session.TakeApprovals([new(first, ChatApprovalChoice.AllowOnce)]));
+        Assert.Throws<InvalidOperationException>(() => session.TakeApprovals([new(first, ChatApprovalChoice.AllowOnce), new("unknown", ChatApprovalChoice.AllowOnce)]));
 
-        Assert.Throws<ArgumentException>(() => session.TakeApprovals([new(first, true), new(first, false)]));
+        Assert.Throws<ArgumentException>(() => session.TakeApprovals([new(first, ChatApprovalChoice.AllowOnce), new(first, ChatApprovalChoice.Reject)]));
 
-        ChatApprovalDecision[] decisions = [new(second, true), new(first, false)];
+        ChatApprovalDecision[] decisions = [new(second, ChatApprovalChoice.AllowOnce), new(first, ChatApprovalChoice.Reject)];
         var responses = session.TakeApprovals(decisions);
         Assert.False(responses[0].Approved);
         Assert.True(responses[1].Approved);

@@ -8,11 +8,15 @@
     /// <summary>Report a selection only after its matching data has loaded.</summary>
     [Parameter] public NavigationOutcome? Outcome { get; set; }
 
+    /// <summary>Optionally handles an exact selection in the current page without changing its route.
+    /// Return true only if the view will report the loaded selection through its own context.</summary>
+    [Parameter] public Func<System.Text.Json.JsonElement, bool>? TrySelect { get; set; }
+
     private UIDestinationNavigator? _navigator;
 
     protected override void OnInitialized() => _navigator = Services.GetService<UIDestinationNavigator>();
 
-    protected override void OnAfterRender(bool firstRender) => _navigator?.Publish(this, Value, Outcome);
+    protected override void OnAfterRender(bool firstRender) => _navigator?.Publish(this, Value, Outcome, TrySelect);
 
     public void Dispose() => _navigator?.Clear(this);
 }

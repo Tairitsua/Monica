@@ -1,6 +1,10 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using Monica.AI.Skills;
+using Monica.AI.Chat.Models;
+using Monica.AI.Models;
+using Monica.AI.Services.Support;
+using Monica.AI.Skills.Services;
 using Monica.AI.Mcp.Models;
 using System.Collections.Concurrent;
 using System.Reflection;
@@ -131,9 +135,9 @@ public sealed class ModuleSkillSystemTests
         var ct = TestContext.Current.CancellationToken;
         await using var application = await CreateApplicationAsync(files, new CapturingLoggerProvider(),
             new SkillModuleSelection(Assistant: true));
-        var source = application.Services.GetRequiredService<IAgentToolSource>();
+        var source = application.Services.GetRequiredService<AssistantTools>();
         var state = application.Services.GetRequiredService<IOptionsMonitor<AgentCapabilityState>>().CurrentValue;
-        var function = (await source.GetAgentToolsAsync(state, ct)).OfType<AIFunction>().Should().ContainSingle().Which;
+        var function = (await source.GetAgentToolsAsync(state, new(), ct)).OfType<AIFunction>().Should().ContainSingle().Which;
         function.Name.Should().Be("test_providers_count_providers");
         await using var scope = application.CreateScope(ct);
         var catalog = await scope.Resolve<IAgentCapabilityService>().GetManagementInfoAsync(ct);
@@ -146,8 +150,44 @@ public sealed class ModuleSkillSystemTests
             .NativeTools.Should().BeEmpty();
         await function.InvokeAsync(cancellationToken: ct);
         state.SkillEntries[ProviderCountSkill.NAME] = false;
-        (await source.GetAgentToolsAsync(state, ct)).Should().BeEmpty();
+        (await source.GetAgentToolsAsync(state, new(), ct)).Should().BeEmpty();
         await Assert.ThrowsAsync<InvalidOperationException>(() => function.InvokeAsync(cancellationToken: ct).AsTask());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SkillScripts_OnlyExposeVerifiedReadsInReadOnlyAndNeverDuplicateNativeMethods(bool native)
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        await using var application = await CreateApplicationAsync(files, new CapturingLoggerProvider(),
+            new SkillModuleSelection(Assistant: native, FileReader: true));
+        var factory = application.Services.GetRequiredService<MonicaAgentSkillsProviderFactory>();
+        var skills = application.Services.GetRequiredService<MonicaSkillCatalog>().GetAvailableSkills();
+        var skill = skills.Single(item => item.Frontmatter.Name == ProviderCountSkill.NAME);
+        var reader = skills.Single(item => item.Frontmatter.Name == "read-only-file-access");
+        var instructions = factory.ForChat(skill, readOnly: true);
+        (await instructions.GetContentAsync(ct)).Should().Contain("Count the configured providers");
+        (await instructions.GetResourceAsync("reference", ct)).Should().NotBeNull();
+        (await instructions.GetScriptAsync(ProviderCountSkill.TOOL, ct)).Should().BeNull();
+        var ordinary = factory.ForChat(skill, readOnly: false);
+        Assert.Equal(!native, await ordinary.GetScriptAsync(ProviderCountSkill.TOOL, ct) is not null);
+        Assert.False(factory.CanAutoApproveScript(Script(ProviderCountSkill.NAME, ProviderCountSkill.TOOL)));
+        var fileScript = await factory.ForChat(reader, readOnly: true).GetScriptAsync("list-file-roots", ct);
+        Assert.Equal(!native, fileScript is not null);
+        Assert.Equal(!native, factory.CanAutoApproveScript(Script(reader.Frontmatter.Name, "list-file-roots")));
+        if (native)
+        {
+            await using var session = new ChatSession(new ChatSessionSettings("provider"), "Reads", AIChatRuntimeContext.Empty);
+            session.SetAccessMode(ChatAccessMode.ReadOnly);
+            var tools = await application.Services.GetRequiredService<AssistantTools>().GetAgentToolsAsync(new(), new(session), ct);
+            Assert.Contains(tools, tool => tool.Name == "read_only_file_access_list_file_roots");
+            Assert.All(tools, tool => Assert.StartsWith("read_only_file_access_", tool.Name, StringComparison.Ordinal));
+        }
+
+        static FunctionCallContent Script(string name, string script) => new("call", "run_skill_script",
+            new Dictionary<string, object?> { ["skillName"] = name, ["scriptName"] = script });
     }
 
     private static async Task<MonicaTestApplication> CreateApplicationAsync(
@@ -161,7 +201,8 @@ public sealed class ModuleSkillSystemTests
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
     }
 
-    private sealed record SkillModuleSelection(bool Endpoints = false, bool Mcp = false, bool UnsatisfiedSkill = false, bool Assistant = false);
+    private sealed record SkillModuleSelection(bool Endpoints = false, bool Mcp = false, bool UnsatisfiedSkill = false,
+        bool Assistant = false, bool FileReader = false);
 
     private sealed class SkillModuleApplicationFactory(
         string root,
@@ -185,8 +226,13 @@ public sealed class ModuleSkillSystemTests
             builder.AddAuthorization(auth => auth.ForGroup(AIPermissions.Group).AllowAnonymous());
             builder.AddAI(options => options.StorageRootPath = root);
             var skills = builder.AddAISkillSystem();
+            if (selection.FileReader) skills.AddReadOnlyFileAccessRoot("fixture", root);
             if (selection.Assistant)
-                skills.UseTools(tools => tools.IncludeSkill<ProviderCountSkill>());
+                skills.UseTools(tools =>
+                {
+                    if (selection.FileReader) tools.IncludeSkills();
+                    else tools.IncludeSkill<ProviderCountSkill>();
+                });
             if (selection.Endpoints)
             {
                 builder.AddAIEndpoints(options => options.RoutePrefix = "/test-ai");

@@ -93,7 +93,7 @@ public partial class NavBar : IAsyncDisposable
     private NavigationGroup? ContextCategory => _navigationGroups.FirstOrDefault(group => group.Id == _contextCategoryId);
 
     private bool IsContextNavigationOpen => !_isMobile && _contextNavigationOpen && ContextCategory is not null &&
-        Shell.Layout == ShellNavigationLayout.Sidebar && Shell.SidebarCollapsed;
+        Shell.Layout == ShellNavigationLayout.Sidebar && Shell.EffectiveSidebarCollapsed;
 
     private string CurrentRoute => NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
 
@@ -227,7 +227,7 @@ public partial class NavBar : IAsyncDisposable
 
     private void OpenContextNavigation(NavigationGroup category)
     {
-        if (_disposed || _isMobile || Shell.Layout != ShellNavigationLayout.Sidebar || !Shell.SidebarCollapsed)
+        if (_disposed || _isMobile || Shell.Layout != ShellNavigationLayout.Sidebar || !Shell.EffectiveSidebarCollapsed)
         {
             return;
         }
@@ -287,7 +287,7 @@ public partial class NavBar : IAsyncDisposable
         if (!_disposed && _restoreContextFocus && !IsContextNavigationOpen)
         {
             _restoreContextFocus = false;
-            if (!_isMobile && Shell.Layout == ShellNavigationLayout.Sidebar && Shell.SidebarCollapsed &&
+            if (!_isMobile && Shell.Layout == ShellNavigationLayout.Sidebar && Shell.EffectiveSidebarCollapsed &&
                 string.Equals(_contextFocusRestoreRoute, CurrentRoute, StringComparison.OrdinalIgnoreCase) &&
                 _contextCategoryId is { } contextCategoryId &&
                 _contextNavigationTriggers.TryGetValue(contextCategoryId, out var contextTrigger))

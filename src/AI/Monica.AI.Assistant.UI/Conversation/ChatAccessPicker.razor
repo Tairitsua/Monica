@@ -1,0 +1,70 @@
+@inject ChatSurfaceState State
+@inject IStringLocalizer<AssistantResource> L
+
+@{
+    var grants = State.ToolGrants;
+    var current = State.AccessMode;
+}
+<button class="access-trigger" type="button" popovertarget="@_id" aria-haspopup="dialog" disabled="@Disabled"
+        data-access="@current" aria-label="@L["Access:Current", Label(current)]" title="@L["Access:Current", Label(current)]">
+    <ChatIcon Icon="@ChatIcons.Shield" Size="15px" />
+    <span>@Label(current)</span>
+    @if (grants.Count > 0) { <span class="grant-count">@grants.Count</span> }
+    <ChatIcon Icon="@ChatIcons.ChevronDown" Size="12px" />
+</button>
+<div id="@_id" class="access-picker" popover="auto" role="dialog" aria-label="@L["Access:Title"]">
+    <strong>@L["Access:Title"]</strong>
+    @foreach (var mode in Modes)
+    {
+        if (mode > State.MaximumAccess) continue;
+        <button class="mode" type="button" data-mode="@mode" popovertarget="@_id" popovertargetaction="hide"
+                disabled="@Disabled" aria-pressed="@(mode == current ? "true" : "false")"
+                @onclick="@(() => State.SetAccessMode(mode))">
+            <span>@Label(mode)</span>
+            @if (mode == current) { <ChatIcon Icon="@ChatIcons.Check" Size="16px" /> }
+            <small>@Description(mode)</small>
+        </button>
+    }
+    @if (State.MaximumAccess != ChatAccessMode.FullAccess)
+    {
+        <p>@L["Access:Limited"]</p>
+    }
+    @if (grants.Count > 0)
+    {
+        <div class="grant-header">
+            <strong>@L["Access:Grants"]</strong>
+            <button type="button" disabled="@Disabled" @onclick="@(() => State.Revoke(null))">@L["Access:Clear"]</button>
+        </div>
+        @foreach (var grant in grants)
+        {
+            <div class="grant" @key="grant">
+                <code title="@grant.Id">@grant.Name</code>
+                <button type="button" aria-label="@L["Access:RevokeNamed", grant.Name]" disabled="@Disabled"
+                        @onclick="@(() => State.Revoke(grant))">@L["Access:Revoke"]</button>
+            </div>
+        }
+        <p>@L["Access:Lifetime"]</p>
+    }
+</div>
+
+@code {
+    private readonly string _id = $"chat-access-{Guid.NewGuid():N}";
+    private static readonly ChatAccessMode[] Modes = [ChatAccessMode.ReadOnly, ChatAccessMode.Default, ChatAccessMode.FullAccess];
+
+    /// <summary>Keep the selected scope fixed while sending, uploading or awaiting approval.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    private string Label(ChatAccessMode mode) => mode switch
+    {
+        ChatAccessMode.ReadOnly => L["Access:ReadOnly"],
+        ChatAccessMode.FullAccess => L["Access:Full"],
+        _ => L["Access:Default"]
+    };
+
+    private string Description(ChatAccessMode mode) => mode switch
+    {
+        ChatAccessMode.ReadOnly => L["Access:ReadOnlyHint"],
+        ChatAccessMode.FullAccess => L["Access:FullHint"],
+        _ => L["Access:DefaultHint"]
+    };
+}

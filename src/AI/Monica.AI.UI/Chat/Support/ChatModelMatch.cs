@@ -1,3 +1,4 @@
+using Monica.AI.Assistant.UI.Conversation;
 using Monica.AI.Chat.Models;
 using Monica.AI.Chat.Services;
 using Monica.AI.Configuration.Models;

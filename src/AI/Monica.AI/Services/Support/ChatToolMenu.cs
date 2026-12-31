@@ -43,7 +43,14 @@ internal sealed class ChatToolMenu
 
     internal void SelectSchemas(ChatOptions options)
     {
-        if (_catalog.Count > 0 && options.Tools is { } tools)
+        if (options.Tools is not { } tools) return;
+        // The SDK dispatches by name. Validate the merged set, including dynamic providers,
+        // before hiding inactive schemas or allowing a name to identify an approval.
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var function in tools.OfType<AIFunction>())
+            if (!names.Add(function.Name))
+                throw new InvalidOperationException($"Duplicate chat function '{function.Name}'.");
+        if (_catalog.Count > 0)
             options.Tools = tools.Where(t => !_catalog.ContainsKey(t.Name) || _active.ContainsKey(t.Name)).ToList();
     }
 }

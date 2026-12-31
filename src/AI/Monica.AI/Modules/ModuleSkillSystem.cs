@@ -8,6 +8,7 @@ using Monica.AI.Skills.Services;
 using Monica.Core;
 using Monica.AI.Skills;
 using Monica.Core.Skills;
+using Monica.Core.Authorization.Models;
 using Monica.AI.Skills.Internal;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
@@ -62,7 +63,7 @@ public sealed class ModuleSkillSystem : MonicaModule<ModuleSkillSystemOption>
         if (Option.Tools is { } tools)
         {
             services.AddSingleton(sp => sp.GetRequiredService<ToolCatalog>().Compose("assistant", tools, mcp: false));
-            services.AddSingleton<IAgentToolSource, AssistantTools>();
+            services.AddSingleton<AssistantTools>();
         }
 
         foreach (var registration in Option.ExternalFileSkillRegistrations)
@@ -78,11 +79,19 @@ public sealed class ModuleSkillSystem : MonicaModule<ModuleSkillSystemOption>
 public sealed class ModuleSkillSystemOption : ModuleOptions<ModuleSkillSystem>
 {
     /// <summary>
-    /// Decides whether a selected native chat tool is available and requires approval. By default
-    /// reads are immediate and writes or unclassified operations require confirmation. MCP publication is independent.
+    /// Classifies each published native tool before each turn. Unflagged reads run immediately by default.
+    /// Ordinary classified writes ask unless explicitly delegated. Unknown or flagged actions always
+    /// require confirmation. This policy does not change MCP publication or grant caller permissions.
     /// </summary>
-    public Func<ToolManifestEntry, ChatToolDecision> ChatToolPolicy { get; set; } =
-        static tool => tool.ReadOnly == true ? ChatToolDecision.Allow : ChatToolDecision.Confirm;
+    public Func<ToolManifestEntry, ChatToolDecision> ChatToolPolicy { get; set; } = DefaultChatToolPolicy;
+
+    /// <summary>Default admission policy. Use as the fallback when customizing selected tools or domains.</summary>
+    public static ChatToolDecision DefaultChatToolPolicy(ToolManifestEntry tool) => tool switch
+    {
+        { ReadOnly: true, Traits: PermissionTraits.None } => ChatToolDecision.Allow,
+        { ReadOnly: false, Traits: PermissionTraits.None } => ChatToolDecision.ConfirmUnlessGranted,
+        _ => ChatToolDecision.Confirm
+    };
 
     internal ToolSelection? Tools { get; set; }
     internal List<ExternalFileSkillRegistration> ExternalFileSkillRegistrations { get; } = [];

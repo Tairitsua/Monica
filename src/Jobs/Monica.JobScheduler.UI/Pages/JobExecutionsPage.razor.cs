@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Monica.JobScheduler.UI.Components;
+using Monica.JobScheduler.UI.Support;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Monica.JobScheduler.UI.Localization;
@@ -7,6 +10,16 @@ namespace Monica.JobScheduler.UI.Pages;
 /// <summary>Routes an execution ledger with route-held filters and component-owned native dialogs.</summary>
 public partial class JobExecutionsPage
 {
+
+    private ExecutionLedgerContent? _ledger;
+
+    private bool TrySelectExecution(JsonElement parameters)
+    {
+        // A bare identity can be inspected in place. Explicit filter requests still use the route.
+        var view = parameters.Deserialize<ExecutionView>(JsonSerializerOptions.Web);
+        return view is { InstanceId: { } id, Owner: null, Job: null, States: null, From: null, To: null, Search: null }
+            && _ledger?.TryInspect(id) == true;
+    }
 
     private IReadOnlyList<string> _runtimeOwners = [];
 

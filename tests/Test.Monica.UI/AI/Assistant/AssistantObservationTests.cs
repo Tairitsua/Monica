@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Monica.AI.Assistant.UI;
+using Monica.AI.Assistant.UI.Conversation;
 using Monica.AI.Chat.Models;
 using Monica.UI.Routing;
 using Xunit;
@@ -31,6 +32,10 @@ public sealed class AssistantObservationTests
         var requested = JsonSerializer.SerializeToElement(new { instanceId = "exec-01" });
         var source = Step("jobs_query_executions", new { items = new[] { new { instanceId = "exec-01" } } });
         Assert.Same(source, AssistantObservation.Find([source], "jobs.executions", requested, [], 1));
+        var created = Step("jobs_run_recurring_now", new { instanceId = "exec-01" });
+        Assert.Same(created, AssistantObservation.Find([created], "jobs.executions", requested, [], null));
+        Assert.Null(AssistantObservation.Find([created], "jobs.executions",
+            JsonSerializer.SerializeToElement(new { instanceId = "exec-02" }), [], null));
         var wrong = Step("untrusted", new { instanceId = "exec-01" });
         var broken = source with { Tool = source.Tool! with { Result = "partial response" } };
         Assert.Null(AssistantObservation.Find([wrong, broken], "jobs.executions", requested, [], null));
@@ -80,6 +85,20 @@ public sealed class AssistantObservationTests
     {
         var view = UIDestination.Create<ComponentBase, Filter>("orders", "Orders", _ => route);
         Assert.Throws<InvalidOperationException>(() => view.Build(JsonSerializer.SerializeToElement(new { })));
+    }
+
+    [Theory]
+    [InlineData("jobs.executions?instanceId=1", false)]
+    [InlineData("/jobs/executions?instanceId=1", false)]
+    [InlineData("https://demo.example/jobs/executions", false)]
+    [InlineData("https://DEMO.EXAMPLE:443/app", false)]
+    [InlineData("#mo-ai-capability-skill-Skill%3Aread", false)]
+    [InlineData("//demo.example/elsewhere", false)]
+    [InlineData("https://docs.example/guide", true)]
+    [InlineData("http://docs.example/guide", true)]
+    public void ModelMarkdown_OnlyExternalWebUrlsAreOrdinaryLinks(string target, bool expected)
+    {
+        Assert.Equal(expected, ChatMarkdownCapabilityLinks.IsExternal(target, new Uri("https://demo.example/app/")));
     }
 
     private sealed record Filter(string? Id = null);

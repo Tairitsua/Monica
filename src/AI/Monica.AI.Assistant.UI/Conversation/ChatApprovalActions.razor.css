@@ -1,0 +1,9 @@
+.approval-controls { width: 100%; min-width: 0; }
+.approval-controls p { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--mo-color-text-muted); overflow-wrap: anywhere; }
+.approval-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.approval-actions > .approval-remember { max-width: 100%; white-space: normal; height: auto; padding-block: 4px; }
+.approval-actions > .approval-reject {
+    background: color-mix(in srgb, var(--mo-color-error) 10%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-error) 82%, var(--mo-color-text));
+}
+.approval-actions > .approval-reject:hover { background: color-mix(in srgb, var(--mo-color-error) 18%, var(--mo-color-surface)); }

@@ -1,0 +1,20 @@
+.chat-approval-card { min-width: 0; }
+.chat-approval-card p { margin: 0 0 8px; }
+.chat-approval-card {
+    padding: 14px;
+    border: 1px solid color-mix(in srgb, var(--mo-color-warning) 58%, var(--mo-color-border));
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--mo-color-warning) 6%, var(--mo-color-surface));
+    overflow-wrap: anywhere;
+}
+.approval-summary > code { display: block; margin: 6px 0; font-size: .85em; }
+.approval-summary pre {
+    overflow: auto;
+    max-height: min(200px, 24dvh);
+    margin: 0;
+    padding: 10px;
+    white-space: pre-wrap;
+    font: .79rem/1.5 var(--mo-font-family-mono, monospace);
+    border-radius: 8px;
+    background: var(--mo-color-surface);
+}

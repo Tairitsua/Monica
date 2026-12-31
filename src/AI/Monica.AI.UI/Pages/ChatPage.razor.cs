@@ -1,3 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
+using Monica.AI.Assistant.UI;
+using Monica.AI.Assistant.UI.Conversation;
 using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -28,6 +31,8 @@ public partial class ChatPage : IAsyncDisposable
     [Inject] public required IStringLocalizer<AIResource> L { get; set; }
     [Inject] private IJSRuntime JS { get; set; } = null!;
     [Inject] private IPageAccess PageAccess { get; set; } = null!;
+    [Inject] private IServiceProvider Services { get; set; } = null!;
+    private AssistantContext? _assistant;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
     [Inject] private AIConfigurationFacade Configuration { get; set; } = null!;
     [Inject] private AgentCapabilityFacade Capabilities { get; set; } = null!;
@@ -76,6 +81,7 @@ public partial class ChatPage : IAsyncDisposable
 
     protected override async Task OnInitializedAsync()
     {
+        _assistant = Services.GetService<AssistantContext>();
         var entry = Navigation.Uri;
         PageState = StateFactory.Create();
         PageState.StateChanged += OnStateChanged;
@@ -86,7 +92,13 @@ public partial class ChatPage : IAsyncDisposable
     }
     private void OnStateChanged()
     {
-        if (!_disposed) _renderTask = InvokeAsync(() => { if (!_disposed) StateHasChanged(); });
+        if (!_disposed) _renderTask = InvokeAsync(() =>
+        {
+            if (_disposed) return;
+            if (!PageState.IsHistoryLoading && SessionInUrl is null && PageState.CurrentSessionId is { } id)
+                _initialSession = (Navigation.Uri, id);
+            StateHasChanged();
+        });
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -129,6 +141,13 @@ public partial class ChatPage : IAsyncDisposable
         if (_compactHistory) CloseSessionDrawer();
     }
 
+    private async Task ArchiveSessionAsync(string sessionId)
+    {
+        await PageState.ArchiveSessionAsync(sessionId);
+        if (!_disposed && SessionInUrl == sessionId && PageState.CurrentSessionId != sessionId)
+            Replace(("session", PageState.CurrentSessionId), ("step", null), ("inspect", null), ("tab", null));
+    }
+
     private async Task SelectSessionAsync(string sessionId)
     {
         await PageState.SelectSessionAsync(sessionId);
@@ -145,6 +164,11 @@ public partial class ChatPage : IAsyncDisposable
             _lastSessionUrl = SessionInUrl;
             if (SessionInUrl is { } requested && requested != PageState.CurrentSessionId && PageState.Sessions.Any(item => item.SessionId == requested))
                 await PageState.SelectSessionAsync(requested);
+            if (!_disposed && SessionInUrl == _lastSessionUrl && SessionInUrl is not null && SessionInUrl != PageState.CurrentSessionId)
+            {
+                Replace(("session", PageState.CurrentSessionId), ("step", null), ("inspect", null), ("tab", null));
+                return;
+            }
         }
         if (!string.IsNullOrWhiteSpace(InspectInUrl) && InspectInUrl != _lastInspectUrl)
         {

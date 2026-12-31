@@ -96,7 +96,8 @@
       "Profile": "个人资料",
       "Settings": "设置",
       "Logout": "退出登录"
-    }
+    },
+    "ResizeCompanion": "调整{0}宽度"
   },
   "NavBar": {
     "More": "更多",

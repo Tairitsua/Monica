@@ -1,0 +1,8 @@
+<svg width="@Size" height="@Size" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    @((MarkupString)Icon)
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public required string Icon { get; set; }
+    [Parameter] public string Size { get; set; } = "1.05rem";
+}

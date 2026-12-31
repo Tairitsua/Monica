@@ -1,15 +1,34 @@
 .ma-link {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     flex-wrap: wrap;
-    gap: .5rem;
-    margin-block: .55rem;
+    gap: .45rem;
+    width: 100%;
+    min-width: 0;
+    margin-block: 4px;
     color: var(--mo-color-text-muted, inherit);
-    font-size: .8rem;
+    font-size: .79rem;
     overflow-wrap: anywhere;
 }
-.ma-link button, .ma-link summary { cursor: pointer; font: inherit; color: var(--mo-color-accent, var(--ma-accent, LinkText)); }
-.ma-link button { padding: .35rem .65rem; background: transparent; border: 1px solid currentColor; border-radius: .65rem; }
+.ma-link summary, .ma-destination { cursor: pointer; font: inherit; color: var(--mo-color-accent, LinkText); }
+.ma-destination {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 8px 10px;
+    text-align: start;
+    border: 1px solid var(--mo-color-border);
+    border-radius: 10px;
+    background: var(--mo-color-surface);
+}
+.ma-destination:disabled { opacity: .55; cursor: default; }
+.ma-destination:hover:not(:disabled) { border-color: var(--mo-color-accent); }
+.ma-destination strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mo-color-text); font-weight: 500; }
+.ma-destination span, .ma-destination ::deep svg { flex: none; }
+.ma-link[data-citation=true] .ma-destination { background: color-mix(in srgb, var(--mo-color-accent) 4%, var(--mo-color-surface)); }
+.ma-link[data-citation=true] .ma-destination ::deep svg:first-child { color: var(--mo-color-success); }
 .ma-link details { min-width: 0; max-width: 100%; }
 .ma-link details[open] { flex: 1 0 100%; }
 .ma-link pre { max-height: 14rem; overflow: auto; white-space: pre-wrap; }

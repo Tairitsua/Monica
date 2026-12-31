@@ -121,6 +121,17 @@
 }
 .chat-stage-action:disabled { opacity: .55; cursor: default; }
 
-.chat-composer-host { flex: none; min-width: 0; }
-.chat-composer-host[hidden] { display: none; }
 .chat-container ::deep .empty-trajectory { flex: 1; }
+
+@container chat-main (max-width: 520px) {
+    .chat-container ::deep .input-bottom {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 6px 8px;
+    }
+    .chat-container ::deep .input-actions-right { display: contents; }
+    .chat-container ::deep .access-trigger { justify-self: start; }
+    .chat-container ::deep .context-indicator, .chat-container ::deep .input-send { justify-self: end; }
+    .chat-container ::deep .model-selector { grid-column: span 2; }
+    .chat-container ::deep .model-trigger { max-width: 100%; }
+}

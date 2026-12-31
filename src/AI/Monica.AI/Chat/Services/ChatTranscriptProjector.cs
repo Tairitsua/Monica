@@ -32,7 +32,10 @@ internal sealed class ChatTranscriptProjector(ChatSession session, ChatTurn turn
                         GetArgument(arguments, "scriptName", "script_name"))
                     : null;
                 yield return new ChatApprovalRequestEvent(session.StorePendingApproval(approval), call.Name, call.CallId,
-                    ToolCallContentSerializer.SerializeArguments(arguments), script);
+                    ToolCallContentSerializer.SerializeArguments(arguments), script)
+                {
+                    Grant = session.RunContext?.Access.GrantFor(call.Name)
+                };
                 continue;
             }
 

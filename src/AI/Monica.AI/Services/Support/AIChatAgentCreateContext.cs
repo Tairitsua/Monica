@@ -16,6 +16,7 @@ public sealed class AIChatAgentCreateContext
     public AIChatRuntimeContext RuntimeContext { get; init; } = AIChatRuntimeContext.Empty;
 
     internal ChatToolMenu? Menu { get; init; }
+    internal ChatTurnAccess Access { get; init; } = new();
 
     /// <summary>
     /// Persisted capability state used when the agent is created.

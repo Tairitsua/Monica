@@ -1,0 +1,38 @@
+.chat-surface {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden auto;
+    container: conversation / size;
+}
+.inquiry, .surface-detail {
+    margin: 6px auto;
+    width: min(var(--mo-chat-reading-width, 880px), 100% - 28px);
+    padding: 10px 12px;
+    background: var(--mo-color-surface-muted);
+    border-radius: 10px;
+    max-height: max(122px, 32%);
+    flex: none;
+    font-size: .825rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
+.inquiry { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.inquiry p { margin-block: 4px; overflow: auto; color: var(--mo-color-text-muted); }
+@container conversation (max-height: 480px) {
+    .inquiry { max-height: 110px; padding: 6px 10px; margin-block: 2px; }
+    .inquiry p { margin-block: 2px; }
+}
+.surface-detail pre { margin: 0; font: .8rem/1.5 var(--mo-font-family-mono, monospace); white-space: pre-wrap; }
+.surface-detail .dismiss { float: right; }
+.inquiry button, .surface-detail button {
+    cursor: pointer;
+    font: inherit;
+    padding: 4px 8px;
+    background: var(--mo-color-surface);
+    color: var(--mo-color-accent);
+    border-radius: 6px;
+    border: 1px solid var(--mo-color-border);
+}

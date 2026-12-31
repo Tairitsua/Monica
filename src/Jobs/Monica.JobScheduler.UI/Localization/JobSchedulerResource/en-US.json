@@ -994,12 +994,14 @@
     "CopyFailed": "Diagnostics could not be copied.",
     "Actions": {
       "ViewCatalog": "Open job details",
-      "CopySnapshot": "Copy snapshot"
+      "CopySnapshot": "Copy snapshot",
+      "Investigate": "Ask assistant"
     },
     "RefreshFailed": "Showing the last accepted inspection. Refresh failed: {0}",
     "EvidenceScope": "Claims, failed retries, and recovered leases are separate recorded facts.",
     "CapturedPolicyNotice": "These settings were captured at admission. Later definition or policy edits do not change this execution.",
-    "Diagnostics": "Diagnostic tools"
+    "Diagnostics": "Diagnostic tools",
+    "InvestigatePrompt": "Check execution {0} and the last few runs of the same job only. Cite this execution and briefly say whether it needs attention."
   },
   "ExecutionHistoryKinds": {
     "StateTransition": "State transition",

@@ -36,10 +36,13 @@ internal sealed class ToolInvocationTrackingAgentDecorator(
         var updateChannel = ResolveUpdateChannel(context.Options?.AdditionalProperties);
         var functionCall = CreateFunctionCallContent(context);
         var run = updateChannel?.RunContext;
+        var approval = run?.Access.BeginInvocation(functionCall);
         var step = run?.Session.StartStep(ChatExecutionStepKind.Tool, run.Turn?.Id, tool: new ChatToolExecution
         {
             CallId = functionCall.CallId,
             Name = functionCall.Name,
+            // A failed or interrupted call has only received one-time permission.
+            Approval = approval == ChatApprovalSource.Granted ? ChatApprovalSource.Once : approval,
             Arguments = functionCall.Arguments is null ? null : ChatInspectionRedactor.Redact(
                 System.Text.Json.JsonSerializer.SerializeToElement(functionCall.Arguments), run.RedactDiagnostic).GetRawText()
         });
@@ -73,12 +76,18 @@ internal sealed class ToolInvocationTrackingAgentDecorator(
 
             if (run is not null && step is not null)
             {
+                var tool = step.Tool!;
+                if (toolError is null && approval == ChatApprovalSource.Granted)
+                {
+                    run.Access.Remember(tool.Name);
+                    tool = tool with { Approval = approval };
+                }
                 await run.RecordAsync(step with
                 {
                     Status = toolError is null ? ChatExecutionStatus.Completed : ChatExecutionStatus.Failed,
                     CompletedAt = DateTimeOffset.UtcNow,
                     Error = toolError?.Message,
-                    Tool = step.Tool! with { Result = run.Redact(ToolCallContentSerializer.SerializeResult(result)), Link = result as ChatDestinationLink }
+                    Tool = tool with { Result = run.Redact(ToolCallContentSerializer.SerializeResult(result)), Link = result as ChatDestinationLink }
                 });
             }
 

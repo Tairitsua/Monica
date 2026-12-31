@@ -2,19 +2,20 @@
     --mo-appbar-height: 56px;
     --mo-shell-sidebar-width: 296px;
     display: grid;
-    grid-template-columns: var(--mo-shell-sidebar-width) minmax(0, 1fr);
+    grid-template-columns: var(--mo-shell-sidebar-width) minmax(0, 1fr) var(--mo-companion-track, 0px);
     grid-template-rows: 56px minmax(0, 1fr);
-    grid-template-areas: "sidebar header" "sidebar main";
+    grid-template-areas: "sidebar header header" "sidebar main companion";
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
     background: var(--mo-shell-wash) var(--mo-color-shell-frame);
     color: var(--mo-color-text);
 }
+.mo-layout:has(> .mo-companion) { --mo-companion-track: var(--mo-companion-width, 0px); }
 .mo-layout[data-sidebar-collapsed="true"] { --mo-shell-sidebar-width: 64px; }
 .mo-layout[data-layout="topbar"] {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "header" "main";
+    grid-template-columns: minmax(0, 1fr) var(--mo-companion-track, 0px);
+    grid-template-areas: "header header" "main companion";
 }
 .mo-main-content {
     grid-area: main;
@@ -41,16 +42,16 @@
 }
 @media (max-width: 929px) {
     .mo-layout {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "header" "main";
+        grid-template-columns: minmax(0, 1fr) var(--mo-companion-track, 0px);
+        grid-template-areas: "header header" "main companion";
     }
     .mo-layout[data-layout] .mo-main-content { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
 }
 
 .mo-layout[data-focus-mode="true"] {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) var(--mo-companion-track, 0px);
     grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: "main";
+    grid-template-areas: "main companion";
 }
 .mo-layout[data-focus-mode="true"] .mo-main-content {
     margin: 0;
@@ -82,3 +83,7 @@
     color: var(--mo-color-text-muted);
     font-size: 11.5px;
 }
+
+.mo-focus-launcher { position: fixed; bottom: 14px; left: 14px; z-index: 10; }
+.mo-focus-launcher:empty { display: none; }
+.mo-layout[data-focus-mode="true"] .mo-focus-exit-pill { right: calc(12px + var(--mo-companion-track, 0px)); }

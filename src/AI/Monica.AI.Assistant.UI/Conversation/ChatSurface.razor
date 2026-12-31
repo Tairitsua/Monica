@@ -1,0 +1,179 @@
+@using Microsoft.Extensions.DependencyInjection
+@implements IDisposable
+@inject IServiceProvider Services
+@inject ChatSurfaceState State
+@inject ChatConversationRunner Runner
+@inject ChatSessionWorkspace Workspace
+@inject UIDestinationNavigator Destinations
+@inject IStringLocalizer<AssistantResource> L
+
+<CascadingValue Value="this" IsFixed="true">
+    <section class="chat-surface" aria-label="@L["Assistant:Conversation"]">
+        <ChatMessageList @key="Session" Session="@Session" EnableMarkdown="@EnableMarkdown" EnableAutoScroll="@EnableAutoScroll"
+                         IsSending="@Runner.IsRunning" CanSend="@(State.Model is not null && !Blocked && !State.IsUploading)"
+                         Starters="@Starters" OnStarter="StageStarter" OnEditMessage="EditAsync" OnRetryMessage="RetryAsync"
+                         OnInspect="InspectAsync" OnInspectSystem="InspectSystemAsync" OnInspectReference="InspectReferenceAsync"
+                         OnInspectModel="InspectModelAsync">
+            <PendingApproval>
+                @if (Runner.PendingApproval is { } pending)
+                {
+                    <ChatApprovalCard @key="pending.ApprovalId" Request="@pending"
+                                      Decision="@(choice => Runner.Decide(pending, choice))" Review="@Review(pending)" />
+                }
+            </PendingApproval>
+        </ChatMessageList>
+        @if (_detail is not null)
+        {
+            <div class="surface-detail">
+                <button type="button" class="dismiss" aria-label="@L["Assistant:Close"]" @onclick="() => _detail = null"><ChatIcon Icon="@ChatIcons.Close" /></button>
+                <pre>@_detail</pre>
+            </div>
+        }
+        @if (Draft.Pending is { } inquiry)
+        {
+            <div class="inquiry" role="group" aria-label="@L["Assistant:KeepDraft"]">
+                <strong>@L["Assistant:KeepDraft"]</strong>
+                <p tabindex="0">@inquiry.Text</p>
+                <div>
+                    <button type="button" @onclick="KeepDraft">@L["Assistant:Keep"]</button>
+                    <button type="button" @onclick="() => Apply(true)">@L["Assistant:Append"]</button>
+                    <button type="button" @onclick="() => Apply(false)">@L["Assistant:Replace"]</button>
+                </div>
+            </div>
+        }
+        @if (_bridge is not null)
+        {
+            <AssistantContextBar @key="(Draft, Draft.Mode, Draft.Pinned)" Current="@(Embedded ? Destinations.Current : null)" />
+        }
+        <ChatInputArea @key="Draft" @ref="_composer" CanSend="@(State.Model is not null && Draft.Pending is null)"
+                       Disabled="@(Blocked || State.Preparing)" IsSending="@Runner.IsRunning" IsUploading="@State.IsUploading"
+                       ModelName="@State.ModelName" CurrentModel="@State.Model" SessionId="@Session?.SessionId"
+                       Attachments="@Draft.Attachments" OnUpload="UploadAsync" OnRemoveAttachment="RemoveAsync"
+                       Accessories="@Accessories" CapabilityCandidates="@State.Candidates" OnInspectReference="InspectReferenceAsync"
+                       OnSend="SendAsync" OnCancel="Runner.CancelAsync" />
+    </section>
+</CascadingValue>
+
+@code {
+    [Parameter] public IReadOnlyList<string> Starters { get; set; } = [];
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool EnableMarkdown { get; set; } = true;
+    [Parameter] public bool EnableAutoScroll { get; set; } = true;
+    [Parameter] public long FocusRequest { get; set; }
+    [Parameter] public int TimeoutMs { get; set; }
+    [Parameter] public RenderFragment<string>? Accessories { get; set; }
+    [Parameter] public Func<DateTimeOffset, string>? FormatTime { get; set; }
+    [Parameter] public EventCallback<ChatApprovalRequestEvent> OnReview { get; set; }
+    [Parameter] public EventCallback<ChatExecutionStep> OnInspect { get; set; }
+    [Parameter] public EventCallback<string> OnInspectSystem { get; set; }
+    [Parameter] public EventCallback<string> OnInspectReference { get; set; }
+    [Parameter] public EventCallback<(string Provider, string Model)> OnInspectModel { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private AssistantContext? _bridge;
+    private ChatInputArea? _composer;
+    private bool _focus;
+    private long _lastFocus;
+    private string? _detail;
+    private ChatSession? _previous;
+    private bool Embedded => Accessories is null;
+    private bool Blocked => Disabled || State.Blocked;
+    private ChatSession? Session => Workspace.CurrentSession;
+    internal ConversationDraft Draft => State.Draft;
+    internal string TimeLabel(DateTimeOffset time) => FormatTime?.Invoke(time) ?? time.ToString("t");
+    private UIPageContext? Page => Draft.Resolve(Embedded ? Destinations.Current : null);
+
+    protected override void OnInitialized() => _bridge = Services.GetService<AssistantContext>();
+
+    protected override void OnParametersSet()
+    {
+        if (_lastFocus != FocusRequest)
+        {
+            _lastFocus = FocusRequest;
+            _focus = true;
+        }
+        if (_previous != Session) _detail = null;
+        _previous = Session;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus && _composer is not null)
+        {
+            _focus = false;
+            await _composer.FocusAsync();
+        }
+    }
+
+    private void StageStarter(string text)
+    {
+        Draft.Stage(new(text, null));
+        _focus = Draft.Pending is null;
+    }
+
+    private void KeepDraft()
+    {
+        Draft.Dismiss();
+        _focus = true;
+    }
+
+    private void Apply(bool append)
+    {
+        Draft.Apply(append);
+        _focus = true;
+    }
+
+    internal async Task<NavigationOutcome> VisitAsync(string destination, System.Text.Json.JsonElement parameters)
+    {
+        if (State.IsUploading) return NavigationOutcome.Cancelled;
+        if (Runner.IsRunning && await Destinations.FindAsync(destination) is { } target && Destinations.CrossesDocument(target))
+            return NavigationOutcome.CrossDocument;
+        return _bridge is not null ? await _bridge.VisitAsync(destination, parameters)
+            : await Destinations.OpenAsync(destination, parameters);
+    }
+
+    private Task UploadAsync(InputFileChangeEventArgs args) => State.UploadAsync(args, _lifetime.Token);
+    private Task RemoveAsync(ChatAttachmentReference item) => State.RemoveAsync(item, _lifetime.Token);
+    private Task SendAsync() => StartAsync(() => State.SendAsync(TimeoutMs));
+    private Task EditAsync((AIChatMessage Message, string NewContent) edit) =>
+        StartAsync(() => Runner.EditAsync(edit.Message.Id, edit.NewContent, TimeoutMs));
+    private Task RetryAsync(AIChatMessage message) => StartAsync(() => Runner.RetryAsync(message.Id, TimeoutMs));
+
+    private async Task StartAsync(Func<Task> start)
+    {
+        if (Blocked || State.Busy || _lifetime.IsCancellationRequested) return;
+        _bridge?.Prepare(Page);
+        try { await start(); }
+        finally { _bridge?.Release(); }
+    }
+
+    private EventCallback Review(ChatApprovalRequestEvent request) => OnReview.HasDelegate
+        ? EventCallback.Factory.Create(this, () => OnReview.InvokeAsync(request)) : default;
+
+    private Task InspectAsync(ChatExecutionStep step) => OnInspect.HasDelegate ? OnInspect.InvokeAsync(step)
+        : ShowAsync(ChatExecutionPresentation.Title(step, L), ChatExecutionPresentation.Status(step.Status, L),
+            step.Tool?.Approval is { } approval ? ChatExecutionPresentation.Approval(approval, L) : null,
+            step.Tool?.Arguments, step.Tool?.Result, step.Error);
+
+    private Task InspectReferenceAsync(string key) => OnInspectReference.HasDelegate ? OnInspectReference.InvokeAsync(key)
+        : ShowAsync(key, State.Candidates.FirstOrDefault(c => AgentCapabilityKey.Create(c.Kind, c.Name) == key)?.Description);
+
+    private Task InspectSystemAsync(string id) => OnInspectSystem.HasDelegate ? OnInspectSystem.InvokeAsync(id)
+        : ShowAsync(L["Workspace:SystemUpdate"], Session?.ExecutionSteps.FirstOrDefault(s => s.Id == id)?.Request?.ModelName);
+
+    private Task InspectModelAsync((string Provider, string Model) model) => OnInspectModel.HasDelegate
+        ? OnInspectModel.InvokeAsync(model) : ShowAsync(model.Provider, model.Model);
+
+    private Task ShowAsync(params string?[] facts)
+    {
+        _detail = string.Join("\n", facts.Where(s => !string.IsNullOrWhiteSpace(s)));
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

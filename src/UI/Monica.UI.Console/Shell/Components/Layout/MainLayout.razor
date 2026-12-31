@@ -1,23 +1,37 @@
 @using Monica.UI.Shell.State
 @using Monica.UI.Shell.Support
+@using Microsoft.AspNetCore.Components.Sections
+@using Monica.UI.Hosting
 @inherits LayoutComponentBase
+@inject UICompanionHost Companion
 @inject ShellState Shell
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
 <div class="mo-layout"
      data-layout="@(Shell.Layout == Monica.UI.Shell.Models.ShellNavigationLayout.Sidebar ? "sidebar" : "topbar")"
-     data-sidebar-collapsed="@Shell.SidebarCollapsed.ToString().ToLowerInvariant()"
+     data-sidebar-collapsed="@Shell.EffectiveSidebarCollapsed.ToString().ToLowerInvariant()"
+     data-companion-expand="@Shell.ExpandBesideCompanion.ToString().ToLowerInvariant()"
      data-focus-mode="@Shell.IsFocusMode.ToString().ToLowerInvariant()">
     @if (!Shell.IsFocusMode)
     {
         <NavBar />
+    }
+    else
+    {
+        <div class="mo-focus-launcher">
+            <SectionOutlet SectionId="@UICompanionHost.CompactLauncherSection" />
+        </div>
     }
     <div class="mo-main-content" @key="MAIN_CONTENT_KEY">
         <main class="mo-body-content">
             @Body
         </main>
     </div>
+    @if (Companion.IsOpen)
+    {
+        <CompanionDock />
+    }
     @if (Shell.IsFocusMode && !Shell.ActivePageOwnsFocusExit)
     {
         <button type="button" class="mo-focus-exit-pill" data-mo-toggle-focus aria-keyshortcuts="Alt+Shift+F"
@@ -34,6 +48,8 @@
 
     protected override void OnInitialized()
     {
+        Companion.AttachDock(this);
+        Companion.Changed += HandleCompanionChanged;
         Shell.OnChanged += HandleShellChanged;
     }
 
@@ -43,7 +59,16 @@
     public async ValueTask DisposeAsync()
     {
         Shell.OnChanged -= HandleShellChanged;
+        Companion.Changed -= HandleCompanionChanged;
+        Companion.DetachDock(this);
+        Shell.SetCompanionRail(false);
         await _renderTracker.CompleteAsync();
+    }
+
+    private void HandleCompanionChanged()
+    {
+        if (!Companion.IsOpen) Shell.SetCompanionRail(false);
+        HandleShellChanged();
     }
 
     private void HandleShellChanged() => _renderTracker.Queue(() => InvokeAsync(StateHasChanged));

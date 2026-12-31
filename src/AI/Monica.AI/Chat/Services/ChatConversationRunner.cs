@@ -12,6 +12,13 @@ public interface IChatTurnContextSource
 {
     /// <summary>Contributes context for this session without retaining page components.</summary>
     ValueTask<AIChatRuntimeContext> CaptureAsync(ChatSession session, AIChatRuntimeContext context, CancellationToken ct);
+
+    /// <summary>
+    /// Optionally identify the captured object in this completed turn's redacted tool results.
+    /// Return a link naming the supporting step, or null. Explicit tool links take precedence.
+    /// </summary>
+    ValueTask<ChatDestinationLink?> FindEvidenceAsync(AIChatRuntimeContext context,
+        IReadOnlyList<ChatExecutionStep> steps, CancellationToken ct) => ValueTask.FromResult<ChatDestinationLink?>(null);
 }
 
 /// <summary>
@@ -24,7 +31,7 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
     IEnumerable<IChatTurnContextSource> sources) : IAsyncDisposable
 {
     private CancellationTokenSource? _request;
-    private TaskCompletionSource<bool>? _decision;
+    private TaskCompletionSource<ChatApprovalChoice>? _decision;
     private TaskCompletionSource? _finished;
     private bool _disposed;
 
@@ -45,9 +52,12 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
     public Task CancelAsync() => _request?.CancelAsync() ?? Task.CompletedTask;
 
     /// <summary>Resolves the displayed request once. A stale decision cannot resume a different call.</summary>
-    public void Decide(ChatApprovalRequestEvent approval, bool approved)
+    public void Decide(ChatApprovalRequestEvent approval, ChatApprovalChoice choice)
     {
-        if (!_disposed && ReferenceEquals(PendingApproval, approval)) _decision?.TrySetResult(approved);
+        if (!_disposed && ReferenceEquals(PendingApproval, approval) &&
+            (choice is ChatApprovalChoice.AllowOnce or ChatApprovalChoice.Reject ||
+             choice == ChatApprovalChoice.AllowForSession && approval.Grant is not null))
+            _decision?.TrySetResult(choice);
     }
 
     /// <summary>Creates, selects and saves a conversation in the initialized workspace. Returns null on failure or when busy.</summary>
@@ -72,6 +82,15 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
             await session.DisposeAsync();
             return null;
         }
+        try
+        {
+            if (defaults.AccessMode is { } mode) session.SetAccessMode(mode);
+        }
+        catch
+        {
+            await session.DisposeAsync();
+            throw;
+        }
         await workspace.AddSessionAsync(session, ct);
         return workspace.IsConflicted ? null : session;
     }
@@ -80,7 +99,7 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
     /// <param name="message">Composer text. Whitespace alone requires an attachment.</param>
     /// <param name="defaults">Used only for a new session. Existing settings are preserved.</param>
     /// <param name="attachments">Already persisted references in display order, copied before any asynchronous work.</param>
-    /// <param name="onAccepted">Called once when the prepared input can be removed from the draft.</param>
+    /// <param name="onAccepted">Called once after authorization and validation, when the new turn owns the submitted input.</param>
     /// <param name="timeoutMs">Maximum duration including approvals. Zero leaves the provider in control.</param>
     public Task SendAsync(string message, ChatSessionDefaults defaults, IReadOnlyList<ChatAttachmentReference>? attachments = null,
         Action? onAccepted = null, int timeoutMs = 0)
@@ -103,7 +122,7 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
                 var renamed = await chatFacade.RenameAsync(session, FirstTitle(title));
                 if (renamed.IsFailure()) { Error = renamed.Message; return; }
             }
-            await StartStreamAsync(session, chatFacade.SendMessageStreamingAsync(session, input, ct), ct, onAccepted);
+            await StartStreamAsync(session, chatFacade.SendMessageStreamingAsync(session, input, onAccepted, ct), ct);
         }, timeoutMs);
     }
 
@@ -183,7 +202,7 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
     }
 
     private async Task StartStreamAsync(ChatSession session, IAsyncEnumerable<Result<ChatStreamEvent>> stream,
-        CancellationToken ct, Action? onAccepted = null)
+        CancellationToken ct)
     {
         var context = session.RuntimeContext;
         foreach (var source in sources) context = await source.CaptureAsync(session, context, ct);
@@ -193,9 +212,26 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
             if (update.IsFailure()) { Error = update.Message; return; }
         }
         ct.ThrowIfCancellationRequested();
-        onAccepted?.Invoke();
         while (await ConsumeStreamAsync(session, stream, ct) is { } decisions)
             stream = chatFacade.ContinueApprovalsAsync(session, decisions, ct);
+    }
+
+    // A model may answer without calling the citation tool. Attach evidence only to the actual
+    // successful step from this turn, before the final save. Never infer a target from prose.
+    private async ValueTask AttachEvidenceAsync(ChatSession session, CancellationToken ct)
+    {
+        if (session.Turns.LastOrDefault() is not { Status: ChatExecutionStatus.Completed } turn) return;
+        var steps = turn.Steps;
+        if (steps.Any(step => step.Tool?.Link is not null) ||
+            !steps.Any(step => step is { Status: ChatExecutionStatus.Completed, Tool.Result: not null })) return;
+        foreach (var source in sources)
+        {
+            var link = await source.FindEvidenceAsync(session.RuntimeContext, steps, ct);
+            if (link?.SourceStepId is not { } id || steps.FirstOrDefault(step => step.Id == id) is not
+                { Status: ChatExecutionStatus.Completed, Tool: { Result: not null } tool } observation) continue;
+            session.SetStep(observation with { Tool = tool with { Link = link } });
+            break;
+        }
     }
 
     private async Task<List<ChatApprovalDecision>?> ConsumeStreamAsync(ChatSession session, IAsyncEnumerable<Result<ChatStreamEvent>> stream, CancellationToken ct)
@@ -210,6 +246,8 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
             if (result.IsFailure()) { Error = result.WithoutData().Message; return null; }
             var update = result.Data;
             if (update is ChatApprovalRequestEvent request) approvals[request.ApprovalId] = request;
+            if (update is ChatCompletedEvent { WasCancelled: false, AwaitingApproval: false })
+                await AttachEvidenceAsync(session, ct);
             var boundary = update is ChatApprovalRequestEvent;
             if (update is ChatStepChangedEvent changed)
             {
@@ -240,14 +278,15 @@ public sealed class ChatConversationRunner(ChatSessionWorkspace workspace, ChatF
         foreach (var approval in approvals.Values)
         {
             ct.ThrowIfCancellationRequested();
-            var decision = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var decision = new TaskCompletionSource<ChatApprovalChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
             _decision = decision;
             PendingApproval = approval;
             Changed?.Invoke();
             try
             {
-                var approved = await decision.Task.WaitAsync(ct);
-                decisions.Add(new(approval.ApprovalId, approved, approved ? "Approved by the user" : "Rejected by the user"));
+                var choice = await decision.Task.WaitAsync(ct);
+                decisions.Add(new(approval.ApprovalId, choice,
+                    choice == ChatApprovalChoice.Reject ? "Rejected by the user" : "Approved by the user"));
             }
             finally
             {

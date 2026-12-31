@@ -58,54 +58,30 @@
         "PersistenceWarning": "存储提供方提示：{0}"
       }
     },
-    "Input": {
-      "Placeholder": "发送消息… 键入 / 或 $ 引用技能与 MCP 工具",
-      "Send": "发送消息",
-      "Stop": "停止生成"
-    },
-    "CapabilityPicker": {
-      "NoMatches": "未找到匹配的 Skill 或 MCP"
-    },
     "Actions": {
       "Copy": "复制",
-      "Edit": "编辑",
       "Retry": "重试"
     },
-    "Clipboard": {
-      "Copied": "已复制到剪贴板",
-      "CopyFailed": "复制失败"
-    },
-    "Validation": {
-      "MessageRequired": "消息不能为空"
-    },
     "Error": {
-      "OpenLinkFailed": "无法打开链接",
       "Title": "生成失败"
     },
     "Approval": {
       "ToolTitle": "操作等待确认",
-      "ToolDescription": "工具 {0} 请求执行操作，请检查参数。",
       "ToolName": "工具",
       "ToolWarning": "请核对目标和参数，确认后将以当前调用身份执行。",
       "PendingTitle": "等待操作员审批外部脚本",
-      "PendingDescription": "技能「{0}」请求运行外部子进程脚本 {1}。请核验参数后再决定是否放行。",
-      "Review": "审查并决定",
       "Title": "外部脚本审批",
       "Warning": "此 Skill 正在请求运行外部文件或子进程脚本。继续前请检查脚本身份和参数。",
       "Skill": "Skill",
       "Script": "脚本",
-      "Arguments": "参数",
-      "Approve": "批准",
-      "Reject": "拒绝"
+      "Arguments": "参数"
     },
     "Reasoning": {}
   },
   "Provider": {
     "Label": "Provider",
     "Settings": {
-      "SystemPrompt": "系统提示词",
-      "ReadOnlyMessage": "此视图不允许编辑，可以选择并复制指令内容。",
-      "NewSessionMessage": "更改应用于当前会话的下一次请求。"
+      "SystemPrompt": "系统提示词"
     }
   },
   "Model": {
@@ -275,44 +251,17 @@
     "Views": "会话视图",
     "Chat": "聊天",
     "Trajectory": "运行轨迹",
-    "ModelRequest": "模型请求",
-    "Tool": "工具",
     "Compaction": "上下文压缩",
     "Status": {
-      "Running": "运行中",
-      "Completed": "已完成",
-      "Failed": "失败",
-      "Cancelled": "已取消",
-      "AwaitingApproval": "等待批准",
-      "Interrupted": "已中断"
+      "Failed": "失败"
     },
-    "Metrics": "运行指标",
     "Elapsed": "总耗时",
-    "FirstToken": "首 token 用时",
-    "FirstTokenShort": "TTFT",
-    "InputTokens": "输入 tokens",
-    "OutputTokens": "输出 tokens",
-    "ReasoningTokens": "推理 tokens",
-    "SpeedHelp": "提供方输出 token 数除以实际生成时间，不包含工具执行和首 token 等待。",
     "TokensPerSecond": "tok/s",
-    "CacheHelp": "缓存输入 token 数占输入 token 总数的比例。破折号表示提供方未报告。",
-    "Cache": "缓存",
-    "Working": "正在处理请求",
     "CompactionSummary": "上下文已压缩：约 {0:N0} → {1:N0} tokens",
     "ConversationSettings": "会话配置",
-    "EditAndResend": "编辑并重发",
-    "Waiting": "等待中",
-    "WelcomeTitle": "有什么可以帮你？",
-    "WelcomeDescription": "直接提问，或输入 / 和 $ 引用技能与 MCP 工具。",
-    "Bytes": "字节",
-    "DocumentDelivery": "文本文档将在发送前提取文字。无法提取文字的文档需要模型明确支持原生文档输入。",
-    "ImageUnsupported": "当前模型尚未确认支持图片。请选择兼容的模型或移除图片。",
-    "DocumentUnsupported": "此文档无法提取文字，且当前模型尚未确认支持原生文档输入。",
     "NothingToCompact": "当前没有足够的历史上下文可供压缩。",
-    "Attach": "添加附件",
     "ReasoningDefault": "默认",
     "Reasoning": "推理",
-    "ComposerHint": "Enter 发送 · Shift+Enter 换行 · / 或 $ 引用能力",
     "Context": "上下文占用",
     "ContextCapacity": "上下文容量",
     "LastInput": "最近报告的输入",
@@ -358,8 +307,6 @@
     "SearchModels": "搜索模型或提供商…",
     "ResizeReadingWidth": "调整会话宽度",
     "ResizeReadingWidthHint": "拖动或用方向键调整宽度，按 Esc 取消拖动，双击可恢复默认。",
-    "PreviewImage": "预览图片 {0}",
-    "RemoveAttachment": "移除 {0}",
     "DefaultContextCapacity": "{0}K 默认",
     "TrajectoryRoleSystem": "系统",
     "TrajectoryRoleUser": "用户",
@@ -385,7 +332,8 @@
     "ContextCapacitySource": "容量来源",
     "ContextConversationSource": "会话覆盖值",
     "ContextModelSource": "模型配置",
-    "ContextDefaultSource": "默认回退值（256K）"
+    "ContextDefaultSource": "默认回退值（256K）",
+    "ReturnWorkspace": "返回工作区"
   },
   "Settings": {
     "AddProvider": "添加提供方",
@@ -675,17 +623,9 @@
     "RemovedTool": "移除",
     "ResizeInspector": "调整记录详情宽度",
     "UnknownRecord": "当前对话中没有这条记录。",
-    "ComposerRemove": "移除引用",
-    "ComposerInspect": "查看引用",
     "ConversationSearchEmpty": "没有符合筛选条件的对话。",
     "ChatSelectionUnavailable": "当前对话的模型不可用。",
     "ChatSelectAlternative": "请选择可用模型后继续。",
-    "Send": "发送",
-    "ComposerCapabilities": "引用能力",
-    "ComposerSkillTag": "技能",
-    "MetricInput": "in",
-    "MetricOutput": "out",
-    "MetricReasoning": "推理",
     "StarterProviders": "检查模型配置，找出不可用的提供方",
     "StarterSkill": "用 {0} 查找排查线索",
     "StarterMcp": "用 {0} 检查服务状态",
@@ -715,30 +655,6 @@
     "SkillsReady": "{0} / {1} 个技能可用",
     "ConnectionIssues": "{0} 异常",
     "ServiceCount": "{0} 个 MCP 服务"
-  },
-  "Activity": {
-    "Elapsed": "用时 {0}",
-    "Calls": "{0} 次工具调用",
-    "Requests": "{0} 项工具请求",
-    "Failed": "{0} 次失败",
-    "Pending": "{0} 项待审批",
-    "Parallel": "并行检查了 {0} 项",
-    "Repeat": "{0} · 第 {1}–{2} 次",
-    "More": "展开中间 {0} 段进度",
-    "Fold": "收起中间进度",
-    "All": "显示全部",
-    "Previous": "上一页",
-    "Next": "下一页",
-    "Find": "搜索工具或调用 ID",
-    "NoHits": "没有匹配的调用",
-    "Usage": "用量",
-    "Current": "本轮执行记录",
-    "Expand": "展开或收起本轮过程",
-    "List": "查看本轮全部调用",
-    "Seconds": "{0:0.##} 秒",
-    "Minutes": "{0} 分 {1} 秒",
-    "OneCall": "1 次工具调用",
-    "OneRequest": "1 项工具请求"
   },
   "Catalog": {
     "External": "接入的外部 MCP",
@@ -871,7 +787,7 @@
     "Tools": "不支持工具",
     "Context": "上下文不足",
     "Start": "先打开会话",
-    "Changed": "选择已变化，请刷新后重试。"
+    "Changed": "会话或模型需求已变化，请核对最新匹配结果后重试。"
   },
   "Router": {
     "Title": "模型路由",

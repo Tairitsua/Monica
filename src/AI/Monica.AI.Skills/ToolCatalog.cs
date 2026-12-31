@@ -129,7 +129,7 @@ internal sealed class ToolCatalog(
                             op.RequiredRole is not null && !model.IsRoleActive(op.RoleId)) ? ToolDisposition.InactiveRole
                         : ApplicationOperationTool.Classify(op);
                     Add(new ToolManifestEntry(op.OperationId, alias, ToolOrigin.Operation, op.DomainId,
-                        op.MethodName, status, op.RoleId, ReadOnly: op.Intent == OperationIntent.Query),
+                        op.MethodName, status, op.RoleId, ReadOnly: IsReadOnly(op.Intent)),
                         () => ApplicationOperationTool.Create(op, alias, _serializer, docs));
                     continue;
                 }
@@ -142,7 +142,7 @@ internal sealed class ToolCatalog(
                     throw new InvalidOperationException($"'{op.OperationId}' selects multiple HTTP clients at '{endpoint}'.");
                 var name = Alias(op.OperationId);
                 var entry = new ToolManifestEntry(op.OperationId, name, ToolOrigin.Operation, op.DomainId,
-                    op.MethodName, disposition, op.RoleId, ReadOnly: op.Intent == OperationIntent.Query,
+                    op.MethodName, disposition, op.RoleId, ReadOnly: IsReadOnly(op.Intent),
                     Client: clients.FirstOrDefault(), Route: binding is null ? null : $"{binding.Method} {binding.Route}");
                 Add(entry, () => _operations.GetOrAdd((op.OperationId, clients[0]),
                     _ => new HttpOperationTool(op, name, clients[0], _serializer, docs)));
@@ -151,6 +151,13 @@ internal sealed class ToolCatalog(
         return new(new(endpoint, entries.OrderBy(e => e.Id, StringComparer.Ordinal).ToArray()),
             published.OrderBy(t => t.Entry.Name, StringComparer.Ordinal).ToArray(), selectedSkills);
     }
+
+    internal static bool? IsReadOnly(OperationIntent intent) => intent switch
+    {
+        OperationIntent.Query => true,
+        OperationIntent.Command => false,
+        _ => null
+    };
 
     private PermissionDefinition? ResolvePermission(ToolMethod tool, bool required)
     {

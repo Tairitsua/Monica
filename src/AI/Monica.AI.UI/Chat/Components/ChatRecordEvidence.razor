@@ -4,6 +4,7 @@
 @using Monica.AI.UI.Chat.Support
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
+@inject IStringLocalizer<Monica.AI.Assistant.UI.Localization.AssistantResource> ConversationText
 
 @if (Docked)
 {
@@ -13,7 +14,7 @@
             <strong title="@_title">@_title</strong>
             @if (_record?.Step is { Status: not ChatExecutionStatus.Completed } step)
             {
-                <span class="mo-vl-badge @StatusTone(step.Status).ToCssClass()">@ChatExecutionPresentation.Status(step.Status, L)</span>
+                <span class="mo-vl-badge @StatusTone(step.Status).ToCssClass()">@ChatExecutionPresentation.Status(step.Status, ConversationText)</span>
             }
             <button type="button" class="record-dock-close" aria-label="@L["Common:Actions:Close"]" @onclick="Dismissed">
                 <MoIcon Icon="@MoIcons.Close" Size="16px" />
@@ -41,7 +42,7 @@ else
                 {
                     var capturedStatus = _record.Step?.Status ?? ChatExecutionStatus.Completed;
                     <span class="mo-vl-status mo-vl-status--pill @StatusTone(capturedStatus).ToCssClass()">
-                        <span class="mo-vl-status-dot" aria-hidden="true"></span>@ChatExecutionPresentation.Status(capturedStatus, L)
+                        <span class="mo-vl-status-dot" aria-hidden="true"></span>@ChatExecutionPresentation.Status(capturedStatus, ConversationText)
                     </span>
                 }
             }
@@ -175,7 +176,7 @@ else
             return added + removed > 0 ? L["Workspace:SystemToolUpdateCount", delta] : L["Workspace:SystemToolUpdate"];
         }
         return record.HeadingKey is { } heading ? L[heading]
-            : record.Step is { } step ? ChatExecutionPresentation.Title(step, L) : L[record.RoleKey];
+            : record.Step is { } step ? ChatExecutionPresentation.Title(step, ConversationText) : L[record.RoleKey];
     }
 
     private static MoVisualRole StatusTone(ChatExecutionStatus status) => status switch

@@ -1,0 +1,25 @@
+@inject IStringLocalizer<AssistantResource> L
+
+<div class="chat-approval-card">
+    <div class="approval-summary" role="group" aria-labelledby="@_titleId">
+        <strong id="@_titleId">@L[Request.SkillScript is null ? "Chat:Approval:ToolTitle" : "Chat:Approval:PendingTitle"]</strong>
+        <code>@Request.ToolName</code>
+        <p>@(Request.SkillScript is { } script
+            ? L["Chat:Approval:PendingDescription", script.SkillName ?? "—", script.ScriptName ?? "—"]
+            : L["Chat:Approval:ToolDescription"])</p>
+        <pre tabindex="0" aria-label="@L["Chat:Approval:Arguments"]">@Request.Arguments</pre>
+        <ChatApprovalActions Request="Request" Decision="Decision" Review="Review" />
+    </div>
+</div>
+
+@code {
+    private readonly string _titleId = $"approval-{Guid.NewGuid():N}";
+    /// <summary>The pending function or script and its captured arguments.</summary>
+    [Parameter, EditorRequired] public required ChatApprovalRequestEvent Request { get; set; }
+
+    /// <summary>Applies the operator's explicit approval or rejection.</summary>
+    [Parameter, EditorRequired] public EventCallback<ChatApprovalChoice> Decision { get; set; }
+
+    /// <summary>Opens the full review for the same request.</summary>
+    [Parameter] public EventCallback Review { get; set; }
+}

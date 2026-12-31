@@ -119,6 +119,8 @@ public sealed record ChatToolExecution
     public required string CallId { get; init; }
     /// <summary>Registered tool name.</summary>
     public required string Name { get; init; }
+    /// <summary>Source of approval for a confirmation-gated call. Never reused to authorize a later call.</summary>
+    public ChatApprovalSource? Approval { get; init; }
     /// <summary>Redacted serialized invocation arguments.</summary>
     public string? Arguments { get; init; }
     /// <summary>Optional host-issued navigation suggestion or citation. Never populated from model text.</summary>

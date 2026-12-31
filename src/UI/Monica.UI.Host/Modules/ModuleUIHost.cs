@@ -109,6 +109,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         context.Services.AddScoped<IPageAccess, PageAccessEvaluator>();
         context.Services.AddScoped<DraftNavigationGuard>();
         context.Services.AddScoped<UIDestinationNavigator>();
+        context.Services.AddScoped<UICompanionHost>();
     }
 
     /// <inheritdoc />

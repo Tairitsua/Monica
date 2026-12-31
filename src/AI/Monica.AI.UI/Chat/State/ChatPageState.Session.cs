@@ -5,20 +5,12 @@ namespace Monica.AI.UI.Chat.State;
 
 public sealed partial class ChatPageState
 {
-    private async Task EnsureSessionExistsAsync()
-    {
-        if (workspace.HasLoadFailure) return;
-        if (workspace.CurrentSession is not null) return;
-        if (workspace.Sessions.FirstOrDefault() is { } next)
-            _ = await workspace.SelectSessionAsync(next.SessionId, _lifetime.Token);
-        else if (CurrentProviderId is not null)
-            _ = await TryCreateSessionAsync();
-    }
-
     /// <summary>Creates and selects a durable conversation.</summary>
     public async Task CreateNewSessionAsync() => _ = await RunHistoryOperationAsync(async () =>
     {
-        if (await TryCreateSessionAsync(discardAttachments: true) is null) return false;
+        await RefreshProvidersAsync();
+        var defaults = new ChatSessionDefaults(SystemPrompt: _options.DefaultSystemPrompt);
+        if (_disposed || Providers.Count == 0 || await surface.NewAsync(defaults, followPage: false, _lifetime.Token) is null) return false;
         InspectedStep = null;
         return true;
     });
@@ -26,7 +18,6 @@ public sealed partial class ChatPageState
     /// <summary>Selects a conversation within the current identity partition.</summary>
     public async Task SelectSessionAsync(string id) => _ = await RunHistoryOperationAsync(async () =>
     {
-        if (!await DiscardAttachmentsAsync()) return false;
         if (await workspace.SelectSessionAsync(id, _lifetime.Token) is null) return false;
         InspectedStep = null;
         ErrorMessage = null;
@@ -43,7 +34,6 @@ public sealed partial class ChatPageState
     /// <summary>Archives a conversation while retaining its transcript and attachments.</summary>
     public async Task ArchiveSessionAsync(string id) => _ = await RunHistoryOperationAsync(async () =>
     {
-        if (id == CurrentSessionId && !await DiscardAttachmentsAsync()) return false;
         if (!await workspace.SetArchivedAsync([id], true, _lifetime.Token)) return false;
         InspectedStep = null;
         return true;
@@ -67,7 +57,6 @@ public sealed partial class ChatPageState
             [nameof(AIAdministrationConfirmation.ConfirmText)] = localizer["Workbench:ReloadHistory"].Value
         }, new() { Width = "36rem" }, _lifetime.Token);
         if (_disposed || confirmed is not { Accepted: true, Value: true }) return false;
-        if (!await DiscardAttachmentsAsync()) return false;
         await workspace.ReloadAsync(_lifetime.Token);
         InspectedStep = null;
         return true;
@@ -88,16 +77,5 @@ public sealed partial class ChatPageState
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return false; }
         catch (Exception exception) { SetError(exception.Message); return false; }
         finally { IsHistoryUpdating = false; NotifyStateChanged(); }
-    }
-
-    private ChatSessionDefaults SessionDefaults => new(CurrentProviderId, CurrentModelName, _options.DefaultSystemPrompt);
-
-    private async Task<ChatSession?> TryCreateSessionAsync(bool discardAttachments = false)
-    {
-        if (_disposed || workspace.HasLoadFailure) return null;
-        await RefreshProvidersAsync();
-        if (Providers.Count == 0 || _disposed) return null;
-        if (discardAttachments && !await DiscardAttachmentsAsync()) return null;
-        return await runner.CreateSessionAsync(SessionDefaults, _lifetime.Token);
     }
 }

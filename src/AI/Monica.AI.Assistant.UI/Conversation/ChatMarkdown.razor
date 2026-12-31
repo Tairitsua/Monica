@@ -1,0 +1,30 @@
+@inject NavigationManager Navigation
+
+<MoMarkdown Value="@ChatMarkdownCapabilityLinks.Render(Text)" EnableMermaid="true" Props="_props" LinkTemplate="RenderLink" />
+
+@code {
+    /// <summary>Model-authored text. Application destinations are rendered separately from recorded tool links.</summary>
+    [Parameter, EditorRequired] public required string Text { get; set; }
+
+    /// <summary>Opens a known catalog reference in the current conversation.</summary>
+    [Parameter] public EventCallback<string> OnInspect { get; set; }
+
+    private readonly MoMarkdownProps _props = new();
+
+    protected override void OnInitialized()
+    {
+        // OverrideUrl also covers Markdown autolinks. Null retains the label without an href.
+        var origin = new Uri(Navigation.BaseUri);
+        _props.Link.OverrideUrl = link =>
+            link.IsImage || ChatMarkdownCapabilityLinks.IsExternal(link.Url, origin) ? link.Url : null;
+    }
+
+    private RenderFragment? RenderLink(MoMarkdownLink link)
+    {
+        if (link.Url is { } href && OnInspect.HasDelegate && ChatMarkdownCapabilityLinks.Read(href) is { } key)
+            return @<a href="@href" data-mo-underline="Always" @onclick:preventDefault
+                       @onclick="@(() => OnInspect.InvokeAsync(key))">@link.ChildContent</a>;
+
+        return null;
+    }
+}

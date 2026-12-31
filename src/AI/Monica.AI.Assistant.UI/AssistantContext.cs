@@ -16,19 +16,34 @@ internal sealed class AssistantContext(UIDestinationNavigator destinations, Navi
 {
     internal static readonly AIChatRuntimeContextKey<AssistantTurn> TURN = new("assistant.turn");
     internal Func<Func<Task>, Task>? Dispatch { get; set; }
-    internal Action? Minimize { get; set; }
-    internal bool FollowPage { get; set; } = true;
-    internal UIPageContext? Pinned { get; set; }
-    internal UIPageContext? Current => Pinned ?? (FollowPage ? destinations.Current : null);
+    internal Func<Task>? RevealTarget { get; set; }
+    internal string? ReturnUrl { get; set; }
+    private (UIPageContext? Page, string Origin)? _prepared;
+
+    // Freeze the visible selection at the click, before session creation or authorization can yield.
+    internal void Prepare(UIPageContext? page) => _prepared = (page, navigation.Uri);
+    internal void Release() => _prepared = null;
 
     public ValueTask<AIChatRuntimeContext> CaptureAsync(ChatSession session, AIChatRuntimeContext context, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (Dispatch is null) return ValueTask.FromResult(context);
-        var snapshot = Current;
-        var turn = new AssistantTurn(this, session, snapshot, navigation.Uri);
+        var snapshot = _prepared?.Page;
+        var turn = new AssistantTurn(this, session, snapshot, _prepared?.Origin ?? navigation.Uri);
+        _prepared = null;
         return ValueTask.FromResult(context.Set(TURN, turn)
             .Set(ChatToolHints.Domain, snapshot?.Destination.Replace("page.", "").Split('.', '/')[0] ?? ""));
+    }
+
+    public async ValueTask<ChatDestinationLink?> FindEvidenceAsync(AIChatRuntimeContext context,
+        IReadOnlyList<ChatExecutionStep> steps, CancellationToken ct)
+    {
+        if (context.GetOrDefault(TURN)?.Page is not { } page) return null;
+        var step = AssistantObservation.Find(steps, page.Destination, page.Parameters, options.Value.Observations, null);
+        if (step is null || await destinations.FindAsync(page.Destination, ct) is not { } target) return null;
+        try { _ = target.Build(page.Parameters); }
+        catch (Exception ex) when (ex is ArgumentException or JsonException or InvalidOperationException) { return null; }
+        return new(target.Id, page.Parameters.GetRawText(), target.Title, step.Id);
     }
 
     internal async Task<T> InvokeAsync<T>(Func<Task<T>> action)
@@ -50,6 +65,14 @@ internal sealed class AssistantContext(UIDestinationNavigator destinations, Navi
             .ToArray();
     }
 
+    internal async Task<NavigationOutcome> VisitAsync(string destination, JsonElement parameters, CancellationToken ct = default)
+    {
+        var outcome = await destinations.OpenAsync(destination, parameters, ct);
+        if (outcome is NavigationOutcome.Located or NavigationOutcome.Navigated && RevealTarget is { } reveal)
+            await reveal();
+        return outcome;
+    }
+
     internal async Task<ChatDestinationLink> LinkAsync(AssistantTurn turn, string destination, JsonElement parameters,
         bool open, bool cite, long? sequence, CancellationToken ct)
     {
@@ -62,11 +85,7 @@ internal sealed class AssistantContext(UIDestinationNavigator destinations, Navi
         {
             if (navigation.Uri != turn.Origin) outcome = NavigationOutcome.Cancelled;
             else if (destinations.CrossesDocument(target)) outcome = NavigationOutcome.CrossDocument;
-            else
-            {
-                Minimize?.Invoke();
-                outcome = await destinations.OpenAsync(target.Id, parameters, ct);
-            }
+            else outcome = await VisitAsync(target.Id, parameters, ct);
         }
         return new(target.Id, parameters.GetRawText(), target.Title, source?.Id, outcome?.ToString());
     }

@@ -1,0 +1,47 @@
+@using Microsoft.AspNetCore.Components.Sections
+@using Monica.UI.Hosting
+@using Monica.UI.Shell.State
+@implements IAsyncDisposable
+@inject UICompanionHost Companion
+@inject ShellState Shell
+@inject UIBrowserLifetime Lifetime
+@inject IJSRuntime JS
+@inject IStringLocalizer<SharedResource> L
+
+<aside class="mo-companion" aria-label="@Companion.Label" @ref="_root">
+    <div class="companion-resizer" role="separator" tabindex="0" aria-orientation="vertical"
+         aria-label="@L["Layout:ResizeCompanion", Companion.Label]" title="@L["Layout:ResizeCompanion", Companion.Label]"
+         aria-valuemin="360" aria-valuemax="560" aria-valuenow="400"></div>
+    <div class="companion-panel">
+        <SectionOutlet SectionId="@UICompanionHost.PanelSection" />
+    </div>
+</aside>
+
+@code {
+    private ElementReference _root;
+    private DockObserver? _observer;
+
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender ? (_observer = new(JS, this, Lifetime)).StartAsync(_root) : Task.CompletedTask;
+
+    /// <summary>Only a threshold crossing needs a circuit callback. Pointer movement stays local.</summary>
+    [JSInvokable]
+    public void SetCompactRail(bool compact)
+    {
+        if (_observer is not null && Companion.IsOpen) Shell.SetCompanionRail(compact);
+    }
+
+    private sealed class DockObserver(IJSRuntime js, CompanionDock owner, UIBrowserLifetime lifetime)
+        : NavigationObserver<CompanionDock>(js, owner, lifetime)
+    {
+        internal Task StartAsync(ElementReference root) => SerializeAsync(() => ConnectAsync("MoShell.createCompanionDock", root));
+    }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync()
+    {
+        var observer = _observer;
+        _observer = null;
+        return observer?.DisposeAsync() ?? ValueTask.CompletedTask;
+    }
+}

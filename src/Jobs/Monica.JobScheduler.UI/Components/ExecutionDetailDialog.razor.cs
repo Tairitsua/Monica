@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -21,6 +22,8 @@ namespace Monica.JobScheduler.UI.Components;
 /// <summary>Inspects one exact durable execution and owns its native confirmation, clipboard, and async lifetime.</summary>
 public partial class ExecutionDetailDialog : IAsyncDisposable
 {
+    [Inject] private IServiceProvider Services { get; set; } = null!;
+    private UICompanionHost? _companion;
     [Inject] private AuthenticationStateProvider Authentication { get; set; } = null!;
     [Inject] private JobExecutionsStateFactory PageStateFactory { get; set; } = null!;
     [Inject] private IStringLocalizer<JobSchedulerResource> L { get; set; } = null!;
@@ -54,6 +57,8 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     protected override async Task OnInitializedAsync()
     {
         if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
+        _companion = Services.GetService<UICompanionHost>();
+        if (_companion is not null) _companion.Changed += CompanionChanged;
         _confirmations = new(OpenConfirmation, CompleteCancellationAsync);
         var state = PageStateFactory.CreateDetailState(InstanceId);
         _state = state;
@@ -166,6 +171,22 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
         catch (OperationCanceledException) when (_lifetime.IsRetired || request.State.IsDisposed) { }
     }
 
+    private void CompanionChanged() => _ = OnStateChangedAsync();
+
+    private async Task InvestigateAsync()
+    {
+        if (_companion is not { Available: true } companion || _state is not { Execution: { } execution } state || _lifetime.IsRetired) return;
+        var id = execution.InstanceId;
+        var label = $"#{JobSchedulerUiPresentation.ShortIdentity(id)} · {JobSchedulerUiPresentation.GetJobDisplayName(execution.Template)}";
+        var selection = UIPageContext.For("jobs.executions", label, new { instanceId = id });
+        var question = L["ExecutionDetail:InvestigatePrompt", id].Value;
+        if (!await state.ReauthorizeAsync() || _lifetime.IsRetired) return;
+        var dialog = Dialog;
+        dialog.Cancel();
+        await dialog.Retirement;
+        await companion.PrepareAsync(selection, question);
+    }
+
     private void OpenJobDetails()
     {
         if (_lifetime.IsRetired) return;
@@ -218,6 +239,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
         }
         var state = _state;
         Authentication.AuthenticationStateChanged -= IdentityChanged;
+        if (_companion is not null) _companion.Changed -= CompanionChanged;
         if (state is not null) state.StateChanged -= OnStateChangedAsync;
         var operations = _lifetime.RetireAsync(() => ValueTask.CompletedTask);
         var confirmations = _confirmations?.DisposeAsync() ?? ValueTask.CompletedTask;

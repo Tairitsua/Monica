@@ -118,6 +118,18 @@ public sealed class ShellState(IOptions<ModuleShellUIOption> options, IBrowserSt
     /// <summary>Gets whether only the category rail remains visible on desktop.</summary>
     public bool SidebarCollapsed { get; private set; }
 
+    private bool _companionRail;
+    internal bool ExpandBesideCompanion { get; private set; }
+    internal bool EffectiveSidebarCollapsed => _companionRail ? !ExpandBesideCompanion : SidebarCollapsed;
+
+    internal void SetCompanionRail(bool compact)
+    {
+        if (_companionRail == compact) return;
+        _companionRail = compact;
+        ExpandBesideCompanion = false;
+        OnChanged?.Invoke();
+    }
+
     /// <summary>
     /// Restores local browser preferences once. Call only after interactive rendering makes JS interop available.
     /// </summary>
@@ -126,8 +138,14 @@ public sealed class ShellState(IOptions<ModuleShellUIOption> options, IBrowserSt
     /// <summary>Applies and persists a desktop layout. Mobile navigation remains a temporary drawer.</summary>
     public Task SetLayoutAsync(ShellNavigationLayout layout) => UpdateAsync(Normalize(layout), toggleCollapsed: false);
 
-    /// <summary>Toggles and persists the desktop contextual sidebar without changing the current route.</summary>
-    public Task ToggleSidebarAsync() => UpdateAsync(null, toggleCollapsed: true);
+    /// <summary>Toggles the desktop sidebar. Temporary companion arrangements never change saved preferences.</summary>
+    public Task ToggleSidebarAsync()
+    {
+        if (!_companionRail) return UpdateAsync(null, toggleCollapsed: true);
+        ExpandBesideCompanion = !ExpandBesideCompanion;
+        OnChanged?.Invoke();
+        return Task.CompletedTask;
+    }
 
     private async Task RestoreAsync()
     {
