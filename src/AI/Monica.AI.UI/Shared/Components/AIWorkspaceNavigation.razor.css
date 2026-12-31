@@ -11,6 +11,3 @@
 .ai-workspace-navigation ::deep a[aria-current=page] {
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 26%, transparent);
 }
-@media (min-width: 1025px) {
-    .mo-layout[data-layout="sidebar"][data-sidebar-collapsed="false"][data-focus-mode="false"]:has(.mo-navigation-item[href="ai/chat"]) .ai-workspace-navigation { display: none; }
-}

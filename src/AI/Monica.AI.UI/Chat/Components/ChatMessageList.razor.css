@@ -46,7 +46,6 @@
 }
 .welcome-starter ::deep .mo-icon { flex: none; color: var(--mo-color-text-muted); }
 .message-list[data-short=true] .welcome-panel { padding: 16px; }
-@container chat-page (max-width: 900px) { .message-list { overflow-y: visible; } }
 @media (max-width: 600px) {
     .message-list { padding: 12px; }
     .welcome-panel { padding: 16px; }
