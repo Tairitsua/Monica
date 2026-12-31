@@ -13,7 +13,9 @@ monica.AddAISkillSystem().UseTools(tools =>
 monica.AddAIAssistant();
 ```
 
-`AddAIAssistant()` mounts one launcher for callers with `AI.Chat`. The Console shell docks it beside the current page and switches to an overlay on narrow screens. Product and hosts without a dock get a floating panel. `Alt+Shift+A` toggles the panel. Messages, attachments, tool activity, citations and approvals work without the Console or an MCP endpoint. Anonymous callers share the host's anonymous history partition.
+`AddAIAssistant()` mounts one launcher for callers with `AI.Chat`. Use `Alt+Shift+A` or the assistant button to toggle the panel. In the Console, look beside search for the speech bubble with a star. An exclamation mark asks for review. A dot means a reply finished while the panel was closed. Opening the conversation clears the dot without deciding any pending approval.
+
+The Console docks the panel beside the current page and switches to an overlay on narrow screens. Product and hosts without a dock get a floating panel. Messages, attachments, tool activity, citations and approvals work without the Console or an MCP endpoint. Anonymous callers share the host's anonymous history partition.
 
 Add [the full workbench](ai-workbench.md) for history management, model settings and trajectory inspection. Configure `ProviderId`, `ModelName` and `SystemPrompt` on `AddAIAssistant` to choose defaults for new embedded conversations. Opening the full view preserves these choices without creating a session. The first send, upload, explicit creation or save of advanced conversation settings gives the draft a durable owner. Existing conversations keep their own settings.
 

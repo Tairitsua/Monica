@@ -84,6 +84,14 @@
     font-size: 11.5px;
 }
 
-.mo-focus-launcher { position: fixed; bottom: 14px; left: 14px; z-index: 10; }
+.mo-focus-launcher {
+    position: fixed;
+    bottom: 14px;
+    left: 14px;
+    z-index: 10;
+    background: var(--mo-color-surface);
+    border-radius: var(--mo-radius-control);
+    box-shadow: var(--mo-shell-selected-shadow);
+}
 .mo-focus-launcher:empty { display: none; }
 .mo-layout[data-focus-mode="true"] .mo-focus-exit-pill { right: calc(12px + var(--mo-companion-track, 0px)); }

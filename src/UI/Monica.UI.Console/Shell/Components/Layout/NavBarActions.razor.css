@@ -1,7 +1,7 @@
 .navbar-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     margin-left: auto;
     flex: none;
     white-space: nowrap;
@@ -110,12 +110,29 @@
     text-overflow: ellipsis;
 }
 
+.companion-divider {
+    display: none;
+}
+
+.companion-divider,
 .user-divider {
     flex: none;
     width: 1px;
     height: 20px;
-    margin-inline: 4px;
+    margin-inline: 6px;
     background: var(--mo-color-input-border);
+}
+
+@media (min-width: 930px) {
+    .navbar-actions ::deep [data-mo-search] + [data-mo-companion] {
+        margin-inline-start: 4px;
+    }
+
+    .navbar-actions ::deep [data-mo-companion] + .companion-divider {
+        display: block;
+        height: 18px;
+        margin-inline: 5px;
+    }
 }
 
 @media (max-width: 1060px) {
@@ -130,10 +147,6 @@
 }
 
 @media (max-width: 929px) {
-    .navbar-actions {
-        gap: 4px;
-    }
-
     .user-divider {
         display: none;
     }

@@ -1,6 +1,7 @@
 {
   "Search": {
     "Action": "Search pages and tools",
+    "Button": "Search pages",
     "Title": "Navigation search",
     "Placeholder": "Search modules, pages, categories, or routes…",
     "Registry": "Monica registry",

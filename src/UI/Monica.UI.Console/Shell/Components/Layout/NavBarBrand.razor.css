@@ -14,5 +14,12 @@
 .navbar-brand--contextual .brand-version { flex: 1; }
 .brand-environment { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 7px 1px 6px; border-radius: var(--mo-chip-border-radius); background: color-mix(in srgb, var(--mo-color-info) 10%, var(--mo-color-shell-frame)); color: color-mix(in srgb, var(--mo-color-info) 48%, var(--mo-color-shell-frame-text)); font-size: 11.5px; line-height: 1.4; overflow-wrap: anywhere; }
 .brand-environment::before { content: ''; flex: none; width: 5px; height: 5px; border-radius: 1.5px; background: var(--mo-color-info); }
+@media (min-width: 421px) and (max-width: 1180px) {
+    .navbar-brand:not(.navbar-brand--contextual) .brand-text {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2px;
+    }
+}
 @media (max-width: 929px) { .brand-name { max-width: min(180px, 34vw); } }
 @media (max-width: 420px) { .navbar-brand:not(.navbar-brand--contextual) .brand-version-container { display: none; } }

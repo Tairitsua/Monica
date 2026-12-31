@@ -18,6 +18,9 @@
         <NavigationSearch />
     }
 
+    <SectionOutlet SectionId="@UICompanionHost.LauncherSection" />
+    <span class="companion-divider" aria-hidden="true"></span>
+
     @if (Actions.NavBarNotificationsAction is { } notifications)
     {
         <button type="button" class="mo-icon-button action-button action-button--secondary" @onclick="notifications"
@@ -39,7 +42,6 @@
         <CultureSelector />
     }
 
-    <SectionOutlet SectionId="@UICompanionHost.LauncherSection" />
     <span class="user-divider" aria-hidden="true"></span>
     <mo-shell-menu @attributes="Menu.Root" class="mo-menu user-menu-host">
         <button @attributes="Menu.Trigger" type="button" class="user-button" aria-label="@UserLabel">

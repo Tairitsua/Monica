@@ -1,6 +1,7 @@
 {
   "Search": {
     "Action": "搜索页面与工具",
+    "Button": "搜索页面与工具",
     "Title": "导航搜索",
     "Placeholder": "搜索模块、页面、分类或路径…",
     "Registry": "Monica 导航目录",

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.JSInterop;
 using Monica.AI.Assistant.UI.Conversation;
+using Monica.AI.Chat.Models;
 using Monica.AI.Models;
 using Monica.Modules;
 using Monica.UI.Routing;
@@ -19,12 +20,25 @@ public partial class MoAssistant
     private ElementReference _launcher;
     private IJSObjectReference? _behavior;
     private string? _error;
+    private string? _previousReplyId, _unreadReplyId;
+    private bool _running;
     private ChatSession? Session => Runner.ActiveSession ?? Workspace.CurrentSession;
     private bool Busy => State.Busy || _loading;
     private bool InWorkbench => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/')
         .Equals(WorkbenchRoutes.AIChat.Trim('/'), StringComparison.OrdinalIgnoreCase);
     private string Progress => Runner.ActiveSession?.ActiveTurn?.Steps.LastOrDefault()?.Tool?.Name ?? L["Assistant:Thinking"].Value;
-    private string LaunchLabel => Runner.PendingApproval is not null ? L["Assistant:Pending"] : L["Assistant:Title"];
+    private string? CompletedReplyId => Session?.Turns.LastOrDefault() is
+        { Status: ChatExecutionStatus.Completed, AssistantMessage: { } message } ? message.Id : null;
+    private string LauncherState => Runner.PendingApproval is not null ? "approval" : Runner.IsRunning ? "working"
+        : _unreadReplyId is not null && _unreadReplyId == CompletedReplyId ? "unread" : "idle";
+    private string LaunchLabel => LauncherState switch
+    {
+        "approval" when !Host.HasDock => L["Assistant:Pending"],
+        "approval" => $"{L["Assistant:Title"]} · {L["Assistant:Pending"]}",
+        "working" when Host.HasDock => $"{L["Assistant:Title"]} · {L["Assistant:Thinking"]}",
+        "unread" => $"{L["Assistant:Title"]} · {L["Assistant:Unread"]}",
+        _ => L["Assistant:Title"]
+    };
     private string WorkbenchUrl => UIDestination.Query(WorkbenchRoutes.AIChat, ("session", Session?.SessionId));
     private string? Error => Workspace.IsConflicted || Workspace.HasLoadFailure ? L["Assistant:Conflict"]
         : _error ?? Runner.Error ?? (State.Model is null ? L["Assistant:ModelUnavailable"].Value : null);
@@ -45,7 +59,7 @@ public partial class MoAssistant
         _enabled = true;
         Bridge.Dispatch = InvokeAsync;
         Bridge.RevealTarget = RevealAsync;
-        Runner.Changed += Refresh;
+        Runner.Changed += RunnerChanged;
         Workspace.StateChanged += Refresh;
         State.Changed += Refresh;
         Destinations.Changed += Refresh;
@@ -74,7 +88,21 @@ public partial class MoAssistant
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
     {
         Host.SetOpen(_expanded && !InWorkbench);
-        if (!InWorkbench) Bridge.ReturnUrl = null;
+        if (InWorkbench) _unreadReplyId = null;
+        else Bridge.ReturnUrl = null;
+        Refresh();
+    }
+
+    private void RunnerChanged()
+    {
+        // Compare only at request boundaries. Loading history, compaction and cancelled turns are not new replies.
+        if (Host.HasDock && _running != Runner.IsRunning)
+        {
+            _running = Runner.IsRunning;
+            var reply = CompletedReplyId;
+            if (_running) _previousReplyId = reply;
+            else if (!_expanded && !InWorkbench && reply != _previousReplyId) _unreadReplyId = reply;
+        }
         Refresh();
     }
 
@@ -94,6 +122,7 @@ public partial class MoAssistant
     private async Task OpenAsync()
     {
         if (_loading) return;
+        _unreadReplyId = null;
         _expanded = _loading = true;
         _focus++;
         Host.SetOpen(true);
@@ -129,6 +158,7 @@ public partial class MoAssistant
     private void Collapse()
     {
         if (State.IsUploading) return;
+        if (_running) _previousReplyId = CompletedReplyId;
         _expanded = false;
         _focusLauncher = !Host.HasDock;
         Host.SetOpen(false);
@@ -158,7 +188,7 @@ public partial class MoAssistant
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
-        Runner.Changed -= Refresh;
+        Runner.Changed -= RunnerChanged;
         Workspace.StateChanged -= Refresh;
         State.Changed -= Refresh;
         Destinations.Changed -= Refresh;

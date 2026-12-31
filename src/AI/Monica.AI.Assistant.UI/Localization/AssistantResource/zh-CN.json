@@ -34,7 +34,8 @@
     "Switch": "切换到当前页",
     "Link": "打开页面",
     "Citation": "执行证据",
-    "OpenSaved": "在新标签页打开已保存的对话，草稿留在此页"
+    "OpenSaved": "在新标签页打开已保存的对话，草稿留在此页",
+    "Unread": "有新回复"
   },
   "Outcome": {
     "Navigated": "已打开页面",

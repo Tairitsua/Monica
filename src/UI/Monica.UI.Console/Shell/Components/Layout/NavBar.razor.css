@@ -17,11 +17,15 @@
 .navbar-measure-link ::deep .navbar-measure-icon { width: 16px; height: 16px; font-size: 16px; }
 .navbar-measure-link ::deep .navbar-measure-chevron { width: 13px; height: 13px; font-size: 13px; }
 .mo-navbar[data-layout="sidebar"] :is(.navbar-nav, .topbar-brand) { display: none; }
-.sidebar-breadcrumb { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; white-space: nowrap; }
+.sidebar-breadcrumb { display: flex; flex: 1; container: breadcrumb / inline-size; align-items: center; gap: 8px; min-width: 0; font-size: 13px; white-space: nowrap; }
 .sidebar-breadcrumb ::deep .mo-icon { flex: none; }
 .breadcrumb-category, .breadcrumb-divider { color: var(--mo-color-shell-frame-muted); }
 .breadcrumb-divider { flex: none; }
-.breadcrumb-page { font-weight: 500; color: var(--mo-color-shell-frame-text); overflow: hidden; text-overflow: ellipsis; }
+.breadcrumb-category, .breadcrumb-page { overflow: hidden; text-overflow: ellipsis; }
+.breadcrumb-page { font-weight: 500; color: var(--mo-color-shell-frame-text); }
+@container breadcrumb (max-width: 250px) {
+    .sidebar-breadcrumb:has(.breadcrumb-page) :is(.breadcrumb-category, .breadcrumb-divider) { display: none; }
+}
 .mo-navbar[data-layout="topbar"] .sidebar-breadcrumb { display: none; }
 .mobile-navigation-toggle { display: none; }
 .mo-sidebar { grid-area: sidebar; display: grid; grid-template-columns: 64px minmax(0, 1fr); min-height: 0; min-width: 0; color: var(--mo-color-shell-frame-text); z-index: 1001; font-family: var(--mo-font-family-body); }

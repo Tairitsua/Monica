@@ -34,7 +34,8 @@
     "Switch": "Use this page",
     "Link": "Open page",
     "Citation": "Evidence",
-    "OpenSaved": "Open saved history in a new tab. Your draft stays here."
+    "OpenSaved": "Open saved history in a new tab. Your draft stays here.",
+    "Unread": "New reply"
   },
   "Outcome": {
     "Navigated": "Page opened",
