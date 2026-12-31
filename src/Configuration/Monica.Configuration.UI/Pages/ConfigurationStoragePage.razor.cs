@@ -64,12 +64,12 @@ public partial class ConfigurationStoragePage
                     await _state.LoadAsync();
                     var documents = await Diagnostics.GetUnregisteredDocumentsAsync(token);
                     if (_operations.IsRetired) return;
-                    _unregistered = documents.Data;
+                    _unregistered = documents.IsFailure() ? null : documents.Data;
                     _unregisteredError = documents.IsFailure() ? documents.Message ?? L["Common:Errors:LoadFailed"] : null;
                 }
                 var report = await Diagnostics.GetRuntimeValidationReportAsync(token);
                 if (_operations.IsRetired) return;
-                _validationReport = report.Data;
+                _validationReport = report.IsFailure() ? null : report.Data;
                 _validationError = report.IsFailure() ? report.Message ?? L["Common:Errors:LoadFailed"] : null;
             });
         }

@@ -57,6 +57,7 @@
         </Actions>
     </MoPageMasthead>
     <MoRuntimeNavigation Current="@path" Role="@_query.Role" InstanceAttention="@(assigned?.Unhealthy.Length)"
+                         InstanceTone="@assigned?.Unhealthy.FirstOrDefault()?.HealthRole"
                          RetainedExceptions="@(disabled ? null : (long?)assigned?.Retained)" Actions="@RoleScope" />
 
     @if (IsExceptions && !_retentionDisabled)

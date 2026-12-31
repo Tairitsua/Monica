@@ -23,9 +23,13 @@
     }
     <dl>
         <div><dt>@L["Snapshots:Workbench:CapturedAt"]</dt><dd><time datetime="@Snapshot.CreatedTime.ToString("O")">@TimeDisplay.Format(Snapshot.CreatedTime)</time></dd></div>
-        <div><dt>@L["History:Dialog:Operator"]</dt><dd>@ConfigurationSnapshotDisplayFormatter.OperatorText(Snapshot, L["Common:States:Empty"])
-            @if (!string.IsNullOrWhiteSpace(Snapshot.ModifierName) && !string.IsNullOrWhiteSpace(Snapshot.ModifierId) && Snapshot.ModifierName != Snapshot.ModifierId)
-            { <ConfigurationAuditIdentity Label="@L["Snapshots:Workbench:OperatorId"]" Value="@Snapshot.ModifierId" /> }</dd></div>
+        <div><dt>@L["History:Dialog:Operator"]</dt><dd>
+            @if (!string.IsNullOrWhiteSpace(Snapshot.ModifierId))
+            {
+                <ConfigurationAuditIdentity Compact="true" Label="@L["Snapshots:Workbench:OperatorId"]" Value="@Snapshot.ModifierId" DisplayName="@Snapshot.ModifierName" />
+            }
+            else { @ConfigurationSnapshotDisplayFormatter.OperatorText(Snapshot, L["Common:States:Empty"]) }
+        </dd></div>
         @if (!string.IsNullOrWhiteSpace(Snapshot.MutationGroupId))
         {
             <div><dt>@L["Snapshots:Workbench:CaptureGroup"]</dt><dd><a href="@GroupUrl">@Snapshot.MutationGroupId</a><MoCopyButton Value="@Snapshot.MutationGroupId" Label="@L["Console:Snapshots:CopyGroup"]" /></dd></div>

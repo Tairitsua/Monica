@@ -53,9 +53,6 @@ public partial class ConfigurationHistoryPage
     private string DisplayPath(LogicalPath path, string? definitionKey) => path.Depth == 0 ? L["History:Workbench:Root"].Value
         : path.ToCanonicalString();
 
-    private string AuditOperator(string? name, string? id) => !string.IsNullOrWhiteSpace(name)
-        ? name : !string.IsNullOrWhiteSpace(id) ? id : L["History:Workbench:UnknownOperator"].Value;
-
     private string HistoryQuerySummary => _loadedHistoryRequest is null
         ? L["History:Workbench:QueryPending"].Value
         : string.Join(" · ", ScopeParts(_loadedHistoryRequest.DefinitionKey, _loadedHistoryRequest.From, _loadedHistoryRequest.To)

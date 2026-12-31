@@ -325,6 +325,9 @@
     "ShortInstances": "Instances",
     "Exceptions": "Retained exceptions",
     "ShortExceptions": "Exceptions",
+    "Healthy": "Healthy",
+    "Attention": "Needs attention · {0}",
+    "UnhealthyIncluded": "Needs attention · {0} (includes unhealthy items)",
     "LastCapture": "Last capture",
     "Captured": "Captured"
   }

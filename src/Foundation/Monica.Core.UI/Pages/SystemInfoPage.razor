@@ -35,7 +35,9 @@
 
     @if (_session?.Snapshot is not null)
     {
-        <MoRuntimeNavigation Current="@WorkbenchRoutes.Runtime" RoleAttention="@_session.Snapshot.ApplicationModel?.AttentionCount"
+        var model = _session.Snapshot.ApplicationModel;
+        <MoRuntimeNavigation Current="@WorkbenchRoutes.Runtime" RoleAttention="@model?.AttentionCount"
+                             RoleTone="@(model is null ? null : SystemInfoServiceHero.Tone(model.Local.Select(role => role.Status).DefaultIfEmpty().Max()))"
                              ShowRoles="@(_session.Snapshot.Process.ProcessId is null || _session.Snapshot.ApplicationModel is not null)">
             <Actions>
                 @if (SystemInfoUIOptions.Value.EnableSelfRestartAction)

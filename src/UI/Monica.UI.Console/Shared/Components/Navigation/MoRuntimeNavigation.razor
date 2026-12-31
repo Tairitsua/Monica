@@ -1,4 +1,5 @@
 @using Monica.UI.Authorization
+@using Monica.UI.Shared.Components.Visual
 @inject IPageAccess Access
 @inject IStringLocalizer<SharedResource> L
 
@@ -13,7 +14,8 @@
                     if (!ShowRoles && link.Route == WorkbenchRoutes.RuntimeRoles) continue;
                     var active = Current == link.Route;
                     var badge = BadgeFor(link.Route);
-                    <a href="@RouteFor(link.Route)" aria-current="@(active ? "page" : null)" aria-label="@link.Title" title="@link.Title">
+                    var label = badge is { } signal ? $"{link.Title} · {signal.Description}" : link.Title;
+                    <a href="@RouteFor(link.Route)" aria-current="@(active ? "page" : null)" aria-label="@label" title="@label">
                         <span class="symbol"><MoIcon Icon="@link.Icon" Size="15px" /></span>
                         <span class="long">@link.Title</span>
                         <span class="short">@link.ShortTitle</span>
@@ -45,11 +47,20 @@
     /// <summary>Readiness response from the current host check, when available.</summary>
     [Parameter] public int? HealthStatusCode { get; set; }
 
+    /// <summary>Non-healthy checks in the same capture, including checks outside the probes. Null means unknown.</summary>
+    [Parameter] public int? HealthAttention { get; set; }
+
     /// <summary>Number of local roles requiring attention in the current capture.</summary>
     [Parameter] public int? RoleAttention { get; set; }
 
+    /// <summary>Worst observed local role. Only an explicit success can produce a healthy signal.</summary>
+    [Parameter] public MoVisualRole? RoleTone { get; set; }
+
     /// <summary>Degraded and unhealthy resources in the current role scope.</summary>
     [Parameter] public int? InstanceAttention { get; set; }
+
+    /// <summary>Worst resource health within the same role scope. Unhealthy resources use the error tone.</summary>
+    [Parameter] public MoVisualRole? InstanceTone { get; set; }
 
     /// <summary>Retained exceptions in the current authorized window.</summary>
     [Parameter] public long? RetainedExceptions { get; set; }
@@ -74,15 +85,24 @@
     }
 
     // Navigation must not run checks, capture another workbench or retain a previous scope.
-    private (string Tone, string? Text)? BadgeFor(string route) => route switch
+    private (string Tone, string? Text, string Description)? BadgeFor(string route) => route switch
     {
-        WorkbenchRoutes.RuntimeHealth when HealthStatusCode >= 400 => ("error", HealthStatusCode.ToString()),
-        WorkbenchRoutes.RuntimeHealth when HealthStatusCode == 200 => ("success", null),
-        WorkbenchRoutes.RuntimeRoles when RoleAttention > 0 => ("warning", RoleAttention.ToString()),
-        WorkbenchRoutes.RuntimeInstances when InstanceAttention > 0 => ("warning", InstanceAttention.ToString()),
-        WorkbenchRoutes.RuntimeExceptions when RetainedExceptions > 0 => ("info", RetainedExceptions.ToString()),
+        WorkbenchRoutes.RuntimeHealth when HealthStatusCode >= 400 =>
+            ("error", HealthStatusCode.ToString(), $"HTTP {HealthStatusCode}"),
+        WorkbenchRoutes.RuntimeHealth when HealthAttention > 0 => Attention(HealthAttention.Value, null),
+        WorkbenchRoutes.RuntimeHealth when HealthStatusCode == 200 && HealthAttention == 0 => ("success", null, L["Runtime:Healthy"]),
+        WorkbenchRoutes.RuntimeRoles when RoleAttention > 0 => Attention(RoleAttention.Value, RoleTone),
+        WorkbenchRoutes.RuntimeRoles when RoleAttention == 0 && RoleTone == MoVisualRole.Success => ("success", null, L["Runtime:Healthy"]),
+        WorkbenchRoutes.RuntimeInstances when InstanceAttention > 0 => Attention(InstanceAttention.Value, InstanceTone),
+        WorkbenchRoutes.RuntimeExceptions when RetainedExceptions > 0 =>
+            ("error", RetainedExceptions.ToString(), RetainedExceptions.Value.ToString()),
         _ => null
     };
+
+    private (string Tone, string Text, string Description) Attention(int count, MoVisualRole? tone) =>
+        tone == MoVisualRole.Error
+            ? ("error", count.ToString(), L["Runtime:UnhealthyIncluded", count])
+            : ("warning", count.ToString(), L["Runtime:Attention", count]);
 
     private string RouteFor(string route) =>
         !string.IsNullOrEmpty(Role) && route is WorkbenchRoutes.RuntimeInstances or WorkbenchRoutes.RuntimeExceptions

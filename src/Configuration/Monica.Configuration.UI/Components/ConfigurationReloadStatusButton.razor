@@ -5,7 +5,7 @@
 
 @inject NavigationManager Navigation
 @implements IAsyncDisposable
-<ConfigurationGate Label="@L["Console:State:GateReload"]" Summary="@GateSummary" Icon="@StatusIcon" Role="@StatusRole" OnClick="TogglePopover" />
+<ConfigurationGate Label="@L["Console:State:GateReload"]" Summary="@GateSummary" Detail="@(ShowEvidence ? GateEvidence : null)" Icon="@StatusIcon" Role="@StatusRole" OnClick="TogglePopover" />
 @if (_popoverOpen)
 {
     <MoSideSheet Open="true" OpenChanged="SheetChanged" Width="640px" Compact="true" FocusHeadingOnOpen="true">
@@ -104,6 +104,8 @@
     [Parameter] public EventCallback<ConfigurationReloadStatusReport?> ReportChanged { get; set; }
     protected override void OnParametersSet() => _popoverOpen = RouteSheet == "reload";
     private void SheetChanged(bool open) { if (!open) ClosePopover(); }
+    /// <summary>Include the local reload count and last timestamp in the storage summary.</summary>
+    [Parameter] public bool ShowEvidence { get; set; }
     [Parameter] public EventCallback Reloaded { get; set; }
 
     private ConfigurationReloadStatusReport? _report;
@@ -130,7 +132,7 @@
                 ? MoVisualRole.Warning
                 : _report.IsCurrent
                     ? MoVisualRole.Success
-                    : MoVisualRole.Error;
+                    : MoVisualRole.Warning;
 
     private string StatusIcon =>
         _report is null
@@ -154,8 +156,16 @@
                     ? L["State:ReloadStatus:CurrentSummary"].Value
                     : L["State:ReloadStatus:DriftSummary", DriftCount].Value;
 
-    private string GateSummary => _report is null ? L["Validation:Unavailable"] : !HasManagedStore ? L["Console:State:GateReloadNone"] :
-        DriftCount > 0 ? L["Console:State:DriftCount", DriftCount] : _report.IsCurrent ? L["Console:State:GateReloadCurrent"] : StatusSummary;
+    private string GateSummary => _report is null ? L["State:ReloadStatus:Unavailable"] :
+        !HasManagedStore ? L["Console:State:GateReloadNone"] :
+        !_report.Runtime.IsProviderActive ? L["State:ReloadStatus:ProviderInactive"] :
+        DriftCount > 0 ? L["Console:State:DriftCount", DriftCount] :
+        _report.IsCurrent ? L["Console:State:GateReloadCurrent"] : StatusSummary;
+
+    private string GateEvidence => _report is { Runtime.IsProviderActive: true } report
+        ? L["StorageDesign:ReloadEvidence", report.Runtime.ReloadCount,
+            report.Runtime.LastReloadedAt is { } time ? TimeDisplay.FormatTime(time) : L["State:ReloadStatus:Never"].Value]
+        : "—";
 
     protected override async Task OnInitializedAsync()
     {

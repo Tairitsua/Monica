@@ -34,7 +34,8 @@
                           Paused="@session.Paused" Busy="@session.IsRefreshing" Interval="@session.RefreshIntervalSeconds"
                           TogglePause="@(() => session.SetPausedAsync(!session.Paused))" Refresh="@(() => RefreshAsync(session))" />
         <MoRuntimeNavigation Current="@WorkbenchRoutes.RuntimeHealth" ShowRoles="@(_roleAttention is not null)"
-                             HealthStatusCode="@_map?.Code" RoleAttention="@_roleAttention" />
+                             HealthStatusCode="@_map?.Code" HealthAttention="@_map?.Attention.Length"
+                             RoleAttention="@_roleAttention" RoleTone="@_roleTone" />
 
         @if (session.RefreshError is not null)
         {
@@ -92,6 +93,7 @@
     private ReadinessProbeSnapshot? _probe;
     private HealthProbeMap? _map;
     private int? _roleAttention;
+    private MoVisualRole? _roleTone;
     private MoVisualRole Tone => _map?.Verdict.State is { } state ? HealthCheckDisplay.Role(state) : MoVisualRole.Neutral;
     private string? Posture => _map is { ByDuration.Length: > 0 } map
         ? map.Code is { } code ? $"{L[map.Verdict.Key]} · HTTP {code}" : L[map.Verdict.Key].Value
@@ -141,20 +143,22 @@
             _map = snapshot is null ? null : new HealthProbeMap(snapshot, Options.Value);
             _probe = null;
             _roleAttention = null;
-            if (snapshot is not null) await ReadAttributionAsync();
+            _roleTone = null;
+            if (snapshot is not null) await ReadAttributionAsync(snapshot);
         }
         if (!_disposed) StateHasChanged();
     });
 
-    private async Task ReadAttributionAsync()
+    private async Task ReadAttributionAsync(HealthCheckSnapshot snapshot)
     {
         // A passive read is optional. An unavailable role projection must not fail the active checks.
         try
         {
             if (!await PageAccess.IsRegisteredRouteAuthorizedAsync(WorkbenchRoutes.RuntimeRoles, _lifetimeCancellation.Token)) return;
             var result = await Roles.GetSnapshotAsync();
-            if (_disposed || result.IsFailure() || result.Data is not { } roles) return;
+            if (_disposed || !ReferenceEquals(snapshot, _readFor) || result.IsFailure() || result.Data is not { } roles) return;
             _roleAttention = roles.Host.Roles.Count(RoleHealthDisplay.NeedsAttention);
+            _roleTone = RoleHealthDisplay.Color(roles.Host.Roles.Select(role => role.Status).DefaultIfEmpty().Max());
             if (!RoleHealthDisplay.Expired(roles)) _probe = roles.LastReadinessProbe;
         }
         catch (OperationCanceledException) when (_disposed) { }
