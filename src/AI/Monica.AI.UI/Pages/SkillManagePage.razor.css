@@ -52,3 +52,9 @@
 @container ai-workspace (max-width:455px) {
     .skill .glyph { display:none; }
 }
+
+.origin,.links a { display:inline-flex; align-items:center; gap:5px; max-width:100%; }
+.links a ::deep .mo-icon { flex:none; }
+.links { padding-block:10px; border-top:1px solid var(--mo-color-divider); }
+.links:last-child { padding-bottom:0; }
+.skill:not(.active) .glyph.file { color:var(--mo-color-info); background:color-mix(in srgb,var(--mo-color-info) 10%,transparent); }

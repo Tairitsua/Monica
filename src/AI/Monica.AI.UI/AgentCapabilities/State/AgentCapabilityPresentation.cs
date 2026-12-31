@@ -12,7 +12,13 @@ internal static class AgentCapabilityPresentation
         + "?inspect=" + Uri.EscapeDataString(entry.Key);
 
     internal static string Transport(McpCapabilityEntry entry) =>
-        entry.ExternalProfile?.TransportMode.ToString() ?? entry.TransportKind?.ToString() ?? "—";
+        (entry.ExternalProfile?.TransportMode.ToString() ?? entry.TransportKind?.ToString()) switch
+        {
+            "Http" => "HTTP",
+            "Stdio" => "stdio",
+            "Sse" => "SSE",
+            var mode => mode ?? "—"
+        };
 
     internal static bool IsReady(AgentCapabilityEntryInfo entry) => entry.IsEnabled && string.IsNullOrWhiteSpace(entry.DiscoveryError);
 
@@ -30,6 +36,9 @@ internal static class AgentCapabilityPresentation
     };
 
     internal static bool IsHostServed(AgentCapabilityEntryInfo entry) => entry is McpCapabilityEntry { HostExposureActive: true };
+
+    internal static int IssueCount(IEnumerable<AgentCapabilityFileSkillSourceStatusInfo> sources) => sources.Sum(source =>
+        source.Issues.Count + source.Paths.Sum(path => Math.Max(path.Exists ? 0 : 1, path.Issues.Count)));
 
     internal static string Standing(AgentCapabilityEntryInfo skill) => IsReady(skill) ? "available"
         : !skill.IsCatalogEnabled || !skill.IsEntryEnabled ? "disabled" : "blocked";

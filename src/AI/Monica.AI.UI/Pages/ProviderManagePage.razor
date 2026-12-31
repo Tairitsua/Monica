@@ -146,12 +146,25 @@
                 @foreach (var provider in providers)
                 {
                     var config = provider.Configuration;
-                    <section class="provider-group" @key="config.ProviderId" aria-label="@DisplayName(config)">
+                    <section class="provider-group @(!IsReady(provider) ? "muted" : null)" @key="config.ProviderId" aria-label="@DisplayName(config)">
                         <div class="provider">
                             <svg aria-hidden="true" width="44" height="44" viewBox="-24 -24 48 48" fill="none" stroke="currentColor" stroke-width="1.55">
-                                @for (var petal = 0; petal < 6; petal++)
+                                @for (var petal = 0; petal < 8; petal++)
                                 {
-                                    <ellipse cy="-8" rx="6.5" ry="14" transform="rotate(@(petal * 60))" />
+                                    <g transform="rotate(@(petal * 45))">
+                                        @if (config.ProviderType == EAIProviderType.Anthropic)
+                                        {
+                                            <path d="M0 4C-21-6-8-21 0-21C6-21 10-13 7-8Z" />
+                                        }
+                                        else if (config.ProviderType == EAIProviderType.Fake)
+                                        {
+                                            <path d="M-6-10L0-21L6-10L0-4Z" />
+                                        }
+                                        else
+                                        {
+                                            <ellipse cy="-8" rx="5.5" ry="14" />
+                                        }
+                                    </g>
                                 }
                             </svg>
                             <div>
@@ -199,6 +212,15 @@
                         </div>
                     </section>
                 }
+                <div class="capacity-key">
+                    <span><b aria-hidden="true">★</b>@L["Workspace:Default"]</span>
+                    <span><i></i>@L["Router:ContextLegend"]</span>
+                    <span><i class="output"></i>@L["Router:OutputLegend"]</span>
+                    @if (visible.Any(row => UsesFallback(row.Model)))
+                    {
+                        <span><i class="unknown"></i>@L["Router:EstimatedLegend"]</span>
+                    }
+                </div>
             }
         </section>
     }

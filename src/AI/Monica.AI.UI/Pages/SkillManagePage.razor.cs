@@ -32,9 +32,6 @@ public partial class SkillManagePage
         Select(choice);
     }
 
-    private static int IssueCount(IEnumerable<AgentCapabilityFileSkillSourceStatusInfo> sources) => sources.Sum(source =>
-        source.Issues.Count + source.Paths.Sum(path => Math.Max(path.Exists ? 0 : 1, path.Issues.Count)));
-
     private protected override async Task LoadCatalogAsync(bool reload)
     {
         await base.LoadCatalogAsync(reload);

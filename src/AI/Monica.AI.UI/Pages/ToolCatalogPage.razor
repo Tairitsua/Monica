@@ -5,6 +5,7 @@
 @using Monica.AI.UI.AgentCapabilities.State
 @using Monica.AI.UI.Chat.Support
 @using Monica.UI.Shared.Components.Json
+@using Monica.UI.Shared.Components.Visual
 
 <PageTitle>@L["Pages:AITools:Title"]</PageTitle>
 <AIWorkspacePage>
@@ -68,8 +69,11 @@
                         <svg viewBox="0 0 500 160" preserveAspectRatio="none" aria-hidden="true">
                             @foreach (var band in _bands)
                             {
-                                <path d="@band.Path" stroke-width="@band.Width" fill="none" stroke="currentColor" class="@band.Origin"
-                                      opacity="@(band.Highlighted ? "1" : band.Filtered ? ".12" : ".49")" />
+                                <g stroke-width="@band.Width" fill="none" stroke="currentColor" opacity="@(band.Filtered ? ".17" : "1")">
+                                    <path d="@band.Start" class="@band.Origin" />
+                                    <path d="@band.Path" class="@band.Origin" opacity="@(band.Highlighted ? ".94" : ".35")" />
+                                    <path d="@band.End" class="@band.Outcome" />
+                                </g>
                             }
                         </svg>
                         @FlowFilter(false)
@@ -100,7 +104,7 @@
                             @onclick="() => Pick(row)" @onkeydown="e => Move(e, row)">
                         <span class="token @row.Origin"><MoIcon Icon="@Symbol(row.Origin)" Size="17px" /></span>
                         <span class="name"><code>@row.Name</code><small>@row.Owner</small></span>
-                        <span class="state @row.State">@L[LabelKey(row.State)]</span><MoIcon Icon="@MoIcons.ChevronRight" Size="13px" />
+                        <span class="state @row.State"><i aria-hidden="true"></i>@L[LabelKey(row.State)]</span><MoIcon Icon="@MoIcons.ChevronRight" Size="13px" />
                     </button>
                 }
                 @if (_visible.Length > _limit)
@@ -113,7 +117,9 @@
                 <article class="tool-detail" tabindex="-1" @ref="_detail" @onkeydown="OnDetailKey">
                     <button type="button" class="mo-button back" data-variant="text" @onclick="BackAsync"><MoIcon Icon="@MoIcons.ChevronLeft" />@L["Directory:Return"]</button>
                     <div class="title"><span class="token @selected.Origin"><MoIcon Icon="@Symbol(selected.Origin)" Size="21px" /></span>
-                        <div><h2>@selected.Name</h2><code>@selected.Id</code></div></div>
+                        <div class="tool-id"><h2>@selected.Name</h2><code>@selected.Id</code></div>
+                        <MoCopyButton Value="@selected.Id" Label="@L["Workspace:CopyRecordValue", L["Directory:ToolId"].Value]" />
+                    </div>
                     @if (selected.Change is { } diff)
                     {
                         @Version(_endpoint,diff.Before)
@@ -154,19 +160,20 @@
                         }
                         else
                         {
+                            <ol class="access-path" aria-label="@L["Catalog:Paths"]">
+                                <li class="@selected.Origin"><small>@L["Directory:Source"]</small><b>@L[LabelKey(selected.Origin)] · @selected.Owner</b></li>
+                                <li class="@selected.State"><small>@L["Directory:State"]</small><b>@L[LabelKey(selected.State)]</b></li>
+                                <li class="@(_manifest is null ? "Native" : "Local")"><small>@L["Directory:Consumer"]</small><b>@(_manifest is null ? L["Catalog:Assistant"].Value : _endpoint)</b></li>
+                            </ol>
                             <p>@selected.Description</p>
-                            <dl>
-                                <dt>@L["Directory:Source"]</dt><dd>@L[LabelKey(selected.Origin)] · @selected.Owner</dd>
-                                <dt>@L["Directory:State"]</dt><dd class="state @selected.State">@L[LabelKey(selected.State)]</dd>
-                                @if (selected.Contract is { } entry) { @Facts(entry) }
-                            </dl>
+                            @if (selected.Contract is { } entry) { <dl>@Facts(entry)</dl> }
                             @if (_manifest is not null || selected.Origin is "External" or "Local")
                             {
-                                <a href="@(WorkbenchRoutes.AIMcp.TrimStart('/') + "?pick=" + Uri.EscapeDataString(_manifest is null ? selected.Owner : _endpoint))">@L["Pages:AIMcp:Title"] · @(_manifest is null ? selected.Owner : _endpoint) ↗</a>
+                                <a class="visit" href="@(WorkbenchRoutes.AIMcp.TrimStart('/') + "?pick=" + Uri.EscapeDataString(_manifest is null ? selected.Owner : _endpoint))"><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@L["Pages:AIMcp:Title"] · @(_manifest is null ? selected.Owner : _endpoint) <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
                             }
                             @if ((selected.Origin is "Skill" or "Native") && _snapshot.Skills.Any(e=>e.Name == selected.Owner))
                             {
-                                <a href="@(WorkbenchRoutes.AICapabilities.TrimStart('/') + "?pick=" + Uri.EscapeDataString(selected.Owner))">@L["Pages:AISkills:Title"] · @selected.Owner ↗</a>
+                                <a class="visit" href="@(WorkbenchRoutes.AICapabilities.TrimStart('/') + "?pick=" + Uri.EscapeDataString(selected.Owner))"><MoIcon Icon="@MoIcons.Puzzle" Size="14px" />@L["Pages:AISkills:Title"] · @selected.Owner <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
                             }
                         }
                     }

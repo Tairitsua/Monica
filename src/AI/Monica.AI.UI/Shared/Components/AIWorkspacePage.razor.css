@@ -5,7 +5,7 @@
     gap: 16px;
     width: 100%;
     min-width: 0;
-    padding: 24px 26px 36px;
+    padding: 24px 32px 36px;
     font-size: 13.5px;
     container: ai-workspace / inline-size;
 }

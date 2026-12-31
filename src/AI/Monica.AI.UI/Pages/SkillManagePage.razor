@@ -92,7 +92,7 @@
                         {
                             <div @key="skill.Key" class="skill @(current == skill ? "active" : null)">
                                 <button type="button" @onclick="() => Select(skill)" @onkeydown="e => MoveSkill(e, skill, displayed)" @ref="_buttons[skill.Key]" aria-pressed="@(current == skill ? "true" : "false")">
-                                    <span class="glyph"><MoIcon Icon="@(skill.SourceKind == AgentCapabilitySourceKind.ExternalFile ? MoIcons.Book : MoIcons.Puzzle)" Size="21px" /></span>
+                                    <span class="glyph @(skill.SourceKind == AgentCapabilitySourceKind.ExternalFile ? "file" : null)"><MoIcon Icon="@(skill.SourceKind == AgentCapabilitySourceKind.ExternalFile ? MoIcons.Book : MoIcons.Puzzle)" Size="21px" /></span>
                                     <span class="name">@skill.Title<small>@(skill.Title == skill.Name ? L[SourceKey(skill)].Value : skill.Name)</small></span>
                                     <span class="count"><MoIcon Icon="@MoIcons.Wrench" Size="13px" /> @skill.Tools.Count</span>
                                     @Status(skill)
@@ -106,7 +106,7 @@
                 {
                     <article class="selected">
                         <div class="row-top">
-                            <span>@L[SourceKey(current)]</span>
+                            <span class="origin"><MoIcon Icon="@(current.SourceKind == AgentCapabilitySourceKind.ExternalFile ? MoIcons.Book : MoIcons.Code)" Size="14px" />@L[SourceKey(current)]</span>
                             <span class="spacer"></span>
                             <a href="@InspectHref(current)" class="mo-button" data-variant="outlined" data-size="small">@L["Catalog:View"] <MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" /></a>
                         </div>
@@ -115,15 +115,17 @@
                         <SkillLayers Entry="current" Details="@InspectHref(current)" Disabled="@(Busy || management.CapabilityRevision is null)"
                                      EntryChanged="@((bool value) => SetEntryEnabledAsync(current,value))" CatalogChanged="SetCatalogEnabledAsync" />
                         @if (FormatDisabledReason(L,current) is { } reason) { <p class="notice">@reason</p> }
-                        <div class="row-top">
-                            <a href="@InspectHref(current,"tools")">@L["Workspace:ToolTotal",current.Tools.Count]</a>
-                            <a href="@InspectHref(current,"resources")">@L["Catalog:Resource"] · @current.Resources.Count</a>
-                            <a href="@(WorkbenchRoutes.AITools.TrimStart('/') + "?source=" + Uri.EscapeDataString(current.Name))">@L["Catalog:AssistantTools"] · @management.NativeTools.Count(t => t.Skill == current.Name && t.IsEnabled)</a>
+                        <div class="row-top links">
+                            <a href="@InspectHref(current,"tools")"><MoIcon Icon="@MoIcons.Wrench" Size="14px" /> @L["Workspace:ToolTotal",current.Tools.Count] <MoIcon Icon="@MoIcons.ChevronRight" Size="12px" /></a>
+                            <a href="@InspectHref(current,"resources")"><MoIcon Icon="@MoIcons.Book" Size="14px" /> @L["Catalog:Resource"] · @current.Resources.Count <MoIcon Icon="@MoIcons.ChevronRight" Size="12px" /></a>
+                        </div>
+                        <div class="row-top links">
+                            <a href="@(WorkbenchRoutes.AITools.TrimStart('/') + "?source=" + Uri.EscapeDataString(current.Name))"><MoIcon Icon="@MoIcons.Bot" Size="14px" /> @L["Catalog:AssistantTools"] · @management.NativeTools.Count(t => t.Skill == current.Name && t.IsEnabled) <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
                             @if (_published is not null)
                             {
                                 @foreach (var item in _published[current.Name])
                                 {
-                                    <a href="@(WorkbenchRoutes.AITools.TrimStart('/') + "?endpoint=" + Uri.EscapeDataString(item.Service) + "&source=" + Uri.EscapeDataString(current.Name))">MCP · @item.Service · @item.Count</a>
+                                    <a href="@(WorkbenchRoutes.AITools.TrimStart('/') + "?endpoint=" + Uri.EscapeDataString(item.Service) + "&source=" + Uri.EscapeDataString(current.Name))"><MoIcon Icon="@MoIcons.Workflow" Size="14px" /> @item.Service · @item.Count <MoIcon Icon="@MoIcons.ArrowUpRight" Size="13px" /></a>
                                 }
                             }
                         </div>

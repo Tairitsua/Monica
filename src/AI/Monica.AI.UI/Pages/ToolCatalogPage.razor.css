@@ -33,7 +33,19 @@ p { font-size:13px; line-height:1.6; }
 .tool[aria-pressed=true] { border-color:color-mix(in srgb,var(--mo-color-accent) 42%,var(--mo-color-border)); }
 .name { display:grid; min-width:0; gap:3px; flex:1; overflow-wrap:anywhere; }
 .name code { font-weight:600; font-size:13px; }
-.state { font-size:12px; }
+.state { font-size:12px; display:inline-flex; align-items:center; gap:5px; }
+.state i,.access-path li::after { width:7px; height:7px; flex:none; border-radius:2px; background:currentColor; }
+.tool-id { flex:1; min-width:0; }
+.visit { display:inline-flex; align-items:center; gap:5px; font-size:13px; text-decoration:none; }
+.visit:hover { text-decoration:underline; }
+.visit ::deep .mo-icon { flex:none; }
+.access-path { display:grid; grid-template-columns:1.32fr 1fr 1fr; padding:10px 0 0; margin:0 0 16px; list-style:none; }
+.access-path li { display:grid; grid-template-rows:auto 1fr; position:relative; padding:15px 8px 0 0; gap:3px; min-width:0; }
+.access-path li:not(:last-child)::before { content:""; position:absolute; top:3px; inset-inline:0; height:1px; background:var(--mo-color-border); }
+.access-path li::after { content:""; position:absolute; inset-inline-start:0; top:0; box-shadow:0 0 0 3px var(--mo-color-surface); }
+.access-path small { font-size:12px; color:var(--mo-color-text-muted); }
+.access-path b { color:var(--mo-color-text); font-size:13px; font-weight:550; }
+.access-path .Enabled b,.access-path .Paused b { color:color-mix(in srgb,currentColor 65%,var(--mo-color-text)); }
 .title { margin-bottom:18px; }
 .title h2 { margin:0 0 4px; font-size:20px; }
 .token { display:grid; place-items:center; width:34px; height:34px; flex:none; border-radius:9px; background:color-mix(in srgb,currentColor 11%,transparent); }
@@ -56,7 +68,7 @@ dd { margin:0; }
     .flow { grid-template-columns:auto minmax(0,1fr) auto; padding:14px; gap:5px; }
     .total { grid-column:1/-1; }
     .total strong { font-size:31px; }
-    .total p { display:inline; }
+    .total p { margin:4px 0 0; }
     .legend a { font-size:12px; padding:5px; }
     .flow svg { height:118px; }
     .scope-bar { padding:12px; }
@@ -72,5 +84,6 @@ dd { margin:0; }
     .flow svg { display:none; }
     .mode a { padding:5px 7px; font-size:12px; }
     .tool { gap:6px; padding:8px 4px; }
+    .name code { font-size:12px; text-wrap:balance; }
     nav { gap:10px; font-size:12.5px; }
 }

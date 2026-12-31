@@ -6,27 +6,49 @@
 
 <div class="layers">
     <svg viewBox="0 0 215 226" aria-hidden="true" fill="none">
+        <defs>
+            <pattern id="skill-mesh" width="17" height="8" patternUnits="userSpaceOnUse">
+                <path d="M0 0L17 8M0 8L17 0" stroke="var(--mo-color-accent)" stroke-width=".45" />
+            </pattern>
+        </defs>
+        <path d="M0 146L105 97L215 151V182L134 222H76L0 187Z" fill="url(#skill-mesh)" opacity=".34" />
         <path d="M24 46V163M182 46V163M103 80V212" stroke="var(--mo-color-border)" stroke-dasharray="3 3" />
         @for (var i = 2; i >= 0; i--)
         {
             var active = i == 2 ? Entry.IsCatalogEnabled : i == 1 ? Entry.IsEntryEnabled : IsSkillImplementationReady(Entry);
             <g transform="translate(103 @(46 + 63 * i))" class="@(active ? i == 0 ? "top" : "middle" : "off")">
                 <path d="M-78 0V9Q-78 13-69 17L-10 44Q0 49 10 44L69 17Q78 13 78 9V0" fill="currentColor" />
+                <path d="M0 33V46Q4 46 10 44L69 17Q78 13 78 9V0Z" fill="var(--mo-color-text)" opacity=".13" />
+                <path d="M57 20L69 14" stroke="var(--edge)" stroke-dasharray="1 5" stroke-linecap="round" stroke-width="2.5" />
                 <path d="M-70-7L-11-34Q0-39 11-34L70-7Q86 0 70 7L11 34Q0 39-11 34L-70 7Q-86 0-70-7Z" stroke="currentColor" class="plate" />
                 <path d="M-66-4L-9-30Q0-34 9-30L66-4Q76 0 66 4L9 30Q0 34-9 30L-66 4Q-76 0-66-4Z" stroke="var(--edge)" opacity=".55"/>
                 <path d="M-69 1L-41 14H-18L-8 19M69 0L43-12H25L13-18M-59-5L-37 5H-24M58 5L36-5H25" stroke="var(--edge)" opacity=".38" />
                 <path d="M-71 12L-48 23M-71 15L-48 26" stroke="var(--mo-color-surface)" opacity=".74" />
                 <path d="M78 4H111" stroke="currentColor" stroke-dasharray="@(active ? null : "3 3")" />
                 <circle cx="107" cy="4" r="2.5" fill="currentColor" />
+                @if (!active)
+                {
+                    <path d="M-77 2L-6 35Q0 38 6 35L77 2" stroke="currentColor" stroke-dasharray="4 4" />
+                }
                 @if (i == 0)
                 {
-                    <path d="M-27-6L-3-17Q6-18 9-13L29-4L3 10Q0 7-6 5ZM-27-6V2L-5 13Q0 14 3 17L29 4V-4M3 10V17M-5 4L18-8" stroke="var(--edge)" stroke-width="2.4" stroke-linejoin="round" />
+                    <g transform="matrix(1.65 .79 -1.65 .79 0 0)" stroke="var(--edge)" stroke-linejoin="round" stroke-linecap="round">
+                        <rect x="-16" y="-16" width="32" height="32" rx="5" opacity=".4" />
+                        @if (Entry.SourceKind == AgentCapabilitySourceKind.ExternalFile)
+                        {
+                            <path d="M-12-10Q-7-12 0-8Q7-12 12-10V9Q5 7 0 11Q-6 7-12 9ZM0-8V11M4-4H8M4 1H8" stroke-width="1.8" />
+                        }
+                        else
+                        {
+                            <path d="M-10-9H-3V-11A3 3 0 0 1 3-11V-9H10V-3H12A3 3 0 0 1 12 3H10V10H3V8A3 3 0 0 0-3 8V10H-10V3H-8A3 3 0 0 0-8-3H-10Z" stroke-width="1.8" />
+                        }
+                    </g>
                 }
             </g>
         }
     </svg>
     <div class="levels">
-        <a href="@Details"><span>@L["Catalog:Prerequisites"]<small>@L[IsSkillImplementationReady(Entry) ? "Catalog:Ready" : "Catalog:Blocked"]</small></span><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a>
+        <a href="@Details"><span>@L["Catalog:Prerequisites"]@Marker(IsSkillImplementationReady(Entry), true)</span><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a>
         @Level(false, Entry.IsEntryEnabled, EntryChanged)
         @Level(true, Entry.IsCatalogEnabled, CatalogChanged)
     </div>
@@ -39,8 +61,13 @@
     [Parameter] public EventCallback<bool> EntryChanged { get; set; }
     [Parameter] public EventCallback<bool> CatalogChanged { get; set; }
 
+    private RenderFragment Marker(bool active, bool dependency) => @<small class="@(active ? "ready" : "muted")">
+        <MoIcon Icon="@(active ? MoIcons.Check : MoIcons.Lock)" Size="12px" />
+        @L[dependency ? active ? "Catalog:Ready" : "Catalog:Blocked" : active ? "Catalog:On" : "Catalog:Off"]
+    </small>;
+
     private RenderFragment Level(bool catalog, bool enabled, EventCallback<bool> change) => @<div>
-        <span>@L[catalog ? "Catalog:SkillGate" : "Catalog:SkillSwitch"]<small>@L[enabled ? "Catalog:On" : "Catalog:Off"]</small></span>
+        <span>@L[catalog ? "Catalog:SkillGate" : "Catalog:SkillSwitch"]@Marker(enabled, false)</span>
         <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
             <AIWorkspaceSwitch Value="@enabled" ValueChanged="@change" Compact="true" Disabled="@Disabled"
                                AccessibleName="@L[catalog ? "Catalog:SkillGate" : "Catalog:SkillSwitch"]" />

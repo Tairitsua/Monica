@@ -30,11 +30,8 @@ public partial class McpManagePage
 
     private bool MatchesFilters(McpCapabilityEntry entry) =>
         (MatchesQuery(entry) || Matches(entry.ExternalProfile?.Endpoint))
-        && (Availability != "issues" || HasIssue(entry))
+        && (Availability != "issues" || State.HasIssue(entry))
         && (Source is null || Same(Source, entry.Origin.ToString()));
-
-    private bool HasIssue(McpCapabilityEntry entry) =>
-        State.Probe(entry.Key) is { } probe ? probe.Error is not null || probe.Result is { Success: false } : entry.DiscoveryError is not null;
 
     private Task ShowAddMcpProfileDialogAsync() => ShowMcpProfileDialogAsync(null);
     private Task ShowEditMcpProfileDialogAsync(McpCapabilityEntry entry) => entry is { IsUserManaged: true, ExternalProfile: not null }

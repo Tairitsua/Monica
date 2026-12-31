@@ -125,7 +125,7 @@ public partial class ToolCatalogPage : IAsyncDisposable
         _bands = Bands();
     }
 
-    private sealed record Band(string Origin, string Path, string Width, bool Highlighted, bool Filtered);
+    private sealed record Band(string Origin, string Outcome, string Path, string Start, string End, string Width, bool Highlighted, bool Filtered);
     private Band[] _bands = [];
 
     private Band[] Bands()
@@ -138,7 +138,8 @@ public partial class ToolCatalogPage : IAsyncDisposable
         var destination = new Dictionary<string,int>();
         foreach (var outcome in _all.GroupBy(t => t.State))
             destination[outcome.Key] = destination.Count == 0 ? 0 : _all.Count(t => destination.ContainsKey(t.State));
-        var scale = 150d / _all.Length;
+        var scale = Math.Min(150d / _all.Length, 24);
+        var offset = (160 - scale * _all.Length) / 2;
         foreach (var group in groups)
         {
             var items = group.ToArray();
@@ -146,10 +147,11 @@ public partial class ToolCatalogPage : IAsyncDisposable
             for (var i = 0; i < items.Length; i += step)
             {
                 var row = items[i];
-                var y1 = 5 + (source + step / 2d) * scale;
-                var y2 = 5 + (destination[row.State] + step / 2d) * scale;
+                var y1 = offset + (source + step / 2d) * scale;
+                var y2 = offset + (destination[row.State] + step / 2d) * scale;
                 var width = Math.Clamp(scale * step * .8, .6, step == 1 ? 7 : 48);
-                result.Add(new(row.Origin, FormattableString.Invariant($"M0 {y1:F2} C245 {y1:F2} 255 {y2:F2} 500 {y2:F2}"),
+                result.Add(new(row.Origin, row.State, FormattableString.Invariant($"M6 {y1:F2} C245 {y1:F2} 255 {y2:F2} 494 {y2:F2}"),
+                    FormattableString.Invariant($"M0 {y1:F2}h6"), FormattableString.Invariant($"M494 {y2:F2}h6"),
                     FormattableString.Invariant($"{width:F2}"), step == 1 ? row == _selected : _selected is not null && items.Contains(_selected),
                     (Origin != null && row.Origin != Origin) || (State != null && row.State != State)));
                 source += step;

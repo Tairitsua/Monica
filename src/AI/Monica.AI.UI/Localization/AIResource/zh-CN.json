@@ -709,7 +709,11 @@
     "TrajectoryFailures": "失败",
     "CachePrefixTag": "缓存重算",
     "DurationCaption": "真实耗时比例：浅色段为首 Token 等待（TTFT），实心段为内容生成。",
-    "SequenceCaption": "等宽顺序总览：点击色块或下方记录在右侧查看详情。开启「时长」可查看真实耗时与 TTFT 比例。"
+    "SequenceCaption": "等宽顺序总览：点击色块或下方记录在右侧查看详情。开启「时长」可查看真实耗时与 TTFT 比例。",
+    "ActiveConversations": "{0} 个未归档会话",
+    "SkillsReady": "{0} / {1} 个技能可用",
+    "ConnectionIssues": "{0} 异常",
+    "ServiceCount": "{0} 个 MCP 服务"
   },
   "Activity": {
     "Elapsed": "用时 {0}",
@@ -779,7 +783,11 @@
     "ToolsOff": "暂停使用",
     "Publish": "已发布",
     "Paths": "可见路径",
-    "Roots": "{0} 处路径异常"
+    "Roots": "{0} 处路径异常",
+    "EnableServiceTools": "启用此服务的工具",
+    "ServiceTools": "服务清单含 {0} 个工具",
+    "GateClosed": "MCP 工具总开关已关闭，单项设置仍保留。",
+    "PublicationHelp": "供其他应用通过 MCP 调用。AI 助手使用的工具单独配置。"
   },
   "Directory": {
     "Scope": "查看助手和本项目 MCP 服务的工具、发布状态与输入输出。",
@@ -843,7 +851,8 @@
     "CompareNone": "两个服务的已发布工具没有差异。",
     "Management": "查看本项目完整发布清单需要 MCP 管理权限。",
     "More": "再显示 {0} 项",
-    "Unknown": "未记录"
+    "Unknown": "未记录",
+    "ToolId": "工具标识"
   },
   "Match": {
     "Action": "匹配当前会话",
@@ -873,6 +882,9 @@
     "Capacity": "同一刻度比较各模型。浅色表示上下文总量，深色表示最大输出。斜纹表示未声明上限，聊天模型按 256K 估算。",
     "Capabilities": "从左到右依次是图片、文档、工具和推理。问号表示提供方没有明确声明该能力。",
     "Empty": "没有符合条件的模型",
-    "Dimensions": "{0} 维"
+    "Dimensions": "{0} 维",
+    "ContextLegend": "上下文",
+    "OutputLegend": "输出上限",
+    "EstimatedLegend": "估算值"
   }
 }

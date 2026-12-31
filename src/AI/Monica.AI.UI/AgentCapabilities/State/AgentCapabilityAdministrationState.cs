@@ -28,6 +28,9 @@ internal sealed class AgentCapabilityAdministrationState(
     internal bool IsStale { get; private set; }
     internal bool IsRetired => _lifetime.IsRetired;
     internal string? Error { get; private set; }
+    internal bool HasIssue(McpCapabilityEntry entry) =>
+        Management is { } management && probes.HasIssue(management.Revision, entry);
+
     internal CapabilityProbeOutcome? Probe(string entry) =>
         Management is { } management ? probes.Mcp.GetValueOrDefault((management.Revision, entry)) : null;
 

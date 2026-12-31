@@ -13,7 +13,7 @@
             <AIHelp Label="@Title" Help="@Description" />
         </div>
         <div class="ai-administration-meta">
-            <span class="mo-vl-status mo-vl-status--pill @HostRole"><i class="mo-vl-swatch"></i>@Environment.ApplicationName · @Environment.EnvironmentName</span>
+            <span>@Environment.ApplicationName · @Environment.EnvironmentName</span>
             @if (Revision is { } revision)
             {
                 <code>@L[ProviderSnapshot is null ? "Workspace:CapabilityRevision" : "Workspace:Revision", revision]</code>
@@ -31,7 +31,7 @@
         @Actions
     </div>
 </header>
-<AIWorkspaceNavigation Current="@Current" />
+<AIWorkspaceNavigation Current="@Current" Providers="ProviderSnapshot" Capabilities="CapabilitySnapshot" />
 
 @code {
     [Inject] private Microsoft.Extensions.Hosting.IHostEnvironment Environment { get; set; } = null!;
@@ -50,9 +50,6 @@
     [Parameter] public DateTimeOffset? CapturedAt { get; set; }
     /// <summary>Actions for the active route.</summary>
     [Parameter] public RenderFragment? Actions { get; set; }
-
-    private string HostRole => ProviderSnapshot?.Providers.Any(provider => provider.ValidationErrors.Count > 0) == true
-        ? "mo-vl-role--warning" : "mo-vl-role--info";
 
     private long? Revision => ProviderSnapshot?.Revision ?? CapabilitySnapshot?.Revision;
     private string Icon => Current switch

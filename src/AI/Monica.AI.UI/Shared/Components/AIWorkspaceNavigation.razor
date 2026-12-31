@@ -1,3 +1,11 @@
+@using Monica.AI.Chat.Facades
+@using Monica.AI.Configuration.Facades
+@using Monica.AI.Configuration.Models
+@using Monica.AI.Mcp.Models
+@using Monica.AI.UI.Chat.State
+@using Monica.AI.UI.Shared.Support
+@using Monica.Core.Results
+@using static Monica.AI.UI.AgentCapabilities.State.AgentCapabilityPresentation
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Pages
@@ -5,6 +13,10 @@
 @using Monica.UI.Authorization
 @inject IStringLocalizer<AIResource> L
 @inject IPageAccess PageAccess
+@inject ChatSessionWorkspace Chat
+@inject ChatHistoryFacade History
+@inject AIConfigurationFacade Configuration
+@inject AIWorkspaceProbeJournal Probes
 @implements IAsyncDisposable
 
 <link rel="stylesheet" href="@Assets["_content/Monica.AI.UI/css/ai-workspace-evidence.css"]" />
@@ -21,13 +33,58 @@
 @code {
     /// <summary>Active workbench route, marked as the current page.</summary>
     [Parameter, EditorRequired] public string Current { get; set; } = string.Empty;
+    /// <summary>Provider settings already authorized and loaded by the models page.</summary>
+    [Parameter] public AIConfigurationSnapshot? Providers { get; set; }
+    /// <summary>Page-owned catalog. The MCP route receives an MCP-only projection.</summary>
+    [Parameter] public AgentCapabilityManagementInfo? Capabilities { get; set; }
+
     private readonly OperationLifetime _lifetime = new();
     private bool _chat, _providers, _skills, _mcp, _tools;
 
-    private RenderFragment NavLink(string route, string icon, string label) =>
-        @<a href="@route.TrimStart('/')" aria-current="@(route == Current ? "page" : null)">
-            <MoIcon Icon="@icon" Size="15px" />@label
-        </a>;
+    private int? _conversations;
+    private Badge? _providerStatus;
+    private sealed record Badge(string Text, string Hint, string? Tone = null);
+
+    private RenderFragment NavLink(string route, string icon, string label) => @<a href="@route.TrimStart('/')"
+        aria-current="@(route == Current ? "page" : null)">
+        <MoIcon Icon="@icon" Size="15px" />@label
+        @if (Current != WorkbenchRoutes.AIChat && Summary(route) is { } badge)
+        {
+            <span class="count @badge.Tone" title="@badge.Hint" aria-label="@badge.Hint" role="img">@badge.Text</span>
+        }
+    </a>;
+
+    private Badge? Summary(string route)
+    {
+        if (route == WorkbenchRoutes.AIChat && _conversations is { } count)
+            return new(count.ToString(), L["Workspace:ActiveConversations", count]);
+        if (route == WorkbenchRoutes.AIModels)
+            return Providers is null ? _providerStatus : ProviderStatus(Providers);
+        if (Capabilities is not { } catalog) return null;
+        if (route == WorkbenchRoutes.AICapabilities && Current != WorkbenchRoutes.AIMcp)
+        {
+            var ready = catalog.Skills.Count(IsReady);
+            var total = catalog.Skills.Count;
+            var warning = catalog.Skills.Any(e => Standing(e) == "blocked") || IssueCount(catalog.FileSkillSources) > 0;
+            return new($"{ready}/{total}", L["Workspace:SkillsReady", ready, total], warning ? "warning" : null);
+        }
+        if (route == WorkbenchRoutes.AIMcp)
+        {
+            var failed = catalog.McpEntries.OfType<McpCapabilityEntry>().Count(e => Probes.HasIssue(catalog.Revision, e));
+            return failed > 0
+                ? new(L["Workspace:ConnectionIssues", failed], L["Catalog:Failures", failed], "error")
+                : new(catalog.McpEntries.Count.ToString(), L["Workspace:ServiceCount", catalog.McpEntries.Count]);
+        }
+        return null;
+    }
+
+    private Badge ProviderStatus(AIConfigurationSnapshot snapshot)
+    {
+        var total = snapshot.Providers.Count;
+        var ready = snapshot.Providers.Count(p => p.Configuration.Enabled && p.ValidationErrors.Count == 0);
+        var invalid = snapshot.Providers.Any(p => p.ValidationErrors.Count > 0);
+        return new($"{ready}/{total}", L["Router:Available", ready, total], invalid ? "error" : null);
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -40,6 +97,25 @@
                 _skills = await PageAccess.IsAuthorizedAsync<SkillManagePage>(ct);
                 _mcp = await PageAccess.IsAuthorizedAsync<McpManagePage>(ct);
                 _tools = await PageAccess.IsAuthorizedAsync<ToolCatalogPage>(ct);
+                if (Current == WorkbenchRoutes.AIChat) return;
+                StateHasChanged();
+
+                // Never initiate tool discovery or open a transcript for a navigation badge.
+                if (_providers && Current != WorkbenchRoutes.AIModels)
+                {
+                    var settings = await Configuration.GetAsync(ct);
+                    if (settings.IsSuccess() && settings.Data is { } snapshot)
+                        _providerStatus = ProviderStatus(snapshot);
+                }
+                if (!_chat) return;
+                if (Chat.IsInitialized && !Chat.HasLoadFailure)
+                    _conversations = Chat.Sessions.Count;
+                else
+                {
+                    var history = await History.GetCatalogAsync(ct);
+                    if (history.IsSuccess() && history.Data is { } catalog)
+                        _conversations = catalog.Sessions.Count(session => session.ArchivedAt is null);
+                }
             });
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }

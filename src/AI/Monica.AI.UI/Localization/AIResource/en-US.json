@@ -709,7 +709,11 @@
     "TrajectoryFailures": "failed",
     "CachePrefixTag": "Cache refresh",
     "DurationCaption": "Recorded duration view. The light segment is TTFT wait and the solid segment is streaming generation.",
-    "SequenceCaption": "Sequence view. Select a block or a row to inspect it on the right. Duration shows elapsed time and TTFT."
+    "SequenceCaption": "Sequence view. Select a block or a row to inspect it on the right. Duration shows elapsed time and TTFT.",
+    "ActiveConversations": "Active conversations · {0}",
+    "SkillsReady": "Available skills · {0} / {1}",
+    "ConnectionIssues": "Issues · {0}",
+    "ServiceCount": "MCP services · {0}"
   },
   "Activity": {
     "Elapsed": "Worked for {0}",
@@ -744,7 +748,7 @@
     "AgentHelp": "When enabled, the assistant can choose tools from this connection in chat. When off, you can still test the connection and review discovered tools.",
     "AccessCode": "This connection is managed in code. Enable isAgentToolEnabled in AddMcpClient to let the assistant use it.",
     "Unavailable": "Assistant access off",
-    "AssistantCount": "{0} tools for the assistant",
+    "AssistantCount": "Assistant tools · {0}",
     "Also": "Also available to the assistant",
     "Only": "External callers only",
     "NotMounted": "Not serving callers",
@@ -753,9 +757,9 @@
     "Map": "Connection map",
     "List": "Service list",
     "NoConnections": "No services",
-    "Failures": "{0} connection issues",
+    "Failures": "Connection issues · {0}",
     "Assistant": "AI assistant",
-    "TotalMcp": "{0} MCP tools for the assistant",
+    "TotalMcp": "Assistant MCP tools · {0}",
     "View": "View details",
     "Tools": "Tool catalog",
     "Native": "Native tools",
@@ -779,7 +783,11 @@
     "ToolsOff": "Paused",
     "Publish": "Published",
     "Paths": "Availability",
-    "Roots": "{0} path issues"
+    "Roots": "{0} path issues",
+    "EnableServiceTools": "Enable tools for this service",
+    "ServiceTools": "{0} tools in the service catalog",
+    "GateClosed": "The MCP tool switch is off. Individual settings are preserved.",
+    "PublicationHelp": "Published to other applications over MCP. Assistant tools are configured separately."
   },
   "Directory": {
     "Scope": "Review assistant tools and project MCP tools, publication decisions and schemas.",
@@ -843,7 +851,8 @@
     "CompareNone": "The published tools are identical.",
     "Management": "MCP management access is required to inspect full project manifests.",
     "More": "Show {0} more",
-    "Unknown": "Not recorded"
+    "Unknown": "Not recorded",
+    "ToolId": "tool ID"
   },
   "Match": {
     "Action": "Match current chat",
@@ -873,6 +882,9 @@
     "Capacity": "All rows share a scale. Light shading shows context length and dark shading the maximum output. Stripes indicate an unknown limit with a 256K planning estimate for chat.",
     "Capabilities": "From left to right, images, documents, tools and reasoning. A question mark means the provider did not declare support.",
     "Empty": "No matching models",
-    "Dimensions": "{0} dimensions"
+    "Dimensions": "{0} dimensions",
+    "ContextLegend": "Context window",
+    "OutputLegend": "Output limit",
+    "EstimatedLegend": "Estimated"
   }
 }

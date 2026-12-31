@@ -22,15 +22,28 @@
                     var fault = HasIssue(entry);
                     var current = entry.Key == Selected?.Key;
                     var icon = !project ? MoIcons.Globe : entry.Origin == McpCatalogSourceKind.Publication ? MoIcons.Layers : MoIcons.Server;
-                    <button type="button" class="port @(fault ? "broken" : "")" @key="entry.Key" aria-pressed="@(current ? "true" : "false")" @onclick="() => Pick.InvokeAsync(entry)"
+                    <button type="button" class="port @Tone(entry, project, fault)" @key="entry.Key" aria-pressed="@(current ? "true" : "false")" @onclick="() => Pick.InvokeAsync(entry)"
                             @onkeydown="e => Move(e.Key, items, entry)" @ref="_buttons[entry.Key]">
-                        <span class="symbol"><MoIcon Icon="@icon" Size="17px" /></span>
+                        <span class="symbol"><MoIcon Icon="@icon" Size="18px" /></span>
                         <span class="identity"><strong>@entry.Name</strong>
-                            <span><small>@(project ? L[entry.Origin == McpCatalogSourceKind.Publication ? "Catalog:Publication" : "Catalog:Service"].Value : entry.ExternalProfile?.TransportMode.ToString())</small>
-                            @if (fault) { <b class="failure">@L["Workspace:ProbeFailed"]</b> }
-                            else if (IsReady(entry)) { <b class="ready">@(project ? L["Catalog:Also"] : L["Catalog:AssistantCount", entry.Tools.Count(t => t.IsEnabled)])</b> }
-                            else if (!project) { @L[!entry.IsBuiltInEnabled ? "Catalog:Unavailable" : "Catalog:ToolsOff"] }
-                            else { @L[IsHostServed(entry) ? "Catalog:Only" : "Catalog:NotMounted"] }
+                            <span><small>@(project ? L[entry.Origin == McpCatalogSourceKind.Publication ? "Catalog:Publication" : "Catalog:Service"].Value : Transport(entry))</small>
+                            @if (fault)
+                            {
+                                <b class="failure"><MoIcon Icon="@MoIcons.Error" Size="13px" />@L["Workspace:ProbeFailed"]</b>
+                            }
+                            else if (IsReady(entry))
+                            {
+                                <b class="ready">
+                                    @if (project) { <MoIcon Icon="@MoIcons.Bot" Size="14px" /> }
+                                    @(project ? L["Catalog:Also"] : L["Catalog:AssistantCount", entry.Tools.Count(t => t.IsEnabled)])
+                                </b>
+                            }
+                            else if (!project)
+                            {
+                                <b><MoIcon Icon="@(entry.IsBuiltInEnabled ? MoIcons.Power : MoIcons.Lock)" Size="13px" />@L[!entry.IsBuiltInEnabled ? "Catalog:Unavailable" : "Catalog:ToolsOff"]</b>
+                            }
+                            else if (!IsHostServed(entry)) { <b>@L["Catalog:NotMounted"]</b> }
+                            else { <b>@L[entry.IsCatalogEnabled && entry.IsEntryEnabled ? "Catalog:Only" : "Catalog:ToolsOff"]</b> }
                             </span>
                         </span>
                     </button>
@@ -38,27 +51,73 @@
             </div>
         </section>
     }
-    <div class="bridge" aria-hidden="true">
-        <svg viewBox="@($"0 0 306 {Height}")" preserveAspectRatio="none">
-            @foreach (var project in new[] { false, true })
+    <svg class="bridge" viewBox="@($"0 0 306 {Height}")" aria-hidden="true" fill="none">
+        @foreach (var project in new[] { false, true })
+        {
+            var items = project ? _project : _external;
+            @for (var i = 0; i < items.Length; i++)
             {
-                var items = project ? _project : _external;
-                @for (var i = 0; i < items.Length; i++)
-                {
-                    var entry = items[i];
-                    var active = project ? IsHostServed(entry) : IsReady(entry);
-                    var y = Height / 2 + (2 * i + 1 - items.Length) * 34;
-                    var port = Height / 2 + (2 * i + 1 - items.Length) * 52 / items.Length;
-                    <g transform="@(project ? "translate(306 0) scale(-1 1)" : null)" class="@(HasIssue(entry) ? "broken" : !active ? "inactive" : project ? "project" : "external")">
-                        <path d="@($"M0 {y}H18C53 {y} 52 {port} 86 {port}H108")" fill="none" stroke="currentColor" stroke-width="@(entry.Key == Selected?.Key ? 3 : 1.5)" stroke-dasharray="@(active && !HasIssue(entry) ? null : "5 4")" />
-                        <circle cx="4" cy="@y" r="3.5" fill="currentColor" />
-                        <path d="@(project ? $"M24 {y-4}l-5 4 5 4" : $"M19 {y-4}l5 4-5 4")" fill="none" stroke="currentColor" stroke-width="1.5" />
-                    </g>
-                }
+                var entry = items[i];
+                var tone = Tone(entry, project, HasIssue(entry));
+                var active = tone is "served" or "ready";
+                var offset = 2 * i + 1 - items.Length;
+                var y = Height / 2 + offset * 34;
+                var port = Height / 2 + offset * Math.Min(23, 110d / Math.Max(1, items.Length - 1)) / 2;
+                var socket = (int)Math.Round(port);
+                var selected = entry.Key == Selected?.Key;
+                <g transform="@(project ? "translate(306 0) scale(-1 1)" : null)" class="wire @tone @(selected ? "picked" : "")">
+                    <path d="@($"M5 {y}H26C47 {y} 51 {socket} 71 {socket}H79")" stroke="currentColor"
+                          stroke-width="@(selected ? 3 : 1.6)" stroke-dasharray="@(active ? null : "5 4")" />
+                    <circle cx="5" cy="@y" r="4" stroke="currentColor" stroke-width="2" fill="@(active ? "currentColor" : "var(--mo-color-surface)")" />
+                    <rect x="65" y="@(socket-4)" width="16" height="8" rx="2" fill="currentColor" />
+                    @if (active)
+                    {
+                        <path transform="@($"translate(20 {y})")" d="@(project ? "M5 -4L0 0L5 4" : "M0 -4L5 0L0 4")" stroke="currentColor" stroke-width="2" />
+                    }
+                    else
+                    {
+                        <g transform="@($"translate(48 {(y + socket) / 2})")">
+                            <circle r="7" fill="var(--mo-color-surface)" />
+                            <path d="M-4 -5L4 5M-4 5L4 -5" stroke="currentColor" stroke-width="2" />
+                        </g>
+                    }
+                </g>
             }
-        </svg>
-        <div class="hub"><span><MoIcon Icon="@MoIcons.Bot" Size="32px" /></span><span><MoIcon Icon="@MoIcons.Server" Size="30px" /></span></div>
-    </div>
+        }
+        <g transform="@($"translate(153 {Height / 2})")">
+            @foreach (var sign in new[] { 1, -1 })
+            {
+                <g transform="@($"scale(1 {sign})")">
+                    <path d="M-63 77H64" stroke="var(--mo-color-text)" stroke-opacity=".17" stroke-width="14" stroke-dasharray="6 6" />
+                    <path d="M-51 92H51M-38 97H38" stroke="var(--mo-color-border)" />
+                </g>
+            }
+            <rect x="-76" y="-69" width="152" height="149" rx="17" fill="var(--mo-color-text)" opacity=".14" />
+            <rect x="-76" y="-73" width="152" height="148" rx="15" fill="var(--mo-color-surface)" stroke="var(--mo-color-border)" />
+            <rect x="-70" y="-68" width="140" height="136" rx="11" stroke="var(--mo-color-border)" />
+            @foreach (var side in new[] { -1, 1 })
+            {
+                <g transform="@($"scale({side} 1)")" class="@(side < 0 ? "ready" : "served")">
+                    <path d="M3-59H51Q61-59 61-49V49Q61 59 51 59H3Z" fill="currentColor" />
+                    @foreach (var sign in new[] { 1, -1 })
+                    {
+                        <g transform="@($"scale(1 {sign})")" class="traces">
+                            <path d="M11 49H31L47 33V22M13 34H30L37 27M27 42H53" stroke="currentColor" opacity=".4" />
+                            <circle cx="13" cy="34" r="2" fill="currentColor" opacity=".6" />
+                            <circle cx="53" cy="42" r="1.7" fill="currentColor" opacity=".74" />
+                        </g>
+                    }
+                </g>
+            }
+            <g stroke="var(--mo-color-surface)" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+                <rect x="-49" y="-11" width="34" height="25" rx="6" />
+                <path d="M-32-17V-12M-38-1V4M-26-1V4M-54-1V5M-10-1V5" />
+                <rect x="16" y="-17" width="33" height="14" rx="3" />
+                <rect x="16" y="3" width="33" height="14" rx="3" />
+                <path d="M23-10h2M23 10h2" />
+            </g>
+        </g>
+    </svg>
 </div>
 
 @code {
@@ -69,6 +128,13 @@
     private McpCapabilityEntry[] _project = [], _external = [];
     private readonly Dictionary<string, ElementReference> _buttons = [];
     private int Height => Math.Max(3, Math.Max(_project.Length, _external.Length)) * 68;
+
+    private static string Tone(McpCapabilityEntry entry, bool project, bool fault)
+    {
+        if (fault) return "broken";
+        if (!project) return IsReady(entry) ? "ready" : "inactive";
+        return IsHostServed(entry) && entry.IsCatalogEnabled && entry.IsEntryEnabled ? "served" : "inactive";
+    }
 
     protected override void OnParametersSet()
     {
